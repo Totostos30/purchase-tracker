@@ -269,6 +269,29 @@ export function ReceiptReviewSheet() {
             </ul>
           )}
 
+          {draft.parsed.rawText && (
+            <details className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2">
+              <summary className="cursor-pointer text-[13px] text-ink-muted">Показать распознанный текст</summary>
+              <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-words text-[13px] leading-[1.45] text-ink-faint">
+                {draft.parsed.rawText}
+              </pre>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(draft.parsed.rawText)
+                    toast.show('Текст скопирован')
+                  } catch {
+                    toast.show('Не удалось скопировать — выделите текст вручную')
+                  }
+                }}
+                className="mt-2 min-h-11 rounded-full px-3 text-[13px] text-accent"
+              >
+                Скопировать текст
+              </button>
+            </details>
+          )}
+
           {draft.fiscal && (
             <p className="mt-3 text-[13px] text-ink-faint">
               ФН {draft.fiscal.fn.slice(0, 4)}…{draft.fiscal.fn.slice(-4)} · ФД {draft.fiscal.fd}

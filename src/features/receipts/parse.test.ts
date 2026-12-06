@@ -1,8 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import magnitOcr from './__fixtures__/ocr-magnit.txt?raw'
 import pyaterochkaVat from './__fixtures__/ocr-pyaterochka-vat.txt?raw'
+import pyaterochkaColumns from './__fixtures__/ocr-pyaterochka-columns.txt?raw'
 import { extractFiscal, normalizeText, parseReceiptText } from './parse'
 import { parseFiscalQr } from './qr'
+
+describe('тот же чек, но OCR отдал колонками (названия отдельно от чисел)', () => {
+  const parsed = parseReceiptText(pyaterochkaColumns)
+
+  it('разбирает все 9 позиций', () => {
+    expect(parsed.items).toHaveLength(9)
+  })
+
+  it('сумма позиций совпадает с итогом', () => {
+    expect(parsed.items.reduce((acc, item) => acc + item.sumCents, 0)).toBe(21576)
+    expect(parsed.totalCents).toBe(21576)
+  })
+
+  it('берёт цену из последнего столбца (после скидок)', () => {
+    const apple = parsed.items.find((item) => /Яблоко/i.test(item.name))
+    expect(apple?.sumCents).toBe(3389)
+    expect(apple?.qty).toBe(0.95)
+    expect(apple?.unitCents).toBe(3567)
+
+    const first = parsed.items[0]
+    expect(first?.name).toMatch(/ЯЙЦА/)
+    expect(first?.sumCents).toBe(2389)
+  })
+
+  it('последняя позиция — пакет за 0,09 ₽', () => {
+    const last = parsed.items[parsed.items.length - 1]
+    expect(last?.name).toMatch(/Пакет/i)
+    expect(last?.sumCents).toBe(9)
+  })
+})
 
 describe('чек Пятёрочки с колонкой НДС и скидками', () => {
   const parsed = parseReceiptText(pyaterochkaVat)

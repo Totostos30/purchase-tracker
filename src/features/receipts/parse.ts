@@ -432,6 +432,52 @@ function parseVatItem(name: string, line: string): ParsedItem | null {
   return { name: cleanName, qty, unitCents: Math.max(0, unit), sumCents: sum, confidence }
 }
 
+/**
+ * «Колоночная» вёрстка Пятёрочки, когда OCR отдаёт сначала блок названий,
+ * а потом блок строк с НДС:
+ *   Яблоко сезонное 1кг
+ *   Свекла 1кг
+ *   …
+ *   НДС 10% 112.99 77.32 35.67 0.950КГ 33.89
+ *   НДС 10% 33.99 16.05 17.94 0.456КГ 8.18
+ * Сопоставляем блоки по порядку и считаем цену по последнему столбцу (итого).
+ */
+export function parseVatBlocks(lines: string[]): ParsedItem[] {
+  const names: string[] = []
+  const numberLines: string[] = []
+
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) continue
+
+    if (VAT_LINE.test(line)) {
+      const values = [...line.matchAll(new RegExp(NUM, 'g'))]
+      if (values.length >= 2) numberLines.push(line)
+      continue
+    }
+
+    if (SKIP_WORDS.test(line) || HEADER_RE.test(line)) continue
+    if (new RegExp(NUM).test(line)) continue
+    if (!HAS_WORD.test(line)) continue
+    if (/^\d/.test(line)) continue
+    if (line.length > 70) continue
+
+    names.push(line)
+  }
+
+  const count = numberLines.length
+  if (count < 2 || names.length < count) return []
+
+  // берём последние названия: служебные строки в шапке уже отсеяны, а хвост — это позиции
+  const aligned = names.slice(names.length - count)
+  const items: ParsedItem[] = []
+  for (let i = 0; i < count; i++) {
+    const item = parseVatItem(aligned[i]!, numberLines[i]!)
+    if (item) items.push(item)
+  }
+  return items
+}
+
 export function parseReceiptText(rawText: string): ParsedReceipt {
   const text = normalizeText(rawText)
   const lines = text.split('\n')
@@ -449,14 +495,23 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
 
   const merchant = detectMerchant(lines)
 
-  // Три типа верстки — берём ту, что ближе к итогу чека
-  const candidates = [parseLineItems(lines), parseColumnItems(lines), parseQtyPriceItems(lines)]
+  // Четыре типа вёрстки — берём ту, что ближе к итогу, а при равенстве — где больше позиций
+  const candidates = [
+    parseLineItems(lines),
+    parseColumnItems(lines),
+    parseQtyPriceItems(lines),
+    parseVatBlocks(lines),
+  ]
   const sumOf = (list: ParsedItem[]) => list.reduce((s, item) => s + item.sumCents, 0)
   const target = totalCents ?? 0
   const scored = candidates
     .filter((list) => list.length > 0)
-    .map((list) => ({ list, diff: target ? Math.abs(sumOf(list) - target) : -list.length }))
-    .sort((a, b) => a.diff - b.diff)
+    .map((list) => ({
+      list,
+      diff: target ? Math.abs(sumOf(list) - target) : 0,
+      count: list.length,
+    }))
+  scored.sort((a, b) => (target ? a.diff - b.diff || b.count - a.count : b.count - a.count))
   const items = scored[0]?.list ?? []
 
   const itemsSum = sumOf(items)
