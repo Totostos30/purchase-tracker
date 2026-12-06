@@ -30,34 +30,13 @@ const QTY_ONLY = /^\d{1,3}[.,]\d{3}$/
 /** Строка с буквами (кандидат в название) */
 const HAS_WORD = /[А-Яа-яЁёA-Za-z]{3}/
 
-/** Служебные строки: не позиции, не магазин, не итог */
+/** Служебные строки: не позиции и не итог */
 const SKIP_WORDS =
   /ИТОГ|ПОДЫ?ТОГ|СКИДК|НДС|НАЛИЧНЫМИ|БЕЗНАЛИЧНЫМИ|КАССИР|ИНН|ККТ|ФН[:\s]|ФД[:\s]|ФП|БАЛАНС|БОНУС|ЭЛЕКТРОНН|СУММ|СДАЧ|ВОЗВРАТ|ПРИХОД|РАСХОД|ОПЛАТ|№|Х-ОТЧЕТ|ТЕЛ\.|САЙТ|WWW|ПРОГРАММ|ЦЕНА|КОЛ\s*ВО|НАИМЕНОВ|КОЛИЧ|ОКРУГ|ПОЛУЧЕНО|НАЧИСЛЕНО|КАРТА|МЕСТО РАСЧЕТОВ|АКЦИОНЕРН|КАССА|СПАСИБО|ГОРЯЧАЯ|ЛИНИЯ|ТАНДЕР|ЧЕК/i
 
-/** Шапки таблиц и служебные подписи — не магазин */
+/** Шапки таблиц и служебные подписи */
 const HEADER_RE =
   /^(ЦЕНА|КОЛ|ИТОГ|СУММ|СКИДК|НАИМЕН|КОЛИЧ|СТОИМ|НДС|АКЦИ|ТОВАР|ПРИХОД|РАСХОД|КАСС|КАССИР|ИНН|ККТ|ФН|ФД|ФПД|САЙТ|ТЕЛ|МЕСТО|АКЦИОНЕРН|ПОЛУЧЕНО|НАЧИСЛЕНО|БАЛАНС|ОКРУГ|СПАСИБО|ГОРЯЧАЯ|ЧЕК|ПОКУПК)/i
-
-const KNOWN_STORES = [
-  'Пятёрочка',
-  'Пятерочка',
-  'Магнит',
-  'ВкусВилл',
-  'Вкусвилл',
-  'Лента',
-  'Ашан',
-  'Дикси',
-  'Перекрёсток',
-  'Перекресток',
-  'Самокат',
-  'Окей',
-  'O’Key',
-  'Монетка',
-  'Верный',
-  'Fix Price',
-  'Красное и Белое',
-]
-
 export interface ParsedItem {
   name: string
   qty: number
@@ -72,7 +51,6 @@ export interface ParsedItem {
 }
 
 export interface ParsedReceipt {
-  merchant?: string
   totalCents?: number
   date?: string
   items: ParsedItem[]
@@ -167,34 +145,6 @@ function collectTotalCandidates(text: string): TotalCandidate[] {
   }
 
   return out
-}
-/** Магазин: известные сети, затем «Магазин X», затем первая человеческая строка */
-function detectMerchant(lines: string[]): string | undefined {
-  const joined = lines.join('\n').toLowerCase()
-  for (const store of KNOWN_STORES) {
-    if (joined.includes(store.toLowerCase())) return store
-  }
-
-  for (const line of lines) {
-    // название после слова «Магазин» должно начинаться с заглавной буквы,
-    // иначе «Магазин у дома» превратится в «у дома»
-    const viaWord = line.match(/Магазин\s+([А-ЯЁA-Z][А-Яа-яЁёA-Za-z0-9\s«»"'.-]{1,30})/)
-    if (viaWord?.[1]) {
-      const name = viaWord[1].replace(/\s+/g, ' ').trim()
-      if (name.length >= 2) return name
-    }
-  }
-
-  return lines.find(
-    (line) =>
-      line.length >= 3 &&
-      line.length <= 40 &&
-      !/\d{2,}/.test(line) &&
-      !SKIP_WORDS.test(line) &&
-      !HEADER_RE.test(line) &&
-      HAS_WORD.test(line) &&
-      !/ООО|АО\b|ИП\b/.test(line),
-  )
 }
 
 /** Разбор позиций в «строковой» верстке */
@@ -660,7 +610,6 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
     if (!Number.isNaN(Date.parse(iso))) date = iso
   }
 
-  const merchant = detectMerchant(lines)
 
   // Пять типов вёрстки и несколько кандидатов на итог: выбираем ПАРУ
   // «список позиций + итог», у которой сумма позиций ближе всего к итогу.
@@ -717,7 +666,6 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
   if (!totalCents) warnings.push('Итог чека не найден — введите сумму вручную.')
 
   return {
-    ...(merchant ? { merchant } : {}),
     ...(totalCents ? { totalCents } : {}),
     date: date ?? todayISO(),
     items,

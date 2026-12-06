@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Category, Entry, ReceiptItem } from '@/db/types'
 import {
-  averageChecksByPlace,
   buildStats,
   deltaPhrase,
   makeDelta,
   percentShares,
   periodLabel,
   periodRange,
-  priciestEntry,
   spendBuckets,
-  topPlaces,
   topProducts,
 } from '@/features/stats/aggregate'
 
@@ -122,12 +119,12 @@ describe('spendBuckets', () => {
 
 describe('buildStats', () => {
   const entries: Entry[] = [
-    entry({ kind: 'expense', amountCents: 10000, date: '2026-12-01', categoryId: 'exp-food', place: 'Пятёрочка' }),
-    entry({ kind: 'expense', amountCents: 20000, date: '2026-12-04', categoryId: 'exp-food', place: 'Магнит' }),
-    entry({ kind: 'expense', amountCents: 30000, date: '2026-12-05', categoryId: 'exp-cafe', place: 'Кафе «Sage»' }),
-    entry({ kind: 'income', amountCents: 800000, date: '2026-12-02', place: 'Стипендия' }),
-    entry({ kind: 'expense', amountCents: 20000, date: '2026-11-10', categoryId: 'exp-food', place: 'Пятёрочка' }),
-    entry({ kind: 'expense', amountCents: 10000, date: '2026-11-12', categoryId: 'exp-cafe', place: 'Кафе «Sage»' }),
+    entry({ kind: 'expense', amountCents: 10000, date: '2026-12-01', categoryId: 'exp-food', title: 'Пятёрочка' }),
+    entry({ kind: 'expense', amountCents: 20000, date: '2026-12-04', categoryId: 'exp-food', title: 'Магнит' }),
+    entry({ kind: 'expense', amountCents: 30000, date: '2026-12-05', categoryId: 'exp-cafe', title: 'Кафе «Sage»' }),
+    entry({ kind: 'income', amountCents: 800000, date: '2026-12-02', title: 'Стипендия' }),
+    entry({ kind: 'expense', amountCents: 20000, date: '2026-11-10', categoryId: 'exp-food', title: 'Пятёрочка' }),
+    entry({ kind: 'expense', amountCents: 10000, date: '2026-11-12', categoryId: 'exp-cafe', title: 'Кафе «Sage»' }),
   ]
 
   const stats = buildStats({
@@ -196,8 +193,6 @@ describe('buildStats', () => {
     expect(empty.buckets).toHaveLength(31)
     expect(empty.peak).toBeNull()
     expect(empty.priciest).toBeNull()
-    expect(empty.topPlaces).toEqual([])
-    expect(empty.avgPlaces).toEqual([])
     expect(empty.insights).toEqual([])
   })
 })
@@ -220,30 +215,5 @@ describe('топы', () => {
     expect(rows?.[1]).toEqual({ count: 1, name: 'Хлеб' })
     expect(rows?.some((r) => r.name === 'Сыр')).toBe(false)
     expect(topProducts([], periodEntries)).toBeNull()
-  })
-
-  it('места — по числу покупок, запись без места не теряется', () => {
-    const rows = topPlaces([
-      entry({ kind: 'expense', amountCents: 100, place: 'Пятёрочка' }),
-      entry({ kind: 'expense', amountCents: 100, place: 'Пятёрочка' }),
-      entry({ kind: 'expense', amountCents: 100, place: 'Метро' }),
-      entry({ kind: 'expense', amountCents: 100 }),
-    ])
-    expect(rows[0]).toEqual({ name: 'Пятёрочка', count: 2 })
-    expect(rows.map((r) => r.name)).toContain('Без места')
-  })
-
-  it('самая дорогая покупка и средний чек по месту', () => {
-    const entries = [
-      entry({ kind: 'expense', amountCents: 50000, place: 'Пятёрочка' }),
-      entry({ kind: 'expense', amountCents: 30000, place: 'Пятёрочка' }),
-      entry({ kind: 'expense', amountCents: 20000, place: 'Кафе «Sage»' }),
-    ]
-
-    expect(priciestEntry(entries)?.amountCents).toBe(50000)
-
-    const places = averageChecksByPlace(entries)
-    expect(places[0]).toEqual({ place: 'Пятёрочка', avgCents: 40000, count: 2 })
-    expect(places[1]).toEqual({ place: 'Кафе «Sage»', avgCents: 20000, count: 1 })
   })
 })

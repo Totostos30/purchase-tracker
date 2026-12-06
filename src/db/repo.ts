@@ -22,8 +22,7 @@ export interface NewEntry {
   groupId?: string
   potId?: string
   loanId?: string
-  place?: string
-  /** название позиции чека («Яблоко сезонное»), место остаётся магазином */
+  /** название записи: позиция чека или ввод пользователя */
   title?: string
   /** на сколько частей поделили покупку (1 — целиком) */
   split?: number
@@ -51,7 +50,6 @@ function makeEntry(input: NewEntry, now: number): Entry {
   if (input.groupId) entry.groupId = input.groupId
   if (input.potId) entry.potId = input.potId
   if (input.loanId) entry.loanId = input.loanId
-  if (input.place) entry.place = input.place
   if (input.title) entry.title = input.title
   if (input.split && input.split > 1) entry.split = input.split
   if (input.note) entry.note = input.note

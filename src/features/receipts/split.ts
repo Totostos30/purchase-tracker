@@ -20,7 +20,6 @@ export interface DraftItem {
 export interface BuiltEntry {
   amountCents: number
   title: string
-  place?: string
   note?: string
   categoryId?: string
   split?: number
@@ -47,7 +46,7 @@ export function shareCents(sumCents: number, split: number): number {
 }
 
 /** Записи, которые появятся в истории: по одной на включённую позицию */
-export function buildEntries(items: DraftItem[], place?: string): BuiltEntry[] {
+export function buildEntries(items: DraftItem[]): BuiltEntry[] {
   const included = items.filter(isIncluded)
   return included.map((item, index) => {
     const split = clampSplit(item.split)
@@ -56,7 +55,6 @@ export function buildEntries(items: DraftItem[], place?: string): BuiltEntry[] {
       title: item.name.trim() || `Позиция ${index + 1}`,
       itemIndex: index,
     }
-    if (place?.trim()) entry.place = place.trim()
     if (split > 1) {
       entry.split = split
       entry.note = `1/${split} от ${formatCents(item.sumCents)}`

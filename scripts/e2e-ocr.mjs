@@ -77,8 +77,6 @@ check('экран проверки чека открылся', opened)
 if (opened) {
   await page.waitForTimeout(300)
   const text = await review.innerText()
-  const placeValue = await review.getByPlaceholder('Пятёрочка, Магнит…').inputValue()
-  check('магазин распознан', placeValue.includes('Пятёрочка'), placeValue)
   check('позиции распознаны с названиями', /Молоко/i.test(text) && /Хлеб/i.test(text) && /Сыр/i.test(text))
   check('цена и количество позиции видны', /499/.test(text) && /0,35/.test(text), text.replace(/\s+/g, ' ').slice(-90))
   check('сверка с итогом чека показана', /в чеке/i.test(text) && /310,05/.test(text), text.replace(/\s+/g, ' ').slice(0, 120))

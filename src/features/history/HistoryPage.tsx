@@ -125,7 +125,8 @@ export function HistoryPage() {
             active={filter === c.id}
             onClick={() => setFilter((prev) => (prev === c.id ? null : c.id))}
           >
-            <Icon name={c.icon as IconName} size={14} /> {c.name}
+            <Icon name={c.icon as IconName} size={14} />
+            <span>{c.name}</span>
           </Chip>
         ))}
       </div>
@@ -245,7 +246,7 @@ function Chip({
           transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
         />
       )}
-      <span className="relative">{children}</span>
+      <span className="relative flex items-center gap-1.5">{children}</span>
     </button>
   )
 }

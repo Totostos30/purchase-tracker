@@ -46,7 +46,7 @@ export function EntryEditor() {
     setAmount(entry ? String(entry.amountCents / 100).replace('.', ',') : '')
     setCategoryId(entry?.categoryId ?? 'exp-other')
     setDate(entry?.date ?? todayISO())
-    setTitle(entry?.title ?? entry?.place ?? '')
+    setTitle(entry?.title ?? '')
     setSaving(false)
     // сразу вводим сумму — это первое, что нужно
     setTimeout(() => amountRef.current?.focus(), 250)

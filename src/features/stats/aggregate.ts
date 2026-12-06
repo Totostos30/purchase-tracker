@@ -275,20 +275,6 @@ export function topProducts(
   return rows.length > 0 ? rows.slice(0, 5) : null
 }
 
-/** Топ мест по числу покупок — запасной вариант, когда чеков нет */
-export function topPlaces(entries: readonly Entry[], limit = 5): CountRow[] {
-  const counts = new Map<string, number>()
-  for (const e of entries) {
-    if (e.kind !== 'expense') continue
-    const place = e.place?.trim() || 'Без места'
-    counts.set(place, (counts.get(place) ?? 0) + 1)
-  }
-  return [...counts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'))
-    .slice(0, limit)
-}
-
 /** Самая дорогая покупка периода */
 export function priciestEntry(entries: readonly Entry[]): Entry | null {
   let best: Entry | null = null
@@ -297,34 +283,6 @@ export function priciestEntry(entries: readonly Entry[]): Entry | null {
     if (!best || e.amountCents > best.amountCents) best = e
   }
   return best
-}
-
-export interface PlaceRow {
-  place: string
-  avgCents: number
-  count: number
-}
-
-/** Средний чек по месту: самые дорогие места — сверху */
-export function averageChecksByPlace(entries: readonly Entry[], limit = 3): PlaceRow[] {
-  const rows = new Map<string, { sumCents: number; count: number }>()
-  for (const e of entries) {
-    if (e.kind !== 'expense') continue
-    const place = e.place?.trim() || 'Без места'
-    const row = rows.get(place) ?? { sumCents: 0, count: 0 }
-    row.sumCents += e.amountCents
-    row.count += 1
-    rows.set(place, row)
-  }
-
-  return [...rows.entries()]
-    .map(([place, row]) => ({
-      place,
-      avgCents: Math.round(row.sumCents / row.count),
-      count: row.count,
-    }))
-    .sort((a, b) => b.avgCents - a.avgCents || b.count - a.count || a.place.localeCompare(b.place, 'ru'))
-    .slice(0, limit)
 }
 
 /**
@@ -462,9 +420,7 @@ export interface Stats {
   buckets: Bucket[]
   peak: Bucket | null
   topProducts: CountRow[] | null
-  topPlaces: CountRow[]
   priciest: Entry | null
-  avgPlaces: PlaceRow[]
   daysElapsed: number
   daysWithoutSpending: number
   dailyAvgCents: number
@@ -570,9 +526,7 @@ export function buildStats(input: StatsInput): Stats {
     buckets,
     peak,
     topProducts: topProducts(receiptItems, expenses),
-    topPlaces: topPlaces(expenses),
     priciest: pickPriciest(expenses, groupedTotals, groupsById),
-    avgPlaces: averageChecksByPlace(expenses),
     daysElapsed,
     daysWithoutSpending,
     dailyAvgCents,

@@ -27,9 +27,9 @@ const groups: Group[] = [
 ]
 
 const entries: Entry[] = [
-  entry({ kind: 'expense', amountCents: 40000, date: '2026-12-02', groupId: 'g1', categoryId: 'exp-food', place: 'Пятёрочка' }),
-  entry({ kind: 'expense', amountCents: 20000, date: '2026-12-03', groupId: 'g1', categoryId: 'exp-food', place: 'Магнит' }),
-  entry({ kind: 'expense', amountCents: 30000, date: '2026-12-04', categoryId: 'exp-cafe', place: 'Кафе «Sage»' }),
+  entry({ kind: 'expense', amountCents: 40000, date: '2026-12-02', groupId: 'g1', categoryId: 'exp-food', title: 'Пятёрочка' }),
+  entry({ kind: 'expense', amountCents: 20000, date: '2026-12-03', groupId: 'g1', categoryId: 'exp-food', title: 'Магнит' }),
+  entry({ kind: 'expense', amountCents: 30000, date: '2026-12-04', categoryId: 'exp-cafe', title: 'Кафе «Sage»' }),
 ]
 
 const stats = buildStats({ period: 'month', today: TODAY, entries, categories, receiptItems: [], groups })

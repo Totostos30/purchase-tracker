@@ -24,7 +24,7 @@ const WINDOW_DAYS = 60
 interface IncomeTemplate {
   amountCents: number
   categoryId?: string
-  place?: string
+  title?: string
 }
 
 export function IncomesTab() {
@@ -86,13 +86,13 @@ export function IncomesTab() {
     const seen = new Set<string>()
     const drafts: IncomeTemplate[] = []
     for (const entry of incomes) {
-      const key = `${entry.amountCents}|${entry.categoryId ?? ''}|${entry.place ?? ''}`
+      const key = `${entry.amountCents}|${entry.categoryId ?? ''}|${entry.title ?? ''}`
       if (seen.has(key)) continue
       seen.add(key)
       drafts.push({
         amountCents: entry.amountCents,
         ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
-        ...(entry.place ? { place: entry.place } : {}),
+        ...(entry.title ? { title: entry.title } : {}),
       })
       if (drafts.length === 3) break
     }
@@ -150,7 +150,7 @@ export function IncomesTab() {
               <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
                 {templates.map((template, index) => (
                   <Chip
-                    key={`${template.amountCents}-${template.place ?? template.categoryId ?? index}`}
+                    key={`${template.amountCents}-${template.title ?? template.categoryId ?? index}`}
                     onClick={() => openSheet(template)}
                   >
                     Повторить {formatMoney(template.amountCents)}
@@ -207,7 +207,7 @@ function IncomeRow({
 }) {
   const reduced = useReducedMotion()
   const color = category?.color ?? '#4a7a7d'
-  const title = entry.place?.trim() || category?.name || 'Доход'
+  const title = entry.title?.trim() || category?.name || 'Доход'
   const meta = [
     title === category?.name ? undefined : category?.name,
     dayMonth(entry.date),

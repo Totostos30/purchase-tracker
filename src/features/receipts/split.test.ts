@@ -39,36 +39,31 @@ describe('buildEntries: одна запись на позицию', () => {
   ]
 
   it('создаёт по записи на каждую позицию', () => {
-    const entries = buildEntries(items, 'Пятёрочка')
+    const entries = buildEntries(items)
     expect(entries).toHaveLength(3)
   })
 
   it('сумма записи — это доля, а не весь ценник', () => {
-    const entries = buildEntries(items, 'Пятёрочка')
+    const entries = buildEntries(items)
     expect(entries[0]!.amountCents).toBe(1195)
     expect(entries[1]!.amountCents).toBe(5959)
     expect(entries[2]!.amountCents).toBe(2) // 0,09 ÷ 4 = 0,02 (минимум 1 копейка)
   })
 
-  it('переносит название, магазин, категорию и пометку о делении', () => {
-    const [eggs] = buildEntries(items, 'Пятёрочка')
+  it('переносит название, категорию и пометку о делении', () => {
+    const [eggs] = buildEntries(items)
     expect(eggs?.title).toBe('Яйца')
-    expect(eggs?.place).toBe('Пятёрочка')
     expect(eggs?.categoryId).toBe('exp-food')
     expect(eggs?.split).toBe(2)
     expect(eggs?.note).toMatch(/1\/2/)
   })
 
   it('без деления не пишет лишние поля', () => {
-    const [, bread] = buildEntries(items, 'Пятёрочка')
+    const [, bread] = buildEntries(items)
     expect(bread?.split).toBeUndefined()
     expect(bread?.note).toBeUndefined()
   })
 
-  it('пустое место не попадает в записи', () => {
-    const [eggs] = buildEntries(items, '   ')
-    expect(eggs?.place).toBeUndefined()
-  })
 })
 
 describe('totalsOf', () => {
@@ -84,10 +79,7 @@ describe('totalsOf', () => {
 
 describe('вычеркнуть позицию из чека', () => {
   it('исключённая позиция не попадает в записи', () => {
-    const entries = buildEntries(
-      [item({ name: 'Яйца', included: false }), item({ name: 'Хлеб', sumCents: 5959 })],
-      'Магнит',
-    )
+    const entries = buildEntries([item({ name: 'Яйца', included: false }), item({ name: 'Хлеб', sumCents: 5959 })])
     expect(entries).toHaveLength(1)
     expect(entries[0]!.title).toBe('Хлеб')
   })

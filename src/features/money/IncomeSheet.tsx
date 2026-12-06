@@ -19,7 +19,7 @@ import { toast } from '@/ui/toastStore'
 export interface IncomeDraft {
   amountCents?: number
   categoryId?: string
-  place?: string
+  title?: string
 }
 
 interface IncomeSheetProps {
@@ -31,14 +31,14 @@ interface IncomeSheetProps {
   draft: IncomeDraft | null
 }
 
-/** Частые источники дохода: пишем в place, чтобы список читался как выписка */
-const PLACE_SUGGESTIONS = ['Стипендия', 'От мамы', 'От папы', 'Подработка', 'Перевод']
+/** Частые источники дохода: подставляем в название, чтобы список читался как выписка */
+const INCOME_SUGGESTIONS = ['Стипендия', 'От мамы', 'От папы', 'Подработка', 'Перевод']
 
 export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetProps) {
   const [amount, setAmount] = useState('')
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [date, setDate] = useState<string>(todayISO())
-  const [place, setPlace] = useState('')
+  const [title, setTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -51,7 +51,7 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
     setAmount(draft?.amountCents ? formatAmount(draft.amountCents) : '')
     setCategoryId(draft?.categoryId ?? null)
     setDate(todayISO())
-    setPlace(draft?.place ?? '')
+    setTitle(draft?.title ?? '')
     setError(null)
     setSaving(false)
   }, [open, draft])
@@ -76,7 +76,7 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
         amountCents: cents,
         date,
         ...(categoryId ? { categoryId } : {}),
-        ...(place.trim() ? { place: place.trim() } : {}),
+        ...(title.trim() ? { title: title.trim() } : {}),
       })
       toast.show('Доход добавлен')
       onClose()
@@ -154,21 +154,21 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
 
         <div className="mt-4">
           <label className="block">
-            <span className={LABEL_CLASS}>Источник</span>
+            <span className={LABEL_CLASS}>Название</span>
             <input
-              value={place}
-              onChange={(event) => setPlace(event.target.value.slice(0, 40))}
-              placeholder="Откуда пришли деньги"
+              value={title}
+              onChange={(event) => setTitle(event.target.value.slice(0, 40))}
+              placeholder="Стипендия, от мамы, подработка"
               enterKeyHint="next"
               className={INPUT_CLASS}
             />
           </label>
           <div className="mt-2 flex flex-wrap gap-2">
-            {PLACE_SUGGESTIONS.map((suggestion) => (
+            {INCOME_SUGGESTIONS.map((suggestion) => (
               <Chip
                 key={suggestion}
-                active={place === suggestion}
-                onClick={() => setPlace((prev) => (prev === suggestion ? '' : suggestion))}
+                active={title === suggestion}
+                onClick={() => setTitle((prev) => (prev === suggestion ? '' : suggestion))}
               >
                 {suggestion}
               </Chip>

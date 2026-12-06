@@ -27,9 +27,7 @@ export interface Entry {
   groupId?: string
   potId?: string
   loanId?: string
-  /** Магазин / место */
-  place?: string
-  /** Название позиции (для покупок из чека: «Яблоко сезонное», а место — магазин) */
+  /** Название записи: позиция чека или то, что ввёл пользователь */
   title?: string
   /** На сколько частей поделили покупку (1 — целиком, 2–4 — общая покупка) */
   split?: number
@@ -101,7 +99,6 @@ export interface Receipt {
   id: string
   entryId: string
   source: 'ocr' | 'qr' | 'manual'
-  merchant?: string
   totalCents?: number
   rawText?: string
   /** Фискальные данные из QR: fn (номер ФН), fd (номер ФД), fp (ФПД) */

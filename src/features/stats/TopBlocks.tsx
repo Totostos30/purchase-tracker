@@ -12,7 +12,9 @@ interface TopBlocksProps {
  */
 export function TopBlocks({ stats }: TopBlocksProps) {
   const byProducts = stats.topProducts !== null
-  const frequency = stats.topProducts ?? stats.topPlaces
+  const frequency =
+    stats.topProducts ??
+    stats.slices.map((slice) => ({ name: slice.name, count: 1 }))
   const topSum = stats.slices[0]?.totalCents ?? 0
 
   return (
@@ -98,7 +100,7 @@ export function TopBlocks({ stats }: TopBlocksProps) {
             <div className="mt-2 flex items-baseline justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-[16px] text-ink">
-                  {stats.priciest.place || stats.priciest.note || 'Покупка'}
+                  {stats.priciest.title || stats.priciest.note || 'Покупка'}
                 </p>
                 <p className="mt-0.5 text-[13px] text-ink-muted">{longDate(stats.priciest.date)}</p>
               </div>
@@ -110,29 +112,7 @@ export function TopBlocks({ stats }: TopBlocksProps) {
             <p className="mt-2 text-[14px] text-ink-muted">Покупок за период нет</p>
           )}
 
-          <div className="mt-3 border-t border-line/60 pt-3">
-            <h3 className="text-[13px] leading-none text-ink-muted">Средний чек по месту</h3>
-
-            {stats.avgPlaces.length === 0 ? (
-              <p className="mt-2 text-[14px] text-ink-muted">Считать пока не из чего</p>
-            ) : (
-              <ul className="mt-1">
-                {stats.avgPlaces.map((row) => (
-                  <li key={row.place} className="flex items-baseline gap-2 py-1.5">
-                    <span className="min-w-0 flex-1 truncate text-[14px] text-ink">
-                      {row.place}
-                    </span>
-                    <span className="shrink-0 text-[13px] text-ink-muted">
-                      {row.count} {plural(row.count, 'покупка', 'покупки', 'покупок')}
-                    </span>
-                    <span className="tnum shrink-0 whitespace-nowrap text-[14px] text-ink">
-                      {money(row.avgCents)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          
         </div>
       </section>
     </>

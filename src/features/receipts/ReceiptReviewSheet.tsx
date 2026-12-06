@@ -32,7 +32,6 @@ export function ReceiptReviewSheet() {
   )
 
   const [items, setItems] = useState<DraftItem[]>([])
-  const [place, setPlace] = useState('')
   const [date, setDate] = useState(todayISO())
   const [singleAmount, setSingleAmount] = useState('')
   const [saving, setSaving] = useState(false)
@@ -43,7 +42,6 @@ export function ReceiptReviewSheet() {
 
   useEffect(() => {
     if (!draft) return
-    setPlace(draft.parsed.merchant ?? '')
     setDate(draft.parsed.date ?? todayISO())
     setSingleAmount(draft.parsed.totalCents ? String(draft.parsed.totalCents / 100).replace('.', ',') : '')
     setItems(
@@ -115,7 +113,6 @@ export function ReceiptReviewSheet() {
       const receiptBase = {
         id: receiptId,
         source: receiptSource,
-        ...(place ? { merchant: place } : {}),
         ...(receiptTotal ? { totalCents: receiptTotal } : {}),
         ...(draft.parsed.rawText ? { rawText: draft.parsed.rawText } : {}),
         ...(photoId ? { photoId } : {}),
@@ -123,7 +120,7 @@ export function ReceiptReviewSheet() {
       }
 
       if (hasItems) {
-        const built = buildEntries(items, place)
+        const built = buildEntries(items)
         const ids = await addEntriesBulk(
           built.map((entry) => ({
             kind: 'expense' as const,
@@ -131,7 +128,6 @@ export function ReceiptReviewSheet() {
             date: safeDate,
             source: entrySource,
             ...(entry.title ? { title: entry.title } : {}),
-            ...(entry.place ? { place: entry.place } : {}),
             ...(entry.note ? { note: entry.note } : {}),
             ...(entry.split ? { split: entry.split } : {}),
             ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
@@ -174,7 +170,6 @@ export function ReceiptReviewSheet() {
           amountCents: cents,
           date: safeDate,
           source: entrySource,
-          ...(place ? { place } : {}),
           categoryId: 'exp-other',
           receiptId,
         })
@@ -219,17 +214,8 @@ export function ReceiptReviewSheet() {
     >
       {draft && (
         <div className="pb-2">
-          {/* Магазин и дата */}
-          <div className="grid grid-cols-[minmax(0,1fr)_150px] gap-2">
-            <label className="block">
-              <span className="text-[13px] text-ink-muted">Магазин</span>
-              <input
-                value={place}
-                onChange={(e) => setPlace(e.target.value.slice(0, 40))}
-                placeholder="Пятёрочка, Магнит…"
-                className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
-              />
-            </label>
+          {/* Дата */}
+          <div className="grid grid-cols-[150px] gap-2">
             <label className="block">
               <span className="text-[13px] text-ink-muted">Дата</span>
               <input

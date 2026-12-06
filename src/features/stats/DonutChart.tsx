@@ -209,7 +209,7 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
                         className="flex items-baseline gap-2 py-1.5 text-[13px] leading-snug"
                       >
                         <span className="min-w-0 flex-1 truncate text-ink-muted">
-                          {entry.title || entry.place || entry.note || 'Покупка'}
+                          {entry.title || entry.note || 'Покупка'}
                         </span>
                         <span className="shrink-0 text-ink-faint">{shortDate(entry.date)}</span>
                         <span className="tnum shrink-0 whitespace-nowrap text-ink">

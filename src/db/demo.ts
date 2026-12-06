@@ -5,7 +5,7 @@ import type { Entry, EntryKind, Group, Loan, Pot } from '@/db/types'
 
 /**
  * Демо-данные для разработки и проверки интерфейса: два месяца реальной жизни
- * студента — магазины, кафе, транспорт, стипендия, копилка, долги и группа «Готовка еды».
+ * студента — продукты, кафе, транспорт, стипендия, копилка, долги и группа «Готовка еды».
  * Генератор детерминированный: скриншоты и тесты не «пляшут».
  */
 
@@ -21,18 +21,18 @@ function mulberry32(seed: number) {
 }
 
 const SHOPS = [
-  { place: 'Пятёрочка', category: 'exp-food', items: ['Молоко 3,2%', 'Хлеб бородинский', 'Яйца С1'], min: 34000, max: 89000 },
-  { place: 'Магнит', category: 'exp-food', items: ['Куриная грудка', 'Рис', 'Помидоры'], min: 42000, max: 120000 },
-  { place: 'ВкусВилл', category: 'exp-food', items: ['Творог', 'Банан', 'Кофе в зёрнах'], min: 55000, max: 140000 },
-  { place: 'Лента', category: 'exp-food', items: ['Макароны', 'Сыр', 'Сметана'], min: 60000, max: 210000 },
-  { place: 'Шаурма на углу', category: 'exp-cafe', items: [], min: 25000, max: 45000 },
-  { place: 'Кофейня «Хлеб»', category: 'exp-cafe', items: [], min: 18000, max: 42000 },
-  { place: 'Столовая универа', category: 'exp-cafe', items: [], min: 12000, max: 26000 },
-  { place: 'Метро', category: 'exp-transport', items: [], min: 5000, max: 7500 },
-  { place: 'Автобус', category: 'exp-transport', items: [], min: 4000, max: 6500 },
-  { place: 'Аптека', category: 'exp-health', items: [], min: 15000, max: 70000 },
-  { place: 'Wildberries', category: 'exp-clothes', items: [], min: 120000, max: 480000 },
-  { place: 'МТС', category: 'exp-phone', items: [], min: 35000, max: 35000 },
+  { title: 'Пятёрочка', category: 'exp-food', items: ['Молоко 3,2%', 'Хлеб бородинский', 'Яйца С1'], min: 34000, max: 89000 },
+  { title: 'Магнит', category: 'exp-food', items: ['Куриная грудка', 'Рис', 'Помидоры'], min: 42000, max: 120000 },
+  { title: 'ВкусВилл', category: 'exp-food', items: ['Творог', 'Банан', 'Кофе в зёрнах'], min: 55000, max: 140000 },
+  { title: 'Лента', category: 'exp-food', items: ['Макароны', 'Сыр', 'Сметана'], min: 60000, max: 210000 },
+  { title: 'Шаурма на углу', category: 'exp-cafe', items: [], min: 25000, max: 45000 },
+  { title: 'Кофейня «Хлеб»', category: 'exp-cafe', items: [], min: 18000, max: 42000 },
+  { title: 'Столовая универа', category: 'exp-cafe', items: [], min: 12000, max: 26000 },
+  { title: 'Метро', category: 'exp-transport', items: [], min: 5000, max: 7500 },
+  { title: 'Автобус', category: 'exp-transport', items: [], min: 4000, max: 6500 },
+  { title: 'Аптека', category: 'exp-health', items: [], min: 15000, max: 70000 },
+  { title: 'Wildberries', category: 'exp-clothes', items: [], min: 120000, max: 480000 },
+  { title: 'МТС', category: 'exp-phone', items: [], min: 35000, max: 35000 },
 ]
 
 function pick<T>(rand: () => number, arr: readonly T[]): T {
@@ -104,7 +104,7 @@ export async function seedDemoData(): Promise<void> {
       const note = shop.items.length ? shop.items.slice(0, 2 + Math.floor(rand() * 2)).join(', ') : undefined
       push('expense', amount, date, {
         categoryId: shop.category,
-        place: shop.place,
+        title: shop.title,
         ...(note ? { note } : {}),
       })
     }
@@ -115,13 +115,13 @@ export async function seedDemoData(): Promise<void> {
     const date = addDays(today, -back)
     const day = Number(date.slice(8, 10))
     if (day === 25) {
-      push('income', 8_000_00, date, { categoryId: 'inc-scholarship', place: 'Стипендия', source: 'recurring' })
+      push('income', 8_000_00, date, { categoryId: 'inc-scholarship', title: 'Стипендия', source: 'recurring' })
     }
     if (day === 10 || day === 24) {
-      push('income', 5_000_00, date, { categoryId: 'inc-parents', place: 'Перевод от мамы' })
+      push('income', 5_000_00, date, { categoryId: 'inc-parents', title: 'Перевод от мамы' })
     }
     if (day === 18) {
-      push('income', 12_000_00, date, { categoryId: 'inc-job', place: 'Подработка: вёрстка' })
+      push('income', 12_000_00, date, { categoryId: 'inc-job', title: 'Подработка: вёрстка' })
     }
   }
 
