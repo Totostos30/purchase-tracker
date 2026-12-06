@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { addEntry, createPot } from '@/db/repo'
+import { db } from '@/db/db'
+import { addEntry, createPot, updatePot } from '@/db/repo'
 import type { Pot } from '@/db/types'
 import {
   AmountField,
@@ -14,27 +15,42 @@ import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
-/* ------------------------------ Создание -------------------------------- */
+/* --------------------------- Создание и правка -------------------------- */
 
 /** Эмодзи копилок: только «цели», без товаров и еды */
 const POT_EMOJI = ['🎯', '✈️', '💻', '🎓', '🚲', '🎧', '🏠', '🎁', '📱', '🎨', '🐱', '🌴'] as const
 const POT_COLORS = ['#3a6fa4', '#2f7d5a', '#6b5a94', '#a4713a', '#4a7a7d', '#8a5a7a'] as const
 
-export function PotCreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Один шит на создание и правку копилки: `pot` есть — редактируем все параметры
+ * (название, эмодзи, цвет, цель), можно отправить в архив или удалить пустую.
+ */
+export function PotSheet({
+  open,
+  onClose,
+  pot,
+}: {
+  open: boolean
+  onClose: () => void
+  pot: Pot | null
+}) {
+  const isEdit = pot !== null
   const [title, setTitle] = useState('')
-  const [emojiIndex, setEmojiIndex] = useState(0)
+  const [emoji, setEmoji] = useState<string>(POT_EMOJI[0])
+  const [color, setColor] = useState<string>(POT_COLORS[0])
   const [target, setTarget] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
-    setTitle('')
-    setEmojiIndex(0)
-    setTarget('')
+    setTitle(pot?.title ?? '')
+    setEmoji(pot?.emoji ?? POT_EMOJI[0])
+    setColor(pot?.color ?? POT_COLORS[0])
+    setTarget(pot?.targetCents ? String(pot.targetCents / 100).replace('.', ',') : '')
     setError(null)
     setSaving(false)
-  }, [open])
+  }, [open, pot])
 
   async function save() {
     if (saving) return
@@ -55,22 +71,55 @@ export function PotCreateSheet({ open, onClose }: { open: boolean; onClose: () =
       targetCents = parsed
     }
 
-    const color = POT_COLORS[emojiIndex % POT_COLORS.length] ?? POT_COLORS[0]
-
     setSaving(true)
     try {
-      await createPot({ title: name, emoji: POT_EMOJI[emojiIndex] ?? POT_EMOJI[0], color, targetCents })
-      toast.show(`Копилка «${name}» создана`)
+      if (pot) {
+        await updatePot(pot.id, { title: name, emoji, color, targetCents })
+        toast.show(`Копилка «${name}» обновлена`)
+      } else {
+        await createPot({ title: name, emoji, color, targetCents })
+        toast.show(`Копилка «${name}» создана`)
+      }
       onClose()
     } catch {
-      setError('Не удалось создать копилку. Попробуйте ещё раз.')
+      setError('Не удалось сохранить копилку. Попробуйте ещё раз.')
     } finally {
       setSaving(false)
     }
   }
 
+  async function archive() {
+    if (!pot) return
+    const toArchive = pot.archived === 0
+    await updatePot(pot.id, { archived: toArchive ? 1 : 0 })
+    toast.show(
+      toArchive ? `«${pot.title}» в архиве — движения сохранились` : `«${pot.title}» вернулась в список`,
+      toArchive
+        ? {
+            label: 'Вернуть',
+            onClick: () => {
+              void updatePot(pot.id, { archived: 0 })
+            },
+          }
+        : undefined,
+    )
+    onClose()
+  }
+
+  async function remove() {
+    if (!pot) return
+    const moves = await db.entries.where('potId').equals(pot.id).count()
+    if (moves > 0) {
+      setError(`В копилке ${moves} движений — удалить нельзя, отправьте в архив`)
+      return
+    }
+    await db.pots.delete(pot.id)
+    toast.show(`Копилка «${pot.title}» удалена`)
+    onClose()
+  }
+
   return (
-    <Sheet open={open} onClose={onClose} title="Новая копилка">
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Копилка' : 'Новая копилка'}>
       <div className="pb-2">
         <label className="block">
           <span className={LABEL_CLASS}>Название</span>
@@ -90,18 +139,39 @@ export function PotCreateSheet({ open, onClose }: { open: boolean; onClose: () =
         <div className="mt-4">
           <span className={LABEL_CLASS}>Эмодзи</span>
           <div className="mt-1.5 grid grid-cols-6 gap-1">
-            {POT_EMOJI.map((emoji, index) => (
+            {POT_EMOJI.map((value) => (
               <button
-                key={emoji}
+                key={value}
                 type="button"
-                onClick={() => setEmojiIndex(index)}
-                aria-label={`Эмодзи ${emoji}`}
-                aria-pressed={emojiIndex === index}
+                onClick={() => setEmoji(value)}
+                aria-label={`Эмодзи ${value}`}
+                aria-pressed={emoji === value}
                 className={`grid aspect-square place-items-center rounded-[10px] text-[19px] transition-colors ${
-                  emojiIndex === index ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2'
+                  emoji === value ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2'
                 }`}
               >
-                {emoji}
+                {value}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <span className={LABEL_CLASS}>Цвет</span>
+          <div className="mt-1.5 flex gap-2">
+            {POT_COLORS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setColor(value)}
+                aria-label={`Цвет ${value}`}
+                aria-pressed={color === value}
+                className={`grid size-11 place-items-center rounded-full ${
+                  color === value ? 'ring-2 ring-ink/40 ring-offset-2 ring-offset-base' : ''
+                }`}
+                style={{ background: value }}
+              >
+                {color === value && <span className="text-[15px] text-white">✓</span>}
               </button>
             ))}
           </div>
@@ -134,8 +204,20 @@ export function PotCreateSheet({ open, onClose }: { open: boolean; onClose: () =
 
         <div className="mt-6 flex flex-col gap-2">
           <PrimaryButton onClick={save} disabled={saving}>
-            Создать копилку
+            {isEdit ? 'Сохранить' : 'Создать копилку'}
           </PrimaryButton>
+
+          {isEdit && (
+            <div className="flex gap-2">
+              <SecondaryButton className="flex-1" onClick={archive}>
+                {pot?.archived === 1 ? 'Вернуть' : 'В архив'}
+              </SecondaryButton>
+              <SecondaryButton className="flex-1" onClick={remove}>
+                Удалить
+              </SecondaryButton>
+            </div>
+          )}
+
           <SecondaryButton onClick={onClose}>Отмена</SecondaryButton>
         </div>
       </div>

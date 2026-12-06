@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import type { Entry, Pot } from '@/db/types'
-import { PotCreateSheet, PotTransferSheet, type PotTransfer } from '@/features/money/PotSheets'
+import { PotSheet, PotTransferSheet, type PotTransfer } from '@/features/money/PotSheets'
 import {
   EASE_ENTER,
   EmptyState,
@@ -18,7 +18,9 @@ import { formatAmount, formatMoney } from '@/lib/money'
 import { Icon } from '@/ui/Icon'
 
 export function SavingsTab() {
-  const [createOpen, setCreateOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  /** null — создаём новую копилку, иначе правим выбранную */
+  const [editPot, setEditPot] = useState<Pot | null>(null)
   const [transfer, setTransfer] = useState<PotTransfer | null>(null)
   const [transferOpen, setTransferOpen] = useState(false)
 
@@ -30,6 +32,11 @@ export function SavingsTab() {
 
   const active = useMemo(
     () => (pots ?? []).filter((pot) => pot.archived === 0).sort((a, b) => a.sort - b.sort),
+    [pots],
+  )
+
+  const archived = useMemo(
+    () => (pots ?? []).filter((pot) => pot.archived === 1).sort((a, b) => a.sort - b.sort),
     [pots],
   )
 
@@ -53,6 +60,16 @@ export function SavingsTab() {
     setTransferOpen(true)
   }
 
+  function openCreate() {
+    setEditPot(null)
+    setEditOpen(true)
+  }
+
+  function openEdit(pot: Pot) {
+    setEditPot(pot)
+    setEditOpen(true)
+  }
+
   const loaded = pots !== undefined && linked !== undefined
 
   return (
@@ -69,7 +86,7 @@ export function SavingsTab() {
             title="Копилок нет"
             text="Отложите первые деньги — на билет домой, новый ноутбук или просто на чёрный день."
             actionLabel="Создать копилку"
-            onAction={() => setCreateOpen(true)}
+            onAction={openCreate}
           />
         </>
       ) : (
@@ -82,7 +99,7 @@ export function SavingsTab() {
           />
 
           <div className="mt-4">
-            <PrimaryButton onClick={() => setCreateOpen(true)}>
+            <PrimaryButton onClick={openCreate}>
               <Icon name="plus" size={18} />
               Новая копилка
             </PrimaryButton>
@@ -96,13 +113,29 @@ export function SavingsTab() {
                 balance={balances.get(pot.id) ?? 0}
                 index={index}
                 onMove={openTransfer}
+                onEdit={openEdit}
               />
             ))}
           </ul>
         </>
       )}
 
-      <PotCreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
+      {archived.length > 0 && (
+        <div className="mt-5">
+          <h2 className="pb-2 text-[13px] text-ink-muted">Архив</h2>
+          <ul className="space-y-1.5">
+            {archived.map((pot) => (
+              <li key={pot.id} className="flex items-center gap-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2">
+                <span aria-hidden className="text-[15px]">{pot.emoji}</span>
+                <span className="min-w-0 flex-1 truncate text-[14px] text-ink-muted">{pot.title}</span>
+                <SecondaryButton onClick={() => openEdit(pot)}>Изменить</SecondaryButton>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <PotSheet open={editOpen} onClose={() => setEditOpen(false)} pot={editPot} />
       <PotTransferSheet
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
@@ -118,11 +151,13 @@ function PotCard({
   balance,
   index,
   onMove,
+  onEdit,
 }: {
   pot: Pot
   balance: number
   index: number
   onMove: (pot: Pot, mode: 'in' | 'out') => void
+  onEdit: (pot: Pot) => void
 }) {
   const reduced = useReducedMotion()
   const target = Math.max(0, pot.targetCents)
@@ -160,9 +195,19 @@ function PotCard({
               : 'Без цели'}
           </p>
         </div>
-        <p className={`tnum shrink-0 whitespace-nowrap text-[20px] leading-[26px] ${negative ? 'text-danger' : 'text-savings'}`}>
-          {formatMoney(balance)}
-        </p>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <p className={`tnum whitespace-nowrap text-[20px] leading-[26px] ${negative ? 'text-danger' : 'text-savings'}`}>
+            {formatMoney(balance)}
+          </p>
+          <button
+            type="button"
+            onClick={() => onEdit(pot)}
+            aria-label={`Изменить копилку: ${pot.title}`}
+            className="relative grid size-8 place-items-center rounded-full bg-surface-2 text-ink-muted after:absolute after:-inset-[3px] after:rounded-full after:content-['']"
+          >
+            <Icon name="pencil" size={15} />
+          </button>
+        </div>
       </div>
 
       {target > 0 && (

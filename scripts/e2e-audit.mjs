@@ -132,6 +132,27 @@ if (/Копилок нет/.test(saveTabText)) {
 let pots = await dbAll('pots')
 check('копилка создана', pots.length >= 1, String(pots.length))
 
+// Правка копилки: название, эмодзи, цвет и цель меняются
+if (pots.length > 0) {
+  await page.getByRole('button', { name: /Изменить копилку/ }).first().click()
+  await page.waitForTimeout(500)
+  const editDlg = page.getByRole('dialog')
+  await editDlg.getByPlaceholder('Например, На билет').fill('На велосипед')
+  await editDlg.getByRole('button', { name: 'Эмодзи 🚲' }).click()
+  await editDlg.getByRole('button', { name: 'Цвет #2f7d5a' }).click()
+  await editDlg.locator('input[inputmode="decimal"]').first().fill('25000')
+  await editDlg.getByRole('button', { name: /^Сохранить/ }).click()
+  await page.waitForTimeout(800)
+
+  pots = await dbAll('pots')
+  const edited = pots[0]
+  check('название копилки изменилось', edited?.title === 'На велосипед', String(edited?.title))
+  check('эмодзи и цвет копилки изменились', edited?.emoji === '🚲' && edited?.color === '#2f7d5a', `${edited?.emoji} ${edited?.color}`)
+  check('цель копилки изменилась', edited?.targetCents === 2500000, String(edited?.targetCents))
+  const cardText = (await page.locator('main').innerText()).replace(/[\u00a0\u202f]/g, ' ')
+  check('карточка показывает новую цель', /25 000/.test(cardText), cardText.replace(/\s+/g, ' ').slice(0, 90))
+}
+
 if (pots.length > 0) {
   const potId = pots[0].id
   await page.getByRole('button', { name: /Отложить/ }).first().click()
