@@ -15,6 +15,8 @@ const context = await browser.newContext({
   locale: 'ru-RU',
   timezoneId: 'Europe/Moscow',
 })
+// Блокируем CDN: проверяем, что QR читается локальным wasm (офлайн-готовность)
+await context.route(/(jsdelivr|unpkg|cdn)/i, (route) => route.abort())
 const page = await context.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e.message)))

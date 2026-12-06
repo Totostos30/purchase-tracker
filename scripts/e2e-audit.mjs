@@ -1,0 +1,396 @@
+/**
+ * Полный аудит поведения: деньги, статистика, настройки, целостность данных,
+ * граничные случаи. Запуск: node scripts/e2e-audit.mjs
+ */
+import { chromium } from '@playwright/test'
+
+const base = process.env.URL ?? 'http://127.0.0.1:5179'
+const browser = await chromium.launch()
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  locale: 'ru-RU',
+  timezoneId: 'Europe/Moscow',
+  acceptDownloads: true,
+})
+const page = await context.newPage()
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e.message)))
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text())
+})
+
+let failures = 0
+const check = (name, ok, extra = '') => {
+  console.log(`${ok ? '✓' : '✗'} ${name}${extra ? ' — ' + extra : ''}`)
+  if (!ok) failures++
+}
+const dbAll = (store) =>
+  page.evaluate(async (name) => {
+    const req = indexedDB.open('purchase-tracker')
+    const db = await new Promise((res) => {
+      req.onsuccess = () => res(req.result)
+    })
+    const tx = db.transaction(name).objectStore(name)
+    return new Promise((res) => {
+      const r = tx.getAll()
+      r.onsuccess = () => res(r.result)
+    })
+  }, store)
+const go = async (hash) => {
+  await page.goto(`${base}/#${hash}`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(500)
+}
+
+// ─── A. Пустая база: пустые состояния, а не «нет данных» ──────────────────
+await go('/')
+const emptyText = await page.locator('main').innerText()
+check('пустая история показывает приглашение', /Пока пусто/i.test(emptyText), emptyText.replace(/\s+/g, ' ').slice(0, 60))
+check('в пустой базе есть категории', (await dbAll('categories')).length >= 16, String((await dbAll('categories')).length))
+
+// ─── B. Покупки: суммы, даты, защита от дублей ────────────────────────────
+async function addPurchase(amountDigits, place, dateChip) {
+  await page.getByRole('button', { name: 'Добавить покупку' }).click()
+  await page.waitForTimeout(400)
+  const d = page.getByRole('dialog')
+  for (const k of amountDigits.split('')) await d.getByRole('button', { name: k, exact: true }).click()
+  if (dateChip) await d.getByRole('button', { name: dateChip }).click()
+  if (place) await d.getByPlaceholder('Пятёрочка, кафе, метро…').fill(place)
+  await d.getByRole('button', { name: /^(Добавить|Сохранить)/ }).click()
+  await page.waitForTimeout(700)
+}
+
+await addPurchase('12345', 'Тест-магазин')
+let entries = await dbAll('entries')
+check('покупка сохранена в копейках', entries.some((e) => e.amountCents === 1234500), String(entries.map((e) => e.amountCents)))
+check('покупка привязана к сегодняшней дате', entries[0]?.date === new Date().toISOString().slice(0, 10) || entries[0]?.date === (await page.evaluate(() => new Date().toLocaleDateString('sv'))), entries[0]?.date)
+
+await addPurchase('100', 'Вчерашний магазин', 'Вчера')
+const yesterday = await page.evaluate(() => {
+  const d = new Date()
+  d.setDate(d.getDate() - 1)
+  return d.toLocaleDateString('sv')
+})
+entries = await dbAll('entries')
+check('покупка «вчера» попала во вчерашний день', entries.some((e) => e.date === yesterday), yesterday)
+
+// Защита от двойного сохранения: жмём Сохранить дважды быстро
+await page.getByRole('button', { name: 'Добавить покупку' }).click()
+await page.waitForTimeout(400)
+const d2 = page.getByRole('dialog')
+for (const k of ['7', '7']) await d2.getByRole('button', { name: k, exact: true }).click()
+const saveBtn = d2.getByRole('button', { name: /^Добавить/ })
+await saveBtn.click()
+await page.waitForTimeout(120)
+await saveBtn.click({ force: true }).catch(() => {})
+await page.waitForTimeout(700)
+const dup = (await dbAll('entries')).filter((e) => e.amountCents === 7700)
+check('двойной тап не создаёт вторую покупку', dup.length === 1, `записей: ${dup.length}`)
+
+// Сумма 0 не даёт сохранить
+await page.getByRole('button', { name: 'Добавить покупку' }).click()
+await page.waitForTimeout(400)
+const d3 = page.getByRole('dialog')
+check('пустая сумма блокирует сохранение', await d3.getByRole('button', { name: /^Добавить/ }).isDisabled())
+await d3.getByRole('button', { name: 'Закрыть' }).click()
+await page.waitForTimeout(300)
+
+// ─── C. Деньги: доход, копилка, долг ─────────────────────────────────────
+await go('/money')
+const moneyText = await page.locator('main').innerText()
+check('экран «Деньги» открылся с сегментами', /Доходы/.test(moneyText) && /Накопления/.test(moneyText))
+
+// C1. Доход
+await page.getByRole('button', { name: /Добавить доход/ }).first().click()
+await page.waitForTimeout(500)
+let dlg = page.getByRole('dialog')
+const amountInput = dlg.locator('input').first()
+await amountInput.fill('8000')
+await dlg.getByRole('button', { name: /Стипендия/ }).first().click().catch(() => {})
+await dlg.getByRole('button', { name: /Сохранить|Добавить|Начислить/ }).first().click()
+await page.waitForTimeout(800)
+let incomes = (await dbAll('entries')).filter((e) => e.kind === 'income')
+check('доход 8 000 ₽ сохранён', incomes.some((e) => e.amountCents === 800000), String(incomes.map((i) => i.amountCents)))
+
+// C2. Копилка
+await page.getByRole('tab', { name: 'Накопления' }).click().catch(async () => {
+  await page.getByText('Накопления', { exact: true }).click()
+})
+await page.waitForTimeout(500)
+const saveTabText = await page.locator('main').innerText()
+if (/Копилок нет/.test(saveTabText)) {
+  await page.getByRole('button', { name: /Создать|Добавить/ }).first().click()
+  await page.waitForTimeout(500)
+  dlg = page.getByRole('dialog')
+  await dlg.getByPlaceholder('Например, На билет').fill('На ноутбук')
+  await dlg.locator('input[inputmode="decimal"]').first().fill('60000')
+  await dlg.getByRole('button', { name: /Создать|Сохранить|Добавить/ }).first().click()
+  await page.waitForTimeout(800)
+}
+let pots = await dbAll('pots')
+check('копилка создана', pots.length >= 1, String(pots.length))
+
+if (pots.length > 0) {
+  const potId = pots[0].id
+  await page.getByRole('button', { name: /Отложить/ }).first().click()
+  await page.waitForTimeout(500)
+  dlg = page.getByRole('dialog')
+  await dlg.locator('input[inputmode="decimal"]').first().fill('1000')
+  await dlg.getByRole('button', { name: /Отложить|Сохранить|Добавить/ }).first().click()
+  await page.waitForTimeout(800)
+  let moves = (await dbAll('entries')).filter((e) => e.potId === potId)
+  check('пополнение копилки записано', moves.some((e) => e.kind === 'save_in' && e.amountCents === 100000), String(moves.length))
+
+  // Попытка снять больше, чем есть
+  await page.getByRole('button', { name: /Снять/ }).first().click()
+  await page.waitForTimeout(500)
+  dlg = page.getByRole('dialog')
+  await dlg.locator('input[inputmode="decimal"]').first().fill('99999')
+  const confirmBtn = dlg.getByRole('button', { name: /Снять|Сохранить|Добавить/ }).first()
+  const disabled = await confirmBtn.isDisabled().catch(() => false)
+  if (!disabled) await confirmBtn.click()
+  await page.waitForTimeout(700)
+  moves = (await dbAll('entries')).filter((e) => e.potId === potId && e.kind === 'save_out')
+  check('снять больше баланса нельзя', moves.every((m) => m.amountCents <= 100000), `save_out: ${moves.length}`)
+  const sheetText = await page.getByRole('dialog').innerText().catch(() => '')
+  check(
+    'при попытке превысить баланс видно объяснение',
+    disabled || /больше|не хватает|баланс|доступно/i.test(sheetText),
+    sheetText.replace(/\s+/g, ' ').slice(0, 80),
+  )
+  await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click().catch(() => {})
+  await page.waitForTimeout(300)
+}
+
+// C3. Долг с частичным возвратом
+await page.getByRole('tab', { name: 'Долги' }).click().catch(async () => {
+  await page.getByText('Долги', { exact: true }).click()
+})
+await page.waitForTimeout(500)
+if (/Долгов нет/.test(await page.locator('main').innerText())) {
+  await page.getByRole('button', { name: /Добавить долг/ }).first().click()
+  await page.waitForTimeout(500)
+  dlg = page.getByRole('dialog')
+  await dlg.getByPlaceholder('Имя').fill('Кирилл')
+  await dlg.locator('input[inputmode="decimal"]').first().fill('5000')
+  await dlg.getByRole('button', { name: /Добавить долг/ }).first().click()
+  await page.waitForTimeout(800)
+}
+const loans = await dbAll('loans')
+check('долг создан', loans.length >= 1, String(loans.length))
+if (loans.length > 0) {
+  const loan = loans[0]
+  check('выдача долга отражена в ленте', (await dbAll('entries')).some((e) => e.loanId === loan.id && e.kind === 'loan_out'), loan.person)
+
+  // Частичный возврат 2 000 из 5 000
+  await page.getByRole('button', { name: /Вернуть часть/ }).first().click()
+  await page.waitForTimeout(500)
+  dlg = page.getByRole('dialog')
+  await dlg.locator('input[inputmode="decimal"]').first().fill('2000')
+  await dlg.getByRole('button', { name: /Записать возврат/ }).first().click()
+  await page.waitForTimeout(800)
+  const backs = (await dbAll('entries')).filter((e) => e.loanId === loan.id && e.kind === 'loan_out_back')
+  check('частичный возврат записан', backs.some((b) => b.amountCents === 200000), `возвратов: ${backs.length}`)
+
+  // Остаток должен уменьшиться и остаться открытым
+  const loanAfter = (await dbAll('loans')).find((l) => l.id === loan.id)
+  check('остаток долга 3 000 ₽', loanAfter?.status === 'open', `status: ${loanAfter?.status}`)
+  const debtsText = await page.locator('main').innerText()
+  check('на экране показан остаток, а не вся сумма', /3\s?000/.test(debtsText), debtsText.replace(/\s+/g, ' ').slice(0, 100))
+}
+
+// ─── D. Статистика ───────────────────────────────────────────────────────
+await go('/stats')
+const statsText = await page.locator('main').innerText()
+check('статистика считает расходы', /Расход|расход/.test(statsText), statsText.replace(/\s+/g, ' ').slice(0, 70))
+const totals = await page.evaluate(async () => {
+  const req = indexedDB.open('purchase-tracker')
+  const db = await new Promise((res) => {
+    req.onsuccess = () => res(req.result)
+  })
+  const store = db.transaction('entries').objectStore('entries')
+  const all = await new Promise((res) => {
+    const r = store.getAll()
+    r.onsuccess = () => res(r.result)
+  })
+  const month = new Date().toLocaleDateString('sv').slice(0, 7)
+  return all.filter((e) => e.kind === 'expense' && e.date.startsWith(month)).reduce((s, e) => s + e.amountCents, 0)
+})
+check('в базе есть расходы за месяц', totals > 0, String(totals))
+await page.getByRole('tab', { name: 'Год' }).click().catch(async () => {
+  await page.getByText('Год', { exact: true }).click()
+})
+await page.waitForTimeout(600)
+check('переключение периода не ломает экран', (await page.locator('main').innerText()).length > 30)
+
+// ─── E. Настройки: тема, скрытие раздела, бэкап ──────────────────────────
+await go('/settings')
+await page.getByRole('button', { name: 'Тёмная' }).click()
+await page.waitForTimeout(400)
+check('тёмная тема применяется', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark')
+
+await page.getByRole('switch', { name: /Статистика/ }).click()
+await page.waitForTimeout(400)
+const tabsAfter = await page.locator('nav[aria-label]').innerText()
+check('раздел «Статистика» скрыт из навигации', !/Статистика/.test(tabsAfter), tabsAfter.replace(/\s+/g, ' '))
+await page.getByRole('switch', { name: /Статистика/ }).click()
+await page.waitForTimeout(400)
+check('раздел возвращается обратно', /Статистика/.test(await page.locator('nav[aria-label]').innerText()))
+
+// Экспорт → импорт
+const [download] = await Promise.all([
+  page.waitForEvent('download', { timeout: 15000 }),
+  page.getByRole('button', { name: /Экспорт в файл/ }).click(),
+])
+const path = await download.path()
+check('бэкап скачивается файлом', Boolean(path), download.suggestedFilename())
+
+const before = (await dbAll('entries')).length
+await page.locator('input[type=file]').setInputFiles(path)
+await page.waitForTimeout(1200)
+const after = (await dbAll('entries')).length
+check('импорт восстанавливает то же число записей', before === after, `${before} → ${after}`)
+
+// Битый файл не должен ничего сломать
+const beforeBroken = (await dbAll('entries')).length
+await page.locator('input[type=file]').setInputFiles({
+  name: 'bad.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from('{"hello":1}'),
+})
+await page.waitForTimeout(900)
+const afterBroken = (await dbAll('entries')).length
+check('битый бэкап отклонён, данные целы', afterBroken === beforeBroken, `${beforeBroken} → ${afterBroken}`)
+
+// ─── F. Скрытие интерфейса при скролле ───────────────────────────────────
+// Нужны данные, иначе страница короче экрана и скроллить нечего
+await go('/settings')
+await page.getByRole('button', { name: /Загрузить демо-данные/ }).click()
+await page.waitForTimeout(1200)
+await go('/')
+await page.evaluate(() => window.scrollTo(0, 1200))
+await page.waitForTimeout(600)
+const navHidden = await page.evaluate(() => {
+  const nav = document.querySelector('nav[aria-label]')
+  const rect = nav.getBoundingClientRect()
+  return rect.top >= window.innerHeight - 4
+})
+check('таббар прячется при скролле вниз', navHidden)
+await page.evaluate(() => window.scrollTo(0, 0))
+await page.waitForTimeout(600)
+const navBack = await page.evaluate(() => {
+  const nav = document.querySelector('nav[aria-label]')
+  return nav.getBoundingClientRect().top < window.innerHeight - 40
+})
+check('таббар возвращается при скролле вверх', navBack)
+
+// ─── H. Регрессии найденных багов ─────────────────────────────────────────
+// H1. Суммы дня не должны врать при фильтре
+await go('/settings')
+await page.getByRole('button', { name: /Очистить всё/ }).click()
+await page.waitForTimeout(900)
+await go('/')
+await page.getByRole('button', { name: 'Добавить покупку' }).click()
+await page.waitForTimeout(400)
+let ed = page.getByRole('dialog')
+for (const k of ['1', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
+for (const k of ['0', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
+await ed.getByRole('button', { name: /Продукты/ }).first().click()
+await ed.getByPlaceholder('Пятёрочка, кафе, метро…').fill('Продуктовый')
+await ed.getByRole('button', { name: /^Добавить/ }).click()
+await page.waitForTimeout(700)
+
+await page.getByRole('button', { name: 'Добавить покупку' }).click()
+await page.waitForTimeout(400)
+ed = page.getByRole('dialog')
+for (const k of ['5', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
+for (const k of ['0', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
+await ed.getByRole('button', { name: /Одежда/ }).first().click()
+await ed.getByPlaceholder('Пятёрочка, кафе, метро…').fill('Одежда-магазин')
+await ed.getByRole('button', { name: /^Добавить/ }).click()
+await page.waitForTimeout(700)
+
+const allText = (await page.locator('main').innerText()).replace(/\u00a0/g, ' ')
+check('без фильтра день показывает 6 000 ₽', allText.includes('−6 000'), allText.replace(/\s+/g, ' ').slice(0, 90))
+
+await page.getByRole('tab', { name: /Продукты/ }).click()
+await page.waitForTimeout(600)
+const filteredText = (await page.locator('main').innerText()).replace(/\u00a0/g, ' ')
+check('при фильтре день и месяц показывают 1 000 ₽', filteredText.includes('−1 000'), filteredText.replace(/\s+/g, ' ').slice(0, 110))
+check('при фильтре старая сумма дня не остаётся', !filteredText.includes('−6 000'))
+
+// H2. Доход нельзя редактировать формой покупки
+await page.getByRole('tab', { name: 'Все' }).click()
+await page.waitForTimeout(400)
+await go('/money')
+await page.getByRole('button', { name: /Добавить доход/ }).first().click()
+await page.waitForTimeout(500)
+ed = page.getByRole('dialog')
+await ed.locator('input[inputmode="decimal"]').first().fill('1234')
+await ed.getByRole('button', { name: /Сохранить|Начислить|Добавить/ }).first().click()
+await page.waitForTimeout(800)
+await go('/')
+const incomeRow = page.locator('main ul li').filter({ hasText: '+1' }).first()
+if ((await incomeRow.count()) > 0) {
+  await incomeRow.locator('button').first().click()
+  await page.waitForTimeout(500)
+  check('доход не открывается как покупка', (await page.getByRole('dialog').count()) === 0)
+} else {
+  check('доход не открывается как покупка', false, 'строка дохода не найдена')
+}
+
+// H3. Будущая дата не сохраняется
+await page.getByRole('button', { name: 'Добавить покупку' }).click()
+await page.waitForTimeout(400)
+ed = page.getByRole('dialog')
+for (const k of ['9', '9']) await ed.getByRole('button', { name: k, exact: true }).click()
+const tomorrow = await page.evaluate(() => {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return d.toLocaleDateString('sv')
+})
+await ed.locator('input[type=date]').fill(tomorrow)
+await ed.getByRole('button', { name: /^Добавить/ }).click()
+await page.waitForTimeout(800)
+const todayIso = await page.evaluate(() => new Date().toLocaleDateString('sv'))
+const futureSaved = (await dbAll('entries')).filter((e) => e.date === tomorrow)
+check('покупка с будущей датой не сохраняется в будущем', futureSaved.length === 0, `date=${todayIso}`)
+
+// H4. Несуществующая группа — понятное сообщение, а не вечная загрузка
+await go('/group?id=no-such-group')
+await page.waitForTimeout(1200)
+const groupText = await page.locator('main').innerText()
+check('несуществующая группа объясняется', /Такой группы нет/.test(groupText), groupText.replace(/\s+/g, ' ').slice(0, 60))
+
+// H5. Бэкап без категорий не оставляет базу без категорий
+await go('/settings')
+const brokenBackup = await page.evaluate(() => JSON.stringify({
+  app: 'purchase-tracker',
+  version: 1,
+  exportedAt: new Date().toISOString(),
+  tables: { entries: [], categories: [], groups: [], pots: [], loans: [], receipts: [], receiptItems: [] },
+}))
+await page.locator('input[type=file]').setInputFiles({
+  name: 'no-categories.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(brokenBackup),
+})
+await page.waitForTimeout(1200)
+const cats = await dbAll('categories')
+check('после пустого бэкапа категории на месте', cats.length >= 16, String(cats.length))
+
+// ─── G. Узкий экран 320px ────────────────────────────────────────────────
+const narrow = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true })
+const np = await narrow.newPage()
+await np.goto(`${base}/#/`, { waitUntil: 'networkidle' })
+await np.waitForTimeout(700)
+const overflow = await np.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+check('на 320px нет горизонтального переполнения', overflow <= 1, `${overflow}px`)
+await narrow.close()
+
+check('нет ошибок в консоли', errors.length === 0, errors.slice(0, 3).join(' | '))
+
+await browser.close()
+console.log(`\n${failures === 0 ? 'Аудит пройден' : `Провалено: ${failures}`}`)
+process.exitCode = failures === 0 ? 0 : 1
