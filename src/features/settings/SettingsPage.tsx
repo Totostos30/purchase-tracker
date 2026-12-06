@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import { useFeatureStore } from '@/features/settings/featureStore'
 import {
   choosePhotoFolder,
   forgetPhotoFolder,
+  NATIVE_FOLDER_LABEL,
   photoFolderName,
   supportsFolderPicker,
+  supportsNativeArchive,
 } from '@/features/receipts/photoFolder'
 import { checkAiKey } from '@/features/receipts/vision'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
@@ -23,10 +24,6 @@ const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'dark', label: 'Тёмная' },
 ]
 
-const SECTIONS = [
-  { id: 'money', label: 'Деньги', hint: 'Доходы, накопления и долги' },
-  { id: 'stats', label: 'Статистика', hint: 'Графики и инсайты' },
-] as const
 
 export function SettingsPage() {
   const reduced = useReducedMotion()
@@ -36,21 +33,11 @@ export function SettingsPage() {
   const [aiStatus, setAiStatus] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [busy, setBusy] = useState(false)
-  /** Состояние модели читаем из кэша/флага, а не держим только в компоненте */
-  const [standalone, setStandalone] = useState(false)
-  const [hasServiceWorker, setHasServiceWorker] = useState(false)
   const [photoFolder, setPhotoFolder] = useState<string | null>(null)
 
   useEffect(() => {
     void photoFolderName().then(setPhotoFolder)
-    setStandalone(
-      window.matchMedia('(display-mode: standalone)').matches ||
-        Boolean((navigator as unknown as { standalone?: boolean }).standalone),
-    )
-    setHasServiceWorker('serviceWorker' in navigator)
   }, [])
-  const disabled = useFeatureStore((s) => s.disabled)
-  const toggle = useFeatureStore((s) => s.toggle)
 
   const count = useLiveQuery(() => db.entries.count(), [], 0)
 
@@ -234,12 +221,6 @@ export function SettingsPage() {
             </p>
           )}
 
-          <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
-            Чек распознаёт мультимодальная модель (Nemotron Omni) через anymodel.org. Фото уходит в
-            сервис только на время распознавания. Ключ можно положить в файл{' '}
-            <code className="text-ink-muted">.env.local</code>: строка{' '}
-            <code className="text-ink-muted">VITE_ANYMODEL_KEY=...</code>, тогда вводить его здесь не нужно.
-          </p>
         </div>
       </section>
 
@@ -248,12 +229,19 @@ export function SettingsPage() {
         <h2 className="pb-2 text-[13px] text-ink-muted">Фото чеков</h2>
         <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
           <p className="text-[13px] leading-[1.45] text-ink-muted">
-            {supportsFolderPicker()
-              ? photoFolder
-                ? `Снимки сохраняются в папку «${photoFolder}». Её же можно выбрать при сканировании.`
-                : 'Выберите папку — и каждое фото чека будет сохраняться туда автоматически.'
-              : 'Этот браузер не умеет писать в папку. На экране чека есть кнопка «Сохранить фото в галерею» — она открывает системное сохранение.'}
+            {supportsNativeArchive()
+              ? `В приложении фото чеков сохраняются в папку «${NATIVE_FOLDER_LABEL}» автоматически. Их же можно выбрать при сканировании.`
+              : supportsFolderPicker()
+                ? photoFolder
+                  ? `Снимки сохраняются в папку «${photoFolder}». Её же можно выбрать при сканировании.`
+                  : 'Выберите папку — и каждое фото чека будет сохраняться туда автоматически.'
+                : 'Этот браузер не умеет писать в папку. На экране чека есть кнопка «Сохранить фото в галерею» — она открывает системное сохранение.'}
           </p>
+          {supportsNativeArchive() && (
+            <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
+              Папку выбирать не нужно: путь фиксированный, файлы видны в проводнике и в галерее.
+            </p>
+          )}
           {supportsFolderPicker() && (
             <div className="mt-2 flex flex-wrap gap-2">
               <button
@@ -286,50 +274,12 @@ export function SettingsPage() {
               )}
             </div>
           )}
-          {!supportsFolderPicker() && (
+          {!supportsFolderPicker() && !supportsNativeArchive() && (
             <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
               В APK-сборке снимки будут сразу попадать в галерею, в папку «Сдача».
             </p>
           )}
         </div>
-      </section>
-
-      {/* Разделы */}
-      <section className="mt-5">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Разделы</h2>
-        <ul className="overflow-hidden rounded-[var(--r-md)] bg-surface">
-          {SECTIONS.map((section, i) => {
-            const enabled = !disabled.includes(section.id)
-            return (
-              <li key={section.id} className={i < SECTIONS.length - 1 ? 'border-b border-line/70' : ''}>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  onClick={() => toggle(section.id)}
-                  className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
-                >
-                  <span className="flex-1">
-                    <span className="block text-[16px]">{section.label}</span>
-                    <span className="block text-[13px] text-ink-muted">{section.hint}</span>
-                  </span>
-                  <span
-                    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-                      enabled ? 'bg-accent' : 'bg-surface-2'
-                    }`}
-                    aria-hidden
-                  >
-                    <motion.span
-                      className="absolute top-1 size-5 rounded-full bg-surface shadow-sm"
-                      animate={{ left: enabled ? 24 : 4 }}
-                      transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 32 }}
-                    />
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
       </section>
 
       {/* Справочники */}
@@ -370,34 +320,6 @@ export function SettingsPage() {
         <p className="text-[13px] text-ink-muted">
           Версия {__APP_VERSION__} · сборка {__BUILD_COMMIT__}
         </p>
-        <p className="mt-0.5 text-[13px] leading-[1.45] text-ink-faint">
-          {new Date(__BUILD_TIME__).toLocaleString('ru-RU', {
-            day: 'numeric',
-            month: 'long',
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-          {standalone ? ' · установлено как приложение' : ' · открыто в браузере'}
-        </p>
-        {hasServiceWorker && (
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                const registration = await navigator.serviceWorker.getRegistration()
-                await registration?.update()
-                toast.show('Проверяю обновление…')
-                setTimeout(() => window.location.reload(), 1500)
-              } catch {
-                toast.show('Не удалось проверить обновление')
-              }
-            }}
-            className="mt-3 min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
-          >
-            Проверить обновление
-          </button>
-        )}
-        <p className="mt-2 text-[13px] text-ink-faint">Данные не покидают устройство</p>
       </section>
     </div>
   )

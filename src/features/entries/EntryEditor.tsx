@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
 import { useEditorStore } from '@/features/entries/editorStore'
+import { closeAfterWidgetSave } from '@/features/entries/widgetFlow'
 import { receiptFlow } from '@/features/receipts/receiptStore'
 import { addDays, todayISO } from '@/lib/date'
 import { formatMoney, parseMoneyInput } from '@/lib/money'
@@ -66,6 +67,7 @@ export function EntryEditor() {
     if (entry && entry.kind !== 'expense') {
       toast.show('Эту операцию нельзя изменить как покупку')
       close()
+      void closeAfterWidgetSave()
       return
     }
 
@@ -224,7 +226,7 @@ export function EntryEditor() {
       </div>
 
       {/* Дата */}
-      <div className="mt-3">
+      <div className="mb-3 mt-3">
         <p className="text-[13px] text-ink-muted">Дата</p>
         <div className="mt-1.5 flex gap-1.5">
           {[

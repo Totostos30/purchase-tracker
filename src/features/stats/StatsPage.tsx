@@ -9,7 +9,6 @@ import {
 } from '@/features/stats/aggregate'
 import { BarsChart } from '@/features/stats/BarsChart'
 import { DonutChart } from '@/features/stats/DonutChart'
-import { InsightsList } from '@/features/stats/InsightsList'
 import { KpiBlock } from '@/features/stats/KpiBlock'
 import { PeriodSwitch } from '@/features/stats/PeriodSwitch'
 import { TopBlocks } from '@/features/stats/TopBlocks'
@@ -68,7 +67,6 @@ export function StatsPage() {
 
           <TopBlocks stats={stats} />
 
-          <InsightsList insights={stats.insights} />
         </>
       )}
     </div>

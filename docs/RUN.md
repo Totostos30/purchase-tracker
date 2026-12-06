@@ -51,13 +51,9 @@ New-NetFirewallRule -DisplayName "Vite 4173" -Direction Inbound -Protocol TCP -L
 3. Подключить кабель, на телефоне подтвердить «Разрешить отладку по USB»
    (пока не подтвердили, `adb devices` показывает `unauthorized`).
 4. Проверить: `adb devices` — устройство в статусе `device`.
-5. Пробросить порты сразу оба: `npm run phone:ports` (или вручную двумя командами ниже).
 
 ```powershell
-npm run phone:ports
 # вручную:
-adb reverse tcp:4173 tcp:4173
-adb reverse tcp:5179 tcp:5179
 ```
 
 6. На телефоне открыть `http://localhost:4173/?dev=1`.
@@ -69,7 +65,6 @@ adb reverse tcp:5179 tcp:5179
 Для живой разработки на телефоне вместо `4173` пробросить `5179`:
 
 ```powershell
-adb reverse tcp:5179 tcp:5179
 ```
 
 и открыть `http://localhost:5179` (там есть горячая перезагрузка, но нет PWA-установки).

@@ -312,19 +312,11 @@ await page.getByRole('tab', { name: 'Год' }).click().catch(async () => {
 await page.waitForTimeout(600)
 check('переключение периода не ломает экран', (await page.locator('main').innerText()).length > 30)
 
-// ─── E. Настройки: тема, скрытие раздела, бэкап ──────────────────────────
+// ─── E. Настройки: тема и бэкап ──────────────────────────────────────────
 await go('/settings')
 await page.getByRole('button', { name: 'Тёмная' }).click()
 await page.waitForTimeout(400)
 check('тёмная тема применяется', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark')
-
-await page.getByRole('switch', { name: /Статистика/ }).click()
-await page.waitForTimeout(400)
-const tabsAfter = await page.locator('nav[aria-label]').innerText()
-check('раздел «Статистика» скрыт из навигации', !/Статистика/.test(tabsAfter), tabsAfter.replace(/\s+/g, ' '))
-await page.getByRole('switch', { name: /Статистика/ }).click()
-await page.waitForTimeout(400)
-check('раздел возвращается обратно', /Статистика/.test(await page.locator('nav[aria-label]').innerText()))
 
 // Экспорт → импорт
 const [download] = await Promise.all([

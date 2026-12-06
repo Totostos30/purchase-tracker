@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { ensureIcons } from '@/db/ensureIcons'
 import { ensureSeedCategories } from '@/db/ensureSeedCategories'
+import { installWidgetListener } from '@/features/entries/widgetFlow'
 import { motion, useReducedMotion } from 'motion/react'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
@@ -54,6 +55,9 @@ export default function App() {
     void ensureSeedCategories()
     void ensureIcons()
   }, [])
+
+  // Запуск из виджета «Новая трата»: сразу открываем ввод покупки
+  useEffect(() => installWidgetListener(() => editor.openCreate()), [])
 
 
   const page = resolvePage(path, route)

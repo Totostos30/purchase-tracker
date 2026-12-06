@@ -6,35 +6,30 @@ import { entriesBetween } from '@/db/repo'
 import type { Category, Entry } from '@/db/types'
 import { IncomeSheet, type IncomeDraft } from '@/features/money/IncomeSheet'
 import {
-  Chip,
   EASE_ENTER,
   EmptyState,
   MoneySummary,
   PrimaryButton,
   plural,
 } from '@/features/money/parts'
-import { addDays, dayMonth, monthLabel, todayISO } from '@/lib/date'
+import { dayMonth, monthLabel, todayISO } from '@/lib/date'
+import { periodRange, type PeriodId } from '@/features/stats/aggregate'
+import { PeriodSwitch } from '@/features/stats/PeriodSwitch'
 import { formatMoney } from '@/lib/money'
 import { Icon, type IconName } from '@/ui/Icon'
-
-/** Окно списка доходов: два месяца, чтобы помесячная группировка была осмысленной */
-const WINDOW_DAYS = 60
-
-/** Шаблон «Повторить»: сумма уже известна, остальное подставляется */
-interface IncomeTemplate {
-  amountCents: number
-  categoryId?: string
-  title?: string
-}
 
 export function IncomesTab() {
   const today = todayISO()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [draft, setDraft] = useState<IncomeDraft | null>(null)
 
+  /** Период как в статистике: неделя, месяц или год */
+  const [period, setPeriod] = useState<PeriodId>('month')
+  const range = useMemo(() => periodRange(period, today), [period, today])
+
   const entries = useLiveQuery(
-    () => entriesBetween(addDays(today, -(WINDOW_DAYS - 1)), today),
-    [today],
+    () => entriesBetween(range.start, range.end),
+    [range.start, range.end],
   )
   const categories = useLiveQuery(() => db.categories.toArray(), [])
 
@@ -81,37 +76,22 @@ export function IncomesTab() {
       })
   }, [incomes])
 
-  /** Быстрые шаблоны: три последних дохода, без повторов по сумме и источнику */
-  const templates = useMemo<IncomeTemplate[]>(() => {
-    const seen = new Set<string>()
-    const drafts: IncomeTemplate[] = []
-    for (const entry of incomes) {
-      const key = `${entry.amountCents}|${entry.categoryId ?? ''}|${entry.title ?? ''}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      drafts.push({
-        amountCents: entry.amountCents,
-        ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
-        ...(entry.title ? { title: entry.title } : {}),
-      })
-      if (drafts.length === 3) break
-    }
-    return drafts
-  }, [incomes])
-
   function openSheet(next: IncomeDraft | null) {
     setDraft(next)
     setSheetOpen(true)
   }
 
   const loaded = entries !== undefined
+  const periodTitle =
+    period === 'week' ? 'Доходы за неделю' : period === 'year' ? 'Доходы за год' : 'Доходы за месяц'
 
   return (
     <div className="pt-4">
+      <PeriodSwitch value={period} onChange={setPeriod} />
       {!loaded ? null : incomes.length === 0 ? (
         <>
           <MoneySummary
-            label="Доходы за 60 дней"
+            label={periodTitle}
             value="0 ₽"
             valueClass="text-income"
             caption="Пока ни одного поступления"
@@ -126,7 +106,7 @@ export function IncomesTab() {
       ) : (
         <>
           <MoneySummary
-            label="Доходы за 60 дней"
+            label={periodTitle}
             value={formatMoney(total, { sign: true })}
             valueClass="text-income"
             caption={`${incomes.length} ${plural(
@@ -144,21 +124,6 @@ export function IncomesTab() {
             </PrimaryButton>
           </div>
 
-          {templates.length > 0 && (
-            <section className="mt-5" aria-label="Повторить прошлый доход">
-              <h2 className="px-1 text-[13px] font-medium text-ink-muted">Повторить</h2>
-              <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
-                {templates.map((template, index) => (
-                  <Chip
-                    key={`${template.amountCents}-${template.title ?? template.categoryId ?? index}`}
-                    onClick={() => openSheet(template)}
-                  >
-                    Повторить {formatMoney(template.amountCents)}
-                  </Chip>
-                ))}
-              </div>
-            </section>
-          )}
 
           {months.map((month) => (
             <section key={month.key} className="mt-5" aria-label={month.label}>
