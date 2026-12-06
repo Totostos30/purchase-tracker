@@ -23,7 +23,7 @@ import { useStatsData } from '@/features/stats/useStatsData'
 export function StatsPage() {
   const [period, setPeriod] = useState<PeriodId>('month')
   const today = todayISO()
-  const { entries, receiptItems, categories, loading } = useStatsData(period)
+  const { entries, receiptItems, categories, groups, loading } = useStatsData(period)
 
   const label = useMemo(() => periodLabel(period, periodRange(period, today)), [period, today])
 
@@ -36,7 +36,7 @@ export function StatsPage() {
       categories: categories ?? [],
       receiptItems: receiptItems ?? [],
     })
-  }, [entries, receiptItems, categories, period, today])
+  }, [entries, receiptItems, categories, groups, period, today])
 
   return (
     <div className="px-4 pb-4">

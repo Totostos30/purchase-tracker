@@ -263,7 +263,7 @@ await page.waitForTimeout(900)
 const afterBroken = (await dbAll('entries')).length
 check('битый бэкап отклонён, данные целы', afterBroken === beforeBroken, `${beforeBroken} → ${afterBroken}`)
 
-// ─── F. Скрытие интерфейса при скролле ───────────────────────────────────
+// ─── F. Нижний ряд и «плюс» ──────────────────────────────────────────────
 // Нужны данные, иначе страница короче экрана и скроллить нечего
 await go('/settings')
 await page.getByRole('button', { name: /Загрузить демо-данные/ }).click()
@@ -271,19 +271,21 @@ await page.waitForTimeout(1200)
 await go('/')
 await page.evaluate(() => window.scrollTo(0, 1200))
 await page.waitForTimeout(600)
-const navHidden = await page.evaluate(() => {
+
+const navState = await page.evaluate(() => {
   const nav = document.querySelector('nav[aria-label]')
+  if (!nav) return { visible: false, plusInside: false }
   const rect = nav.getBoundingClientRect()
-  return rect.top >= window.innerHeight - 4
+  return {
+    visible: rect.top < window.innerHeight - 40,
+    plusInside: Boolean(nav.querySelector('[aria-label="Добавить покупку"], [aria-label="Закрыть форму"]')),
+  }
 })
-check('таббар прячется при скролле вниз', navHidden)
+check('нижний ряд не скрывается при скролле вниз', navState.visible)
+check('«плюс» находится в нижнем ряду', navState.plusInside)
+
 await page.evaluate(() => window.scrollTo(0, 0))
-await page.waitForTimeout(600)
-const navBack = await page.evaluate(() => {
-  const nav = document.querySelector('nav[aria-label]')
-  return nav.getBoundingClientRect().top < window.innerHeight - 40
-})
-check('таббар возвращается при скролле вверх', navBack)
+await page.waitForTimeout(400)
 
 // ─── H. Регрессии найденных багов ─────────────────────────────────────────
 // H1. Суммы дня не должны врать при фильтре

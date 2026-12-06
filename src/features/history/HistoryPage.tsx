@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import type { Category, Entry } from '@/db/types'
+import type { Category, Entry, Group } from '@/db/types'
 import { editor } from '@/features/entries/editorStore'
 import { EntryRow } from '@/features/history/EntryRow'
 import { useHistoryData } from '@/features/history/useHistoryData'
-import { dayHeading } from '@/lib/date'
+import { dayHeading, dayMonth } from '@/lib/date'
 import { formatAmount } from '@/lib/money'
+import { navigate } from '@/lib/router'
 import { Icon } from '@/ui/Icon'
 
 /** Высота липкой плашки месяца — на неё опирается липкий заголовок дня */
@@ -26,6 +27,28 @@ export function HistoryPage() {
   }, [hasAny])
 
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+
+  const groups = useLiveQuery(() => db.groups.toArray(), [], [] as Group[])
+  const groupsById = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups])
+
+  /** Записи групп: в ленте группа рисуется одним блоком, а не строками по дням */
+  const groupedEntries = useMemo(() => {
+    const map = new Map<string, Entry[]>()
+    for (const month of months) {
+      for (const day of month.days) {
+        for (const entry of day.entries) {
+          if (!entry.groupId) continue
+          const list = map.get(entry.groupId) ?? []
+          list.push(entry)
+          map.set(entry.groupId, list)
+        }
+      }
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1))
+    }
+    return map
+  }, [months])
 
   /** Чипы фильтра: самые частые категории в загруженном окне */
   const topCategories = useMemo(() => {
@@ -158,14 +181,29 @@ export function HistoryPage() {
               </div>
 
               <ul className="divide-y divide-line/50">
-                {day.entries.map((entry: Entry) => (
-                  <EntryRow
-                    key={entry.id}
-                    entry={entry}
-                    category={byId.get(entry.categoryId ?? '')}
-                    onPress={(e) => editor.openEdit(e)}
-                  />
-                ))}
+                {day.entries.map((entry: Entry) => {
+                  if (!entry.groupId) {
+                    return (
+                      <EntryRow
+                        key={entry.id}
+                        entry={entry}
+                        category={byId.get(entry.categoryId ?? '')}
+                        onPress={(e) => editor.openEdit(e)}
+                      />
+                    )
+                  }
+                  // группу показываем один раз — там, где её самая свежая запись
+                  const groupItems = groupedEntries.get(entry.groupId)
+                  if (!groupItems || groupItems[0]?.id !== entry.id) return null
+                  return (
+                    <GroupBlock
+                      key={`group-${entry.groupId}`}
+                      group={groupsById.get(entry.groupId)}
+                      entries={groupItems}
+                      categories={byId}
+                    />
+                  )
+                })}
               </ul>
             </div>
           ))}
@@ -254,5 +292,57 @@ function EmptyHistory() {
         </button>
       </div>
     </motion.div>
+  )
+}
+
+/**
+ * Группа покупок в ленте: общий прямоугольник, сверху — название группы и итог.
+ * Внутри — сами покупки, чтобы было видно, из чего группа собрана.
+ */
+function GroupBlock({
+  group,
+  entries,
+  categories,
+}: {
+  group: Group | undefined
+  entries: Entry[]
+  categories: Map<string, Category>
+}) {
+  const total = entries.reduce((sum, entry) => sum + entry.amountCents, 0)
+  const oldest = entries[entries.length - 1]
+  const title = group?.title ?? 'Группа покупок'
+
+  return (
+    <li className="px-3 py-2">
+      <div className="overflow-hidden rounded-[var(--r-md)] border border-line bg-surface">
+        <button
+          type="button"
+          onClick={() => group && navigate(`/group?id=${group.id}`)}
+          className="flex w-full items-center gap-2 bg-surface-2 px-3 py-2 text-left active:opacity-80"
+        >
+          <span aria-hidden className="text-[15px]">
+            {group?.emoji ?? '🗂'}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14px] font-medium">{title}</span>
+            <span className="block text-[13px] text-ink-muted">
+              {entries.length} поз.{oldest ? ` · ${dayMonth(oldest.date)}` : ''}
+            </span>
+          </span>
+          <span className="tnum shrink-0 text-[14px] text-ink">−{formatAmount(total)} ₽</span>
+          <Icon name="chevron-right" size={15} className="shrink-0 text-ink-faint" />
+        </button>
+        <ul className="divide-y divide-line/50">
+          {entries.map((entry) => (
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              category={categories.get(entry.categoryId ?? '')}
+              onPress={(e) => editor.openEdit(e)}
+            />
+          ))}
+        </ul>
+      </div>
+    </li>
   )
 }

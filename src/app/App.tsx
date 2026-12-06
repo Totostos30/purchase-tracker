@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { AddFab } from '@/app/AddFab'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
 const HistoryPage = lazy(() => import('@/features/history/HistoryPage').then((m) => ({ default: m.HistoryPage })))
@@ -21,11 +20,6 @@ import { ReceiptScanSheet } from '@/features/receipts/ReceiptScanSheet'
 import { editor, useEditorStore } from '@/features/entries/editorStore'
 import { Toaster } from '@/ui/Toaster'
 
-/** Порог скролла, раньше которого интерфейс не прячется */
-const HIDE_AFTER_PX = 56
-/** Минимальное изменение, чтобы не дёргаться на микро-скроллах */
-const MIN_DELTA_PX = 4
-
 /** Заглушка на время загрузки чанка раздела */
 function PageSkeleton() {
   return (
@@ -41,42 +35,10 @@ function PageSkeleton() {
   )
 }
 
-function useHideOnScroll() {
-  const [hidden, setHidden] = useState(false)
-
-  useEffect(() => {
-    let last = window.scrollY
-    let frame = 0
-
-    const read = () => {
-      frame = 0
-      const y = window.scrollY
-      const dy = y - last
-      if (Math.abs(dy) < MIN_DELTA_PX) return
-      last = y
-      if (y < HIDE_AFTER_PX) setHidden(false)
-      else setHidden(dy > 0)
-    }
-
-    const onScroll = () => {
-      if (frame) return
-      frame = requestAnimationFrame(read)
-    }
-
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [])
-
-  return hidden
-}
 
 export default function App() {
   const route = useRoute()
   const path = routePath(route)
-  const hidden = useHideOnScroll()
   const editorOpen = useEditorStore((s) => s.open)
   const selectionActive = useSelectionStore((s) => s.active)
   const reduced = useReducedMotion()
@@ -119,7 +81,7 @@ export default function App() {
       </header>
 
       <main
-        className="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+88px)]"
+        className="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+24px)]"
         id="main"
       >
         <Suspense fallback={<PageSkeleton />}>
@@ -136,8 +98,11 @@ export default function App() {
         </Suspense>
       </main>
 
-      <TabBar currentPath={path} hidden={hidden} />
-      <AddFab hidden={hidden || selectionActive} open={editorOpen} onPress={() => (editorOpen ? editor.close() : editor.openCreate())} />
+      <TabBar
+        currentPath={path}
+        addOpen={editorOpen || selectionActive}
+        onAdd={() => (editorOpen ? editor.close() : editor.openCreate())}
+      />
       <SelectionBar />
       <Toaster />
 

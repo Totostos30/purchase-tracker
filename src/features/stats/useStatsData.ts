@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/db'
-import type { Category, Entry, ReceiptItem } from '@/db/types'
+import type { Category, Entry, Group, ReceiptItem } from '@/db/types'
 import { todayISO } from '@/lib/date'
 import { periodRange, type PeriodId } from '@/features/stats/aggregate'
 
@@ -9,6 +9,7 @@ export interface StatsData {
   entries: Entry[] | undefined
   receiptItems: ReceiptItem[] | undefined
   categories: Category[] | undefined
+  groups: Group[] | undefined
   loading: boolean
 }
 
@@ -48,6 +49,7 @@ export function useStatsData(period: PeriodId): StatsData {
   }, [range.start, range.end, range.prevStart, range.prevEnd])
 
   const categories = useLiveQuery(() => db.categories.toArray(), [])
+  const groups = useLiveQuery(() => db.groups.toArray(), [])
 
   // useLiveQuery отдаёт прошлый результат, пока новый запрос не завершился:
   // сравниваем «к какому периоду относятся данные» и не показываем чужие цифры
@@ -57,6 +59,7 @@ export function useStatsData(period: PeriodId): StatsData {
     entries: ready ? live?.entries : undefined,
     receiptItems: ready ? live?.receiptItems : undefined,
     categories,
-    loading: !ready || categories === undefined,
+    groups,
+    loading: !ready || categories === undefined || groups === undefined,
   }
 }

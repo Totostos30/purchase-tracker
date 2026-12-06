@@ -16,6 +16,7 @@ export type IconName =
   | 'chevron-right'
   | 'trash'
   | 'pencil'
+  | 'undo'
 
 type Props = SVGProps<SVGSVGElement> & { size?: number; name: IconName }
 
@@ -48,6 +49,12 @@ const shapes: Record<IconName, ReactElement> = {
     <>
       <path d="M4.5 7h15M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7" />
       <path d="M6.5 7l.8 11.2a1.5 1.5 0 0 0 1.5 1.3h6.4a1.5 1.5 0 0 0 1.5-1.3L17.5 7" />
+    </>
+  ),
+  undo: (
+    <>
+      <path d="M9 5 4.5 9.5 9 14" />
+      <path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3" />
     </>
   ),
   pencil: (

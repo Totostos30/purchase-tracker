@@ -4,7 +4,7 @@
  * Денежную арифметику не дублируем: суммы и разбивка берутся из `lib/ledger`.
  */
 
-import type { Category, Entry, ReceiptItem } from '@/db/types'
+import type { Category, Entry, Group, ReceiptItem } from '@/db/types'
 import {
   addDays,
   addMonths,
@@ -436,6 +436,8 @@ export interface StatsInput {
   entries: readonly Entry[]
   categories: readonly Category[]
   receiptItems: readonly ReceiptItem[]
+  /** группы покупок: в статистике группа считается одной тратой */
+  groups?: readonly Group[]
 }
 
 export interface Stats {
@@ -469,6 +471,34 @@ export interface Stats {
   insights: Insight[]
 }
 
+/**
+ * Самая дорогая трата: группа покупок считается как одна трата,
+ * иначе «победителем» всегда оказывался один дорогой продукт из группы.
+ */
+function pickPriciest(
+  entries: readonly Entry[],
+  groupedTotals: Map<string, number>,
+  groupsById: Map<string, Group>,
+): Entry | null {
+  const single = priciestEntry(entries.filter((entry) => !entry.groupId))
+  let best: Entry | null = single
+  let bestCents = single?.amountCents ?? 0
+
+  for (const [groupId, total] of groupedTotals) {
+    if (total <= bestCents) continue
+    const newest = entries.find((entry) => entry.groupId === groupId)
+    if (!newest) continue
+    best = {
+      ...newest,
+      id: `group-${groupId}`,
+      title: groupsById.get(groupId)?.title ?? 'Группа покупок',
+      amountCents: total,
+    }
+    bestCents = total
+  }
+
+  return best
+}
 export function buildStats(input: StatsInput): Stats {
   const { period, today, categories, receiptItems } = input
   const range = periodRange(period, today)
@@ -488,7 +518,14 @@ export function buildStats(input: StatsInput): Stats {
     .sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1))
   const prevExpenses = previous.filter((e) => e.kind === 'expense')
 
-  const purchaseCount = expenses.length
+  // В статистике группа покупок — это ОДНА трата, а не пачка продуктов
+  const groupsById = new Map((input.groups ?? []).map((group) => [group.id, group]))
+  const groupedTotals = new Map<string, number>()
+  for (const entry of expenses) {
+    if (!entry.groupId) continue
+    groupedTotals.set(entry.groupId, (groupedTotals.get(entry.groupId) ?? 0) + entry.amountCents)
+  }
+  const purchaseCount = expenses.filter((entry) => !entry.groupId).length + groupedTotals.size
   const expenseCents = curTotals.spentCents
   const incomeCents = curTotals.incomeCents
   const saldoCents = incomeCents - expenseCents
@@ -534,7 +571,7 @@ export function buildStats(input: StatsInput): Stats {
     peak,
     topProducts: topProducts(receiptItems, expenses),
     topPlaces: topPlaces(expenses),
-    priciest: priciestEntry(expenses),
+    priciest: pickPriciest(expenses, groupedTotals, groupsById),
     avgPlaces: averageChecksByPlace(expenses),
     daysElapsed,
     daysWithoutSpending,

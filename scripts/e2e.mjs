@@ -141,6 +141,14 @@ await page.waitForTimeout(600)
 const groupsText = await page.locator('main').innerText()
 check('группа есть в списке', groupsText.includes('Тестовая группа'))
 
+// Группа в ленте: общий блок с названием вместо разделителя дня
+await page.goto(`${base}/#/`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(700)
+const historyText = await page.locator('main').innerText()
+check('группа видна в истории общим блоком', historyText.includes('Тестовая группа'), historyText.replace(/\s+/g, ' ').slice(0, 80))
+const groupBlock = page.locator('li', { hasText: 'Тестовая группа' }).first()
+check('внутри блока видны покупки', (await groupBlock.locator('ul li').count()) >= 2, `позиций: ${await groupBlock.locator('ul li').count()}`)
+
 // 7. Переключение вкладок
 await page.evaluate(() => window.scrollTo(0, 0))
 await page.waitForTimeout(300)

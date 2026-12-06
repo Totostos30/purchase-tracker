@@ -10,6 +10,7 @@ import { buildEntries, clampSplit, isIncluded, MAX_SPLIT, shareCents, totalsOf, 
 import { todayISO } from '@/lib/date'
 import { newId } from '@/lib/ids'
 import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
+import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
@@ -331,8 +332,8 @@ export function ReceiptReviewSheet() {
                         </div>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <span className="text-[13px] text-ink-faint">Делим на</span>
+                      <div className="mt-1.5 flex items-center gap-1">
+                        <span className="mr-0.5 text-[13px] text-ink-faint">Делим на</span>
                         {Array.from({ length: MAX_SPLIT }, (_, i) => i + 1).map((n) => (
                           <button
                             key={n}
@@ -341,7 +342,7 @@ export function ReceiptReviewSheet() {
                             aria-pressed={item.split === n}
                             disabled={!included}
                             aria-label={`${item.name}: поделить на ${n}`}
-                            className={`grid size-11 place-items-center rounded-full text-[15px] disabled:opacity-40 ${
+                            className={`relative grid size-8 place-items-center rounded-full text-[14px] after:absolute after:-inset-[3px] after:rounded-full after:content-[''] disabled:opacity-40 ${
                               item.split === n ? 'bg-accent font-medium text-accent-ink' : 'bg-surface-2 text-ink-muted'
                             }`}
                           >
@@ -354,11 +355,11 @@ export function ReceiptReviewSheet() {
                           onClick={() => setItemIncluded(index, !included)}
                           aria-pressed={!included}
                           aria-label={`${included ? 'Убрать из чека' : 'Вернуть в чек'}: ${item.name}`}
-                          className={`ml-auto min-h-11 rounded-full px-3 text-[13px] ${
-                            included ? 'bg-surface-2 text-ink-muted' : 'bg-accent/12 text-accent'
+                          className={`relative ml-auto grid size-8 place-items-center rounded-full after:absolute after:-inset-[3px] after:rounded-full after:content-[''] ${
+                            included ? 'bg-surface-2 text-ink-muted' : 'bg-accent/15 text-accent'
                           }`}
                         >
-                          {included ? 'убрать' : 'вернуть'}
+                          <Icon name={included ? 'close' : 'undo'} size={15} />
                         </button>
                       </div>
 

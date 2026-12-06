@@ -6,16 +6,18 @@ import { navigate } from '@/lib/router'
 
 interface TabBarProps {
   currentPath: string
-  hidden: boolean
+  /** открыт ли шит добавления — по этому плюс поворачивается в крестик */
+  addOpen: boolean
+  onAdd: () => void
 }
 
 const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as const
 
 /**
- * Нижняя навигация. Прячется при скролле вниз и плавно возвращается при скролле вверх —
- * чтобы лента покупок занимала весь экран. Центральная ячейка оставлена под FAB.
+ * Нижняя навигация: четыре раздела и «плюс» в центре — всё в одном ряду.
+ * Ряд не прячется при скролле: добавление покупки должно быть под пальцем всегда.
  */
-export function TabBar({ currentPath, hidden }: TabBarProps) {
+export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
   const reduced = useReducedMotion()
   const disabled = useFeatureStore((s) => s.disabled)
   const visible = navItems.filter((f) => !disabled.includes(f.id))
@@ -47,7 +49,7 @@ export function TabBar({ currentPath, hidden }: TabBarProps) {
           />
         </span>
         <span
-          className={`text-[12.5px] leading-none tracking-[0.01em] ${
+          className={`text-[11.5px] leading-none tracking-[0.01em] ${
             active ? 'text-ink' : 'text-ink-muted'
           }`}
         >
@@ -58,7 +60,7 @@ export function TabBar({ currentPath, hidden }: TabBarProps) {
   }
 
   return (
-    <motion.nav
+    <nav
       aria-label="Основная навигация"
       className="fixed inset-x-0 bottom-0 border-t border-line bg-surface/92 backdrop-blur-lg"
       style={{
@@ -66,14 +68,32 @@ export function TabBar({ currentPath, hidden }: TabBarProps) {
         paddingBottom: 'var(--safe-bottom)',
         height: 'calc(var(--tabbar-h) + var(--safe-bottom))',
       }}
-      animate={{ y: hidden ? '105%' : '0%' }}
-      transition={reduced ? { duration: 0 } : SPRING}
     >
       <div className="grid h-full grid-cols-5">
         {left.map(item)}
-        <div aria-hidden />
+
+        <div className="relative flex items-center justify-center">
+          <motion.button
+            type="button"
+            onClick={onAdd}
+            aria-label={addOpen ? 'Закрыть форму' : 'Добавить покупку'}
+            aria-expanded={addOpen}
+            className="grid size-[52px] place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-fab)] active:scale-95"
+            style={{ marginTop: -18 }}
+            whileTap={reduced ? undefined : { scale: 0.93 }}
+          >
+            <motion.span
+              className="grid place-items-center"
+              animate={{ rotate: addOpen ? 45 : 0 }}
+              transition={reduced ? { duration: 0 } : SPRING}
+            >
+              <Icon name="plus" size={26} strokeWidth={1.9} />
+            </motion.span>
+          </motion.button>
+        </div>
+
         {right.map(item)}
       </div>
-    </motion.nav>
+    </nav>
   )
 }
