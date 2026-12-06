@@ -43,13 +43,15 @@ const context = await browser.newContext({
   locale: 'ru-RU',
 })
 
-await context.route('**/api.ocr.space/**', (route) =>
-  route.fulfill({
+let cloudCalls = 0
+await context.route('**/api.ocr.space/**', (route) => {
+  cloudCalls += 1
+  return route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ ParsedResults: [{ ParsedText: OCR_TEXT }], IsErroredOnProcessing: false }),
-  }),
-)
+  })
+})
 
 const page = await context.newPage()
 const errors = []
@@ -61,6 +63,9 @@ await page.getByRole('button', { name: 'Добавить покупку' }).clic
 await page.waitForTimeout(400)
 await page.getByRole('dialog').getByRole('button', { name: /Скан чека/ }).click()
 await page.waitForTimeout(400)
+// Явно выбираем облачный движок — проверяем переключатель
+await page.getByRole('dialog').getByRole('button', { name: 'Облако' }).click()
+await page.waitForTimeout(300)
 await page.getByRole('dialog').locator('input[type=file]').first().setInputFiles('samples/synthetic/simple-receipt.png')
 
 const review = page.getByRole('dialog', { name: /Проверьте чек|Чек по QR/ })
@@ -109,6 +114,8 @@ if (opened) {
   check('покупка из OCR сохранена один раз', saved.receipts.filter((c) => c === 31005).length === 1, JSON.stringify(saved.receipts))
   check('позиции чека сохранены', saved.items >= 3, `позиций: ${saved.items}`)
 }
+
+check('облако действительно вызвано', cloudCalls >= 1, `запросов: ${cloudCalls}`)
 
 check('нет ошибок на странице', errors.length === 0, errors.slice(0, 2).join(' | '))
 

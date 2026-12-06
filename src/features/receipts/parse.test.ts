@@ -1,7 +1,47 @@
 import { describe, expect, it } from 'vitest'
 import magnitOcr from './__fixtures__/ocr-magnit.txt?raw'
+import pyaterochkaVat from './__fixtures__/ocr-pyaterochka-vat.txt?raw'
 import { extractFiscal, normalizeText, parseReceiptText } from './parse'
 import { parseFiscalQr } from './qr'
+
+describe('чек Пятёрочки с колонкой НДС и скидками', () => {
+  const parsed = parseReceiptText(pyaterochkaVat)
+
+  it('берёт ИТОГ, а не ПОДЫТОГ', () => {
+    expect(parsed.totalCents).toBe(21576)
+  })
+
+  it('разбирает все 9 позиций', () => {
+    expect(parsed.items).toHaveLength(9)
+  })
+
+  it('сумма позиций совпадает с итогом', () => {
+    const sum = parsed.items.reduce((acc, item) => acc + item.sumCents, 0)
+    expect(sum).toBe(21576)
+  })
+
+  it('вес и цена за единицу считаются верно', () => {
+    const apple = parsed.items.find((item) => /Яблоко/i.test(item.name))
+    expect(apple?.qty).toBe(0.95)
+    expect(apple?.sumCents).toBe(3389)
+    expect(apple?.unitCents).toBe(3567)
+  })
+
+  it('яйца, купленные дважды, не склеиваются', () => {
+    const eggs = parsed.items.filter((item) => /ЯЙЦА/i.test(item.name))
+    expect(eggs).toHaveLength(2)
+    expect(eggs.map((item) => item.sumCents).sort()).toEqual([2379, 2389])
+  })
+
+  it('скидка на чек не становится позицией', () => {
+    expect(parsed.items.some((item) => /СКИДК|Клуба|ПОДЫТОГ|НАЛИЧНЫМИ/i.test(item.name))).toBe(false)
+  })
+
+  it('находит магазин и не жалуется на позиции', () => {
+    expect(parsed.merchant).toBe('Пятёрочка')
+    expect(parsed.warnings.some((w) => /Позиции не распознаны/.test(w))).toBe(false)
+  })
+})
 
 describe('разбор чека Магнита (реальный текст от OCR.space)', () => {
   const parsed = parseReceiptText(magnitOcr)

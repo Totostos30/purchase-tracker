@@ -14,7 +14,11 @@ const context = await browser.newContext({
   locale: 'ru-RU',
 })
 // Облако выключено: проверяем именно локальный путь
-await context.route('**/api.ocr.space/**', (route) => route.abort('failed'))
+let cloudCalls = 0
+await context.route('**/api.ocr.space/**', (route) => {
+  cloudCalls += 1
+  return route.abort('failed')
+})
 
 const page = await context.newPage()
 const errors = []
@@ -34,6 +38,9 @@ await page.getByRole('dialog').getByRole('button', { name: /Скан чека/ }
 await page.waitForTimeout(400)
 
 const scan = page.getByRole('dialog')
+// Явно выбираем локальный движок: проверяем и переключатель, и что облако не дёргается
+await scan.getByRole('button', { name: 'На телефоне' }).click()
+await page.waitForTimeout(300)
 await scan.locator('input[type=file]').first().setInputFiles('samples/synthetic/simple-receipt.png')
 
 // Ждём либо экран проверки, либо сообщение об ошибке — что наступит раньше
@@ -64,6 +71,8 @@ if (opened) {
   }
   check('магазин или позиции найдены', /Пятёрочка|Молоко|Хлеб|Сыр/i.test(body), body.replace(/\s+/g, ' ').slice(-90))
 }
+
+check('облако при локальном движке не вызывалось', cloudCalls === 0, `запросов в облако: ${cloudCalls}`)
 
 check('нет ошибок на странице', errors.length === 0, errors.slice(0, 2).join(' | '))
 await browser.close()

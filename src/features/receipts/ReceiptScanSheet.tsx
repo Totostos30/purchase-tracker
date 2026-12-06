@@ -13,7 +13,13 @@ import { recognizeWithTesseract, tesseractSupported } from '@/features/receipts/
 import { decodeQrFromImage, parseFiscalQr } from '@/features/receipts/qr'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { todayISO } from '@/lib/date'
-import { getOcrKey } from '@/lib/settings'
+import {
+  getOcrEngine,
+  getOcrKey,
+  OCR_ENGINE_LABELS,
+  setOcrEngine,
+  type OcrEngineMode,
+} from '@/lib/settings'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
@@ -34,6 +40,7 @@ export function ReceiptScanSheet() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [cloudError, setCloudError] = useState<string | null>(null)
+  const [engineMode, setEngineMode] = useState<OcrEngineMode>(() => getOcrEngine())
   const [folderName, setFolderName] = useState<string | null>(null)
   const [folderPhotos, setFolderPhotos] = useState<FolderPhoto[] | null>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -118,28 +125,45 @@ export function ReceiptScanSheet() {
         return
       }
 
-      // 2. Текст: облако (быстро и точно) → Tesseract (локально, без сети)
+      // 2. Текст: смотрим, что выбрал пользователь — авто / только облако / только локально
       let text = ''
       let engine: 'cloud' | 'local' = 'cloud'
+      const mode = engineMode
 
-      const online = navigator.onLine !== false
-      if (online) {
+      const runCloud = async () => {
         setStage('ocr')
-        try {
-          text = await recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
-        } catch (cloudError) {
-          // лимит, сеть или отказ сервиса — пробуем локально
-          if (!tesseractSupported()) throw cloudError
-          setCloudError(cloudError instanceof Error ? cloudError.message : null)
-          text = ''
-        }
+        setCloudError(null)
+        return recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
       }
 
-      if (!text) {
+      const runLocal = async () => {
+        if (!tesseractSupported()) {
+          throw new Error('Этот браузер не умеет распознавать локально')
+        }
         setStage('local')
         setProgress(0)
-        text = await recognizeWithTesseract(prepared.recognition, setProgress)
         engine = 'local'
+        return recognizeWithTesseract(prepared.recognition, setProgress)
+      }
+
+      if (mode === 'cloud') {
+        // только облако: без «тихого» отката на локальную модель
+        text = await runCloud()
+      } else if (mode === 'local') {
+        text = await runLocal()
+      } else {
+        // авто: облако → при неудаче локально
+        const online = navigator.onLine !== false
+        if (online) {
+          try {
+            text = await runCloud()
+          } catch (cloudError) {
+            if (!tesseractSupported()) throw cloudError
+            setCloudError(cloudError instanceof Error ? cloudError.message : null)
+            text = ''
+          }
+        }
+        if (!text) text = await runLocal()
       }
 
       if (!openRef.current) return
@@ -199,6 +223,36 @@ export function ReceiptScanSheet() {
       />
 
       <div className="pb-3">
+        {/* Чем распознавать текст на чеке */}
+        <div className="mb-3">
+          <p className="text-[13px] text-ink-muted">Чем распознавать текст</p>
+          <div className="mt-1.5 flex gap-1.5" role="group" aria-label="Движок распознавания">
+            {(['auto', 'cloud', 'local'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={engineMode === mode}
+                onClick={() => {
+                  setEngineMode(mode)
+                  setOcrEngine(mode)
+                }}
+                className={`relative min-h-11 flex-1 rounded-full border px-2 text-[13px] transition-colors ${
+                  engineMode === mode
+                    ? 'border-transparent bg-accent font-medium text-accent-ink'
+                    : 'border-line text-ink-muted'
+                }`}
+              >
+                {OCR_ENGINE_LABELS[mode]}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[13px] leading-[1.4] text-ink-faint">
+            {engineMode === 'auto' && 'Облако, а если не выйдет — на телефоне.'}
+            {engineMode === 'cloud' && 'Только облако: быстро и точно, но нужен интернет.'}
+            {engineMode === 'local' &&
+              'Только на телефоне: фото не уходит, первый раз скачает модель ~10 МБ.'}
+          </p>
+        </div>
         {previewUrl ? (
           <div className="overflow-hidden rounded-[var(--r-md)] bg-surface-2">
             <img src={previewUrl} alt="Фото чека" className="max-h-[32dvh] w-full object-contain" />

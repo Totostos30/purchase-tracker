@@ -191,15 +191,40 @@ export function parseLineItems(lines: string[]): ParsedItem[] {
   const items: ParsedItem[] = []
   let pending: string | null = null
 
-  const flush = (line: string) => {
-    const text = pending ? `${pending} ${line}` : line
-    pending = null
+  const push = (item: ParsedItem) => {
+    const prev = items[items.length - 1]
+    if (prev && prev.name === item.name && prev.sumCents === item.sumCents) return
+    items.push(item)
+  }
 
+  const flush = (line: string) => {
+    const pendingName = pending
+    pending = null
+    const trimmed = line.trim()
+
+    // Строка с НДС — это числа позиции под названием выше:
+    // «НДС 10% 39.99 16.10 23.89 1ШТ 23.89» (до скидки, скидка, цена, кол-во, итого)
+    if (VAT_LINE.test(trimmed)) {
+      if (!pendingName) return // итоговые строки НДС в конце чека
+      const item = parseVatItem(pendingName, trimmed)
+      if (item) push(item)
+      return
+    }
+
+    const text = pendingName ? `${pendingName} ${line}` : line
     if (SKIP_WORDS.test(text)) return
     const m = text.match(ITEM_TAIL)
     if (!m?.groups) {
-      // строка без чисел — возможно, название перенеслось
-      if (!/\d/.test(text) && text.length > 2 && !HEADER_RE.test(text)) pending = text
+      // название может содержать цифры («…НОВ.300Г», «… 6ШТ»), но денег в нём нет
+      if (
+        !new RegExp(NUM).test(text) &&
+        HAS_WORD.test(text) &&
+        text.length > 2 &&
+        text.length <= 70 &&
+        !HEADER_RE.test(text)
+      ) {
+        pending = text
+      }
       return
     }
     const name = (m.groups.name ?? '').replace(/[*\s]+$/g, '').trim()
@@ -243,7 +268,7 @@ export function parseLineItems(lines: string[]): ParsedItem[] {
     const prev = items[items.length - 1]
     if (prev && prev.name === name && prev.sumCents === sum) return
 
-    items.push({
+    push({
       name,
       qty: qty > 0 ? qty : 1,
       unitCents: Math.max(0, Math.round(unit)),
@@ -371,6 +396,40 @@ export function parseQtyPriceItems(lines: string[]): ParsedItem[] {
     sumCents: sums[i] ?? Math.round(pair.qty * pair.unitCents),
     confidence: names[i] ? 0.8 : 0.5,
   }))
+}
+
+/** Строка с НДС и числами позиции: «НДС 10% 39.99 16.10 23.89 1ШТ 23.89» */
+const VAT_LINE = /^НДС\s*\d{1,2}\s*%/i
+/** Количество с единицей: «1ШТ», «0.950КГ», «1,620КГ» */
+const QTY_UNIT = /(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:ШТ|КГ|ГР|Г|Л|МЛ|УП|ПАЧ)\.?/i
+
+/**
+ * Позиция, у которой числа стоят на отдельной строке с НДС.
+ * Колонки Пятёрочки: цена до скидки · скидка · цена · количество · итого.
+ */
+function parseVatItem(name: string, line: string): ParsedItem | null {
+  const values = [...line.matchAll(new RegExp(NUM, 'g'))].map((m) => money(m[0]))
+  if (values.length < 2) return null
+
+  const sum = values[values.length - 1] ?? 0
+  if (sum <= 0) return null
+
+  const qtyMatch = line.match(QTY_UNIT)
+  const qty = qtyMatch ? Number.parseFloat(qtyMatch[1]!.replace(',', '.')) : 1
+  if (!(qty > 0) || qty > 100) return null
+
+  const unit = Math.round(sum / qty)
+  // если в строке есть колонка «цена», она должна совпадать с суммой/кол-вом
+  let confidence = 0.85
+  const priceColumn = values.length >= 4 ? values[values.length - 2] : undefined
+  if (priceColumn !== undefined && Math.abs(priceColumn - unit) <= Math.max(2, unit * 0.02)) {
+    confidence = 0.95
+  }
+
+  const cleanName = name.replace(/[*\s]+$/g, '').trim()
+  if (cleanName.length < 4) return null
+
+  return { name: cleanName, qty, unitCents: Math.max(0, unit), sumCents: sum, confidence }
 }
 
 export function parseReceiptText(rawText: string): ParsedReceipt {

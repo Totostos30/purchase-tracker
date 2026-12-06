@@ -33,3 +33,24 @@ export function showDevTools(): boolean {
     return false
   }
 }
+
+/* ------------------------- движок распознавания ------------------------- */
+
+/** auto — облако, при неудаче локально; cloud — только облако; local — только Tesseract */
+export type OcrEngineMode = 'auto' | 'cloud' | 'local'
+const OCR_ENGINE_STORAGE = 'pt.ocrEngine'
+
+export function getOcrEngine(): OcrEngineMode {
+  const value = localStorage.getItem(OCR_ENGINE_STORAGE)
+  return value === 'cloud' || value === 'local' ? value : 'auto'
+}
+
+export function setOcrEngine(mode: OcrEngineMode): void {
+  localStorage.setItem(OCR_ENGINE_STORAGE, mode)
+}
+
+export const OCR_ENGINE_LABELS: Record<OcrEngineMode, string> = {
+  auto: 'Авто',
+  cloud: 'Облако',
+  local: 'На телефоне',
+}
