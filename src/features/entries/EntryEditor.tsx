@@ -6,7 +6,7 @@ import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
 import { useEditorStore } from '@/features/entries/editorStore'
 import { receiptFlow } from '@/features/receipts/receiptStore'
 import { addDays, todayISO } from '@/lib/date'
-import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
+import { formatMoney, parseMoneyInput } from '@/lib/money'
 import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
@@ -32,27 +32,6 @@ export function EntryEditor() {
     [],
     [],
   )
-
-  const quickPicks = useLiveQuery(async () => {
-    const list = await db.entries.where('kind').equals('expense').reverse().sortBy('createdAt')
-    const seen = new Set<string>()
-    const result: { title: string; amountCents: number; categoryId?: string }[] = []
-    for (const e of list) {
-      const name = e.title ?? e.place ?? ''
-      if (!name) continue
-      const key = `${name}|${e.amountCents}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      const item: { title: string; amountCents: number; categoryId?: string } = {
-        title: name,
-        amountCents: e.amountCents,
-      }
-      if (e.categoryId) item.categoryId = e.categoryId
-      result.push(item)
-      if (result.length >= 2) break
-    }
-    return result
-  }, [], [])
 
   const [amount, setAmount] = useState('')
   const [categoryId, setCategoryId] = useState<string>('exp-other')
@@ -182,56 +161,34 @@ export function EntryEditor() {
         </label>
       </div>
 
-      {/* Название покупки */}
+      {/* Название покупки и вход в скан — одной строкой */}
       <div className="mt-3">
-        <label className="block">
-          <span className="text-[13px] text-ink-muted">Название покупки</span>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value.slice(0, 60))}
-            placeholder="Молоко, обед, метро…"
-            enterKeyHint="next"
-            className="mt-1 min-h-[48px] w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
-          />
-        </label>
-      </div>
-
-      {/* Быстрые повторы */}
-      {quickPicks.length > 0 && !isEdit && (
-        <div className="no-scrollbar -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
-          {quickPicks.map((pick) => (
+        <div className="flex items-end gap-2">
+          <label className="min-w-0 flex-1">
+            <span className="text-[13px] text-ink-muted">Название покупки</span>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value.slice(0, 60))}
+              placeholder="Молоко, обед, метро…"
+              enterKeyHint="next"
+              className="mt-1 min-h-[48px] w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
+            />
+          </label>
+          {!isEdit && (
             <button
-              key={`${pick.title}-${pick.amountCents}`}
               type="button"
               onClick={() => {
-                setAmount(String(pick.amountCents / 100).replace('.', ','))
-                setTitle(pick.title)
-                if (pick.categoryId) setCategoryId(pick.categoryId)
+                close()
+                receiptFlow.open()
               }}
-              className="min-h-11 shrink-0 rounded-full bg-surface-2 px-3 text-[13px] text-ink-muted active:opacity-70"
+              aria-label="Сканировать чек"
+              className="grid size-[48px] shrink-0 place-items-center rounded-[var(--r-sm)] bg-surface-2 text-ink-muted active:opacity-80"
             >
-              {pick.title} · {formatAmount(pick.amountCents)} ₽
+              <Icon name="camera" size={21} />
             </button>
-          ))}
+          )}
         </div>
-      )}
-
-      {/* Быстрый вход в распознавание чека */}
-      {!isEdit && (
-        <div className="mt-2">
-          <button
-            type="button"
-            onClick={() => {
-              close()
-              receiptFlow.open()
-            }}
-            className="flex min-h-11 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-[14px] text-ink-muted active:opacity-80"
-          >
-            <span aria-hidden>📷</span>
-            Скан чека
-          </button>
-        </div>
-      )}
+      </div>
 
       {/* Категория */}
       <div className="mt-3">

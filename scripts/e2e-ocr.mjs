@@ -61,7 +61,7 @@ await page.goto(`${base}/#/`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(600)
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(400)
-await page.getByRole('dialog').getByRole('button', { name: /Скан чека/ }).click()
+await page.getByRole('dialog').getByRole('button', { name: /Сканировать чек/ }).click()
 await page.waitForTimeout(400)
 await page.getByRole('dialog').locator('input[type=file]').first().setInputFiles('samples/synthetic/simple-receipt.png')
 

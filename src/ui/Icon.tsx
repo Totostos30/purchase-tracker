@@ -17,6 +17,7 @@ export type IconName =
   | 'trash'
   | 'pencil'
   | 'undo'
+  | 'camera'
 
 type Props = SVGProps<SVGSVGElement> & { size?: number; name: IconName }
 
@@ -49,6 +50,12 @@ const shapes: Record<IconName, ReactElement> = {
     <>
       <path d="M4.5 7h15M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7" />
       <path d="M6.5 7l.8 11.2a1.5 1.5 0 0 0 1.5 1.3h6.4a1.5 1.5 0 0 0 1.5-1.3L17.5 7" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1-1.6A1 1 0 0 1 8.5 4h7a1 1 0 0 1 .8.4l1 1.6h1.2A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-9Z" />
+      <circle cx="12" cy="13" r="3.6" />
     </>
   ),
   undo: (

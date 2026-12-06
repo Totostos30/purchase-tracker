@@ -25,7 +25,7 @@ await page.goto(`${base}/#/`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(500)
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(300)
-await page.getByRole('dialog').getByRole('button', { name: /Скан чека/ }).click()
+await page.getByRole('dialog').getByRole('button', { name: /Сканировать чек/ }).click()
 await page.waitForTimeout(300)
 
 const started = Date.now()
