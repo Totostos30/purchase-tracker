@@ -105,7 +105,43 @@ const sticky = await page.evaluate(() => {
 check('плашка месяца липнет к верху', sticky.month === 0, JSON.stringify(sticky))
 check('заголовок дня липнет под плашкой', sticky.day === 34, JSON.stringify(sticky))
 
-// 6. Переключение вкладок
+// 6. Группа покупок: долгое нажатие → выбор → создание
+await page.evaluate(() => window.scrollTo(0, 0))
+await page.waitForTimeout(300)
+const firstRow = page.locator('main ul li button').first()
+const box = await firstRow.boundingBox()
+if (box) {
+  await page.mouse.move(box.x + 120, box.y + 14)
+  await page.mouse.down()
+  await page.waitForTimeout(560)
+  await page.mouse.up()
+}
+await page.waitForTimeout(400)
+const toolbar = page.getByRole('toolbar')
+check('долгое нажатие включает режим выбора', (await toolbar.count()) === 1)
+check('в панели выбора виден счётчик', (await toolbar.innerText()).includes('Выбрано 1'), (await toolbar.innerText()).replace(/\s+/g, ' '))
+
+// Выбираем вторую покупку тапом
+await page.locator('main ul li button').nth(1).click()
+await page.waitForTimeout(300)
+check('вторая покупка добавилась в выбор', (await toolbar.innerText()).includes('Выбрано 2'))
+
+await page.getByRole('button', { name: 'В группу' }).click()
+await page.waitForTimeout(500)
+const groupDialog = page.getByRole('dialog')
+const groupName = groupDialog.locator('input').first()
+check('название группы предложено', (await groupName.inputValue()).length > 3, await groupName.inputValue())
+await groupName.fill('Тестовая группа')
+await groupDialog.getByRole('button', { name: 'Создать группу' }).click()
+await page.waitForTimeout(800)
+check('режим выбора выключился', (await page.getByRole('toolbar').count()) === 0)
+
+await page.goto(`${base}/#/groups`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(600)
+const groupsText = await page.locator('main').innerText()
+check('группа есть в списке', groupsText.includes('Тестовая группа'))
+
+// 7. Переключение вкладок
 await page.evaluate(() => window.scrollTo(0, 0))
 await page.waitForTimeout(300)
 await page.getByRole('button', { name: /Статистика/ }).first().click({ force: true })
