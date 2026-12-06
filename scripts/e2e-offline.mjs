@@ -54,7 +54,7 @@ const warm = page.getByRole('button', { name: /Скачать модель/ })
 let warmed = false
 if ((await warm.count()) > 0) {
   await warm.first().click()
-  const ready = page.getByRole('button', { name: /Модель готова/ })
+  const ready = page.getByRole('button', { name: /Модель скачана/ })
   await ready.waitFor({ state: 'visible', timeout: 240_000 }).catch(() => {})
   warmed = (await ready.count()) > 0
 }

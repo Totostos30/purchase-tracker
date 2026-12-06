@@ -18,6 +18,42 @@ let workerPromise: Promise<TesseractWorker> | null = null
 let idleTimer: ReturnType<typeof setTimeout> | undefined
 let lastProgress: ((value: number) => void) | undefined
 
+/** Флаг «модель уже скачана» — чтобы настройки не показывали «не скачано» после перехода по вкладкам */
+const MODEL_FLAG = 'pt.ocrModelReady'
+
+/** Есть ли модель на устройстве: смотрим кэш service worker, затем флаг */
+export async function isOcrModelReady(): Promise<boolean> {
+  const flag = localStorage.getItem(MODEL_FLAG) === '1'
+  try {
+    if ('caches' in window) {
+      const url = new URL('tesseract/lang/rus.traineddata', document.baseURI).href
+      for (const key of await caches.keys()) {
+        const cache = await caches.open(key)
+        const hit = await cache.match(url)
+        if (hit) return true
+      }
+    }
+  } catch {
+    // кэш недоступен (приватный режим) — верим флагу
+  }
+  return flag
+}
+
+function markModelReady(ready: boolean): void {
+  if (ready) localStorage.setItem(MODEL_FLAG, '1')
+  else localStorage.removeItem(MODEL_FLAG)
+}
+
+/** Ограничитель по времени: воркер не должен «висеть» на скачивании модели */
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      setTimeout(() => reject(new Error(message)), ms)
+    }),
+  ])
+}
+
 /** Есть ли вообще смысл пробовать: был бы WebAssembly */
 export function tesseractSupported(): boolean {
   return typeof WebAssembly === 'object' && typeof Worker === 'function'
@@ -64,8 +100,18 @@ function scheduleIdleShutdown(): void {
 export async function warmUpTesseract(onProgress?: (value: number) => void): Promise<void> {
   if (!tesseractSupported()) throw new Error('Этот браузер не умеет распознавать локально')
   lastProgress = onProgress
-  await getWorker()
-  scheduleIdleShutdown()
+  try {
+    await withTimeout(
+      getWorker(),
+      180_000,
+      'Модель не скачалась за 3 минуты. Проверьте интернет и попробуйте ещё раз.',
+    )
+    markModelReady(true)
+    scheduleIdleShutdown()
+  } catch (error) {
+    markModelReady(false)
+    throw error
+  }
 }
 
 /** Распознать текст чека локально. Прогресс 0..1 */
@@ -75,9 +121,26 @@ export async function recognizeWithTesseract(
 ): Promise<string> {
   if (!tesseractSupported()) throw new Error('Локальное распознавание недоступно')
   lastProgress = onProgress
-  const worker = await getWorker()
+
+  let worker: TesseractWorker
+  try {
+    worker = await withTimeout(
+      getWorker(),
+      180_000,
+      'Модель не скачалась. Откройте «Ещё → Распознавание чеков → Скачать модель» и попробуйте снова.',
+    )
+    markModelReady(true)
+  } catch (error) {
+    markModelReady(false)
+    throw error
+  }
+
   onProgress?.(0)
-  const { data } = await worker.recognize(image)
+  const { data } = await withTimeout(
+    worker.recognize(image),
+    120_000,
+    'Распознавание заняло больше двух минут. Попробуйте другое фото.',
+  )
   onProgress?.(1)
   scheduleIdleShutdown()
   const text = data.text?.trim() ?? ''

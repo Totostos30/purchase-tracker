@@ -25,7 +25,8 @@
     "prebuild": "node scripts/fetch-ocr-assets.mjs",
     "ocr:assets": "node scripts/fetch-ocr-assets.mjs",
     "e2e:local-ocr": "node scripts/e2e-local-ocr.mjs",
-    "phone:ports": "adb reverse tcp:4173 tcp:4173 && adb reverse tcp:5179 tcp:5179"
+    "phone:ports": "adb reverse tcp:4173 tcp:4173 && adb reverse tcp:5179 tcp:5179",
+    "e2e:scan": "node scripts/e2e-scan-states.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",

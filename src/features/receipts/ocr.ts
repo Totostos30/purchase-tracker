@@ -34,10 +34,21 @@ export async function recognizeTextWithOcrSpace(blob: Blob, apiKey: string): Pro
   form.append('file', blob, 'receipt.jpg')
 
   let response: Response
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 25_000)
   try {
-    response = await fetch(ENDPOINT, { method: 'POST', body: form })
-  } catch {
-    throw new OcrError('network', 'Нет связи с сервисом распознавания. Проверьте интернет.')
+    response = await fetch(ENDPOINT, { method: 'POST', body: form, signal: controller.signal })
+  } catch (error) {
+    // Без таймаута «Распознаём текст…» могло висеть бесконечно на плохой сети
+    const aborted = error instanceof DOMException && error.name === 'AbortError'
+    throw new OcrError(
+      'network',
+      aborted
+        ? 'Сервис не ответил за 25 секунд. Попробуйте ещё раз или переключитесь на «На телефоне».'
+        : 'Нет связи с сервисом распознавания. Проверьте интернет.',
+    )
+  } finally {
+    clearTimeout(timer)
   }
 
   if (response.status === 403) {

@@ -9,7 +9,7 @@ import {
   savePhotoToFolder,
   type FolderPhoto,
 } from '@/features/receipts/photoFolder'
-import { recognizeWithTesseract, tesseractSupported } from '@/features/receipts/tesseract'
+import { isOcrModelReady, recognizeWithTesseract, tesseractSupported } from '@/features/receipts/tesseract'
 import { decodeQrFromImage, parseFiscalQr } from '@/features/receipts/qr'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { todayISO } from '@/lib/date'
@@ -40,6 +40,7 @@ export function ReceiptScanSheet() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [cloudError, setCloudError] = useState<string | null>(null)
+  const [slow, setSlow] = useState(false)
   const [engineMode, setEngineMode] = useState<OcrEngineMode>(() => getOcrEngine())
   const [folderName, setFolderName] = useState<string | null>(null)
   const [folderPhotos, setFolderPhotos] = useState<FolderPhoto[] | null>(null)
@@ -133,7 +134,14 @@ export function ReceiptScanSheet() {
       const runCloud = async () => {
         setStage('ocr')
         setCloudError(null)
-        return recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
+        // если сервис думает дольше 12 секунд — говорим об этом, чтобы не выглядело зависанием
+        const slowTimer = setTimeout(() => setSlow(true), 12_000)
+        try {
+          return await recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
+        } finally {
+          clearTimeout(slowTimer)
+          setSlow(false)
+        }
       }
 
       const runLocal = async () => {
@@ -159,6 +167,14 @@ export function ReceiptScanSheet() {
             text = await runCloud()
           } catch (cloudError) {
             if (!tesseractSupported()) throw cloudError
+            // если модель не скачана — не держим человека три минуты в ожидании загрузки
+            const modelReady = await isOcrModelReady()
+            if (!modelReady) {
+              throw new OcrError(
+                'unknown',
+                'Облако не сработало, а локальная модель не скачана. Откройте «Ещё → Распознавание чеков → Скачать модель» или переключитесь на «На телефоне».',
+              )
+            }
             setCloudError(cloudError instanceof Error ? cloudError.message : null)
             text = ''
           }
@@ -310,7 +326,10 @@ export function ReceiptScanSheet() {
               <p className="text-[14px]">
                 {stage === 'compress' && 'Готовим фото…'}
                 {stage === 'qr' && 'Ищем QR-код на чеке…'}
-                {stage === 'ocr' && 'Распознаём текст, это займёт пару секунд…'}
+                {stage === 'ocr' &&
+                  (slow
+                    ? 'Сервис отвечает дольше обычного — подождите или переключитесь на «На телефоне»…'
+                    : 'Распознаём текст, это займёт пару секунд…')}
                 {stage === 'local' &&
                   `Распознаём на телефоне${progress > 0 ? ` · ${Math.round(progress * 100)}%` : '…'}`}
                 {stage === 'error' && (error ?? 'Что-то пошло не так.')}
