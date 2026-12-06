@@ -42,16 +42,22 @@ New-NetFirewallRule -DisplayName "Vite 4173" -Direction Inbound -Protocol TCP -L
 
 ## 3. На телефоне по кабелю (полноценная PWA: установка + офлайн)
 
-1. Поставить Android platform-tools (adb): <https://developer.android.com/studio/releases/platform-tools>
-   — распаковать, добавить папку в `PATH`.
+1. adb уже установлен: `C:\Users\Антон\platform-tools\adb.exe`, папка добавлена в PATH пользователя
+   (переменные среды → Path у пользователя). Проверять в **новом** терминале: `adb version`.
+   Если переустанавливать: <https://developer.android.com/studio/releases/platform-tools> →
+   распаковать в `%USERPROFILE%\platform-tools` → добавить эту папку в PATH пользователя.
 2. На телефоне: «Настройки → О телефоне → Номер сборки» — 7 нажатий,
    затем «Для разработчиков → Отладка по USB» включить.
-3. Подключить кабель, на телефоне подтвердить «Разрешить отладку».
-4. Проверить: `adb devices` — устройство в списке.
-5. Пробросить порт компьютера на телефон:
+3. Подключить кабель, на телефоне подтвердить «Разрешить отладку по USB»
+   (пока не подтвердили, `adb devices` показывает `unauthorized`).
+4. Проверить: `adb devices` — устройство в статусе `device`.
+5. Пробросить порты сразу оба: `npm run phone:ports` (или вручную двумя командами ниже).
 
 ```powershell
+npm run phone:ports
+# вручную:
 adb reverse tcp:4173 tcp:4173
+adb reverse tcp:5179 tcp:5179
 ```
 
 6. На телефоне открыть `http://localhost:4173/?dev=1`.
