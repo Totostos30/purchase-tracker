@@ -63,11 +63,10 @@ if (opened) {
   const body = await review.innerText()
   check('видно, что распознали на телефоне', /на телефоне/i.test(body), body.replace(/\s+/g, ' ').slice(0, 70))
 
-  const total = await review.locator('input').first().inputValue()
-  const cents = Number(total.replace(/\s/g, '').replace(',', '.'))
-  check('сумма найдена (ожидаем 310,05)', Number.isFinite(cents) && cents > 0, total)
-  if (Number.isFinite(cents) && Math.abs(cents - 310.05) > 0.01) {
-    console.log(`   · Tesseract дал ${total} вместо 310,05 — это допустимо для локальной модели, но проверяем содержимое`)
+  const totalText = body.match(/Позиции:\s*([\d\s\u00a0.,]+₽)/)
+  check('сумма позиций найдена (ожидаем 310,05)', Boolean(totalText), totalText?.[1] ?? 'нет строки сверки')
+  if (totalText && !/310,05/.test(totalText[1])) {
+    console.log(`   · Tesseract дал ${totalText[1]} вместо 310,05 — допустимо для локальной модели`)
   }
   check('магазин или позиции найдены', /Пятёрочка|Молоко|Хлеб|Сыр/i.test(body), body.replace(/\s+/g, ' ').slice(-90))
 }

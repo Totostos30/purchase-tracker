@@ -104,8 +104,8 @@ if ((await fab2.count()) > 0) {
   const ocrWorked = (await offlineReview.count()) > 0
   check('чек распознаётся без сети', ocrWorked)
   if (ocrWorked) {
-    const value = await offlineReview.locator('input').first().inputValue()
-    check('сумма распознана офлайн', value.replace(/\s/g, '') === '310,05', value)
+    const offlineText = await offlineReview.innerText()
+    check('сумма распознана офлайн', /310,05/.test(offlineText), offlineText.replace(/\s+/g, ' ').slice(0, 80))
   }
 }
 

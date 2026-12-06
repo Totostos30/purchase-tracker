@@ -50,8 +50,8 @@ const review = page.getByRole('dialog', { name: /Чек по QR|Проверьт
 await review.waitFor({ state: 'visible', timeout: 60000 })
 await page.waitForTimeout(500)
 
-const totalValue = await review.locator('input').first().inputValue()
-check('сумма из QR подставлена', totalValue.replace(/\s/g, '') === '1165,08', totalValue)
+const totalValue = await review.locator('input[inputmode="decimal"]').first().inputValue()
+check('сумма из QR подставлена', totalValue.replace(/[\s\u00a0]/g, '') === '1165,08', totalValue)
 
 const body = await review.innerText()
 check('видна пометка про QR', body.includes('QR') || body.includes('ФН'), body.replace(/\s+/g, ' ').slice(0, 80))

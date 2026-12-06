@@ -79,17 +79,27 @@ check('экран проверки чека открылся', opened)
 
 if (opened) {
   await page.waitForTimeout(300)
-  const total = await review.locator('input').first().inputValue()
-  check('итог распознан как 310,05', total.replace(/\s/g, '') === '310,05', total)
-
   const text = await review.innerText()
   const placeValue = await review.getByPlaceholder('Пятёрочка, Магнит…').inputValue()
   check('магазин распознан', placeValue.includes('Пятёрочка'), placeValue)
   check('позиции распознаны с названиями', /Молоко/i.test(text) && /Хлеб/i.test(text) && /Сыр/i.test(text))
   check('цена и количество позиции видны', /499/.test(text) && /0,35/.test(text), text.replace(/\s+/g, ' ').slice(-90))
+  check('сверка с итогом чека показана', /в чеке/i.test(text) && /310,05/.test(text), text.replace(/\s+/g, ' ').slice(0, 120))
 
-  await review.getByRole('button', { name: /Сохранить покупку/ }).click()
-  await page.waitForTimeout(1000)
+  // три позиции → три группы кнопок «поделить на 1..4»
+  const splitButtons = await review.getByRole('button', { name: /поделить на/i }).count()
+  check('у каждой позиции есть выбор деления 1–4', splitButtons === 3 * 4, String(splitButtons))
+
+  // делим весь чек на двоих — доля должна уменьшиться вдвое
+  await review.getByRole('button', { name: 'Поделить все позиции на 2' }).click()
+  await page.waitForTimeout(300)
+  const splitText = await review.innerText()
+  check('деление на 2 уменьшает сумму долей', /155,03/.test(splitText), splitText.replace(/\s+/g, ' ').slice(-60))
+  await review.getByRole('button', { name: 'Поделить все позиции на 1' }).click()
+  await page.waitForTimeout(250)
+
+  await review.getByRole('button', { name: /^Сохранить 3 позиции/ }).click()
+  await page.waitForTimeout(1200)
 
   const saved = await page.evaluate(async () => {
     const req = indexedDB.open('purchase-tracker')
@@ -106,13 +116,21 @@ if (opened) {
       const r = items.getAll()
       r.onsuccess = () => res(r.result)
     })
+    const receipts = db.transaction('receipts').objectStore('receipts')
+    const allReceipts = await new Promise((res) => {
+      const r = receipts.getAll()
+      r.onsuccess = () => res(r.result)
+    })
     return {
-      receipts: all.filter((e) => e.source === 'receipt').map((e) => e.amountCents),
+      entries: all.filter((e) => e.source === 'receipt').map((e) => ({ amount: e.amountCents, title: e.title })),
       items: allItems.length,
+      receipts: allReceipts.length,
     }
   })
-  check('покупка из OCR сохранена один раз', saved.receipts.filter((c) => c === 31005).length === 1, JSON.stringify(saved.receipts))
-  check('позиции чека сохранены', saved.items >= 3, `позиций: ${saved.items}`)
+  check('сохранены отдельные записи на каждую позицию', saved.entries.length === 3, JSON.stringify(saved.entries.map((e) => e.title)))
+  check('сумма записей равна итогу чека', saved.entries.reduce((s, e) => s + e.amount, 0) === 31005, String(saved.entries.reduce((s, e) => s + e.amount, 0)))
+  check('позиции чека сохранены', saved.items === 3, `позиций: ${saved.items}`)
+  check('чек один', saved.receipts === 1, String(saved.receipts))
 }
 
 check('облако действительно вызвано', cloudCalls >= 1, `запросов: ${cloudCalls}`)

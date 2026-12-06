@@ -23,17 +23,21 @@ export interface NewEntry {
   potId?: string
   loanId?: string
   place?: string
+  /** название позиции чека («Яблоко сезонное»), место остаётся магазином */
+  title?: string
+  /** на сколько частей поделили покупку (1 — целиком) */
+  split?: number
   note?: string
   tags?: string[]
   source?: Entry['source']
+  receiptId?: string
   createdAt?: number
 }
 
-export async function addEntry(input: NewEntry): Promise<string> {
+function makeEntry(input: NewEntry, now: number): Entry {
   if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
     throw new Error('Сумма должна быть положительным целым числом копеек')
   }
-  const now = Date.now()
   const entry: Entry = {
     id: newId(),
     kind: input.kind,
@@ -48,10 +52,27 @@ export async function addEntry(input: NewEntry): Promise<string> {
   if (input.potId) entry.potId = input.potId
   if (input.loanId) entry.loanId = input.loanId
   if (input.place) entry.place = input.place
+  if (input.title) entry.title = input.title
+  if (input.split && input.split > 1) entry.split = input.split
   if (input.note) entry.note = input.note
   if (input.tags?.length) entry.tags = input.tags
+  if (input.receiptId) entry.receiptId = input.receiptId
+  return entry
+}
+
+export async function addEntry(input: NewEntry): Promise<string> {
+  const entry = makeEntry(input, Date.now())
   await db.entries.add(entry)
   return entry.id
+}
+
+/** Пакетная вставка: чек сохраняется как несколько записей одной транзакцией */
+export async function addEntriesBulk(inputs: NewEntry[]): Promise<string[]> {
+  if (inputs.length === 0) return []
+  const now = Date.now()
+  const rows = inputs.map((input, index) => makeEntry(input, now + index))
+  await db.entries.bulkAdd(rows)
+  return rows.map((row) => row.id)
 }
 
 export async function updateEntry(id: string, patch: Partial<Entry>): Promise<void> {

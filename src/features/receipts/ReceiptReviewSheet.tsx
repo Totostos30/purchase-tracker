@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
-import type { Category, ReceiptItem } from '@/db/types'
-import { dominantCategory, guessCategoryId } from '@/features/receipts/dictionary'
+import { addEntriesBulk, addEntry, updateEntry } from '@/db/repo'
+import type { Category, Receipt, ReceiptItem } from '@/db/types'
+import { guessCategoryId } from '@/features/receipts/dictionary'
 import { downloadPhoto, sharePhoto } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
+import { buildEntries, clampSplit, MAX_SPLIT, shareCents, totalsOf, type DraftItem } from '@/features/receipts/split'
 import { todayISO } from '@/lib/date'
 import { newId } from '@/lib/ids'
 import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
@@ -14,17 +14,13 @@ import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
 /**
- * Экран проверки распознанного чека: правим сумму, дату и категорию,
- * смотрим позиции и сохраняем как обычную покупку.
+ * Экран проверки чека.
+ *
+ * Каждая позиция — отдельная запись в истории трат. Итог чека не вводится руками:
+ * он нужен только для сверки с суммой позиций. У каждой позиции можно выбрать,
+ * на сколько частей её делим (1–4) — запись сохранится уже как ваша доля.
  */
-const qtyFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
-
-/** Количество в чеке — это не деньги: 0,35 кг, а не 0,0035 */
-function formatQty(qty: number): string {
-  return qtyFormat.format(qty)
-}
 export function ReceiptReviewSheet() {
-  const reduced = useReducedMotion()
   const draft = useReceiptStore((s) => s.draft)
   const reset = useReceiptStore((s) => s.reset)
 
@@ -34,53 +30,73 @@ export function ReceiptReviewSheet() {
     [] as Category[],
   )
 
-  const [total, setTotal] = useState('')
-  const [date, setDate] = useState(todayISO())
+  const [items, setItems] = useState<DraftItem[]>([])
   const [place, setPlace] = useState('')
-  const [categoryId, setCategoryId] = useState('exp-food')
+  const [date, setDate] = useState(todayISO())
+  const [singleAmount, setSingleAmount] = useState('')
   const [saving, setSaving] = useState(false)
-  /** Синхронная защита от второго тапа, пока идёт запись */
-  const savingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  const savingRef = useRef(false)
 
   useEffect(() => {
     if (!draft) return
-    setTotal(draft.parsed.totalCents ? String(draft.parsed.totalCents / 100).replace('.', ',') : '')
-    setDate(draft.parsed.date ?? todayISO())
     setPlace(draft.parsed.merchant ?? '')
-    setCategoryId(dominantCategory(draft.parsed.items))
+    setDate(draft.parsed.date ?? todayISO())
+    setSingleAmount(draft.parsed.totalCents ? String(draft.parsed.totalCents / 100).replace('.', ',') : '')
+    setItems(
+      draft.parsed.items.map((item) => {
+        const categoryId = guessCategoryId(item.name)
+        return {
+          name: item.name,
+          qty: item.qty,
+          unitCents: item.unitCents,
+          sumCents: item.sumCents,
+          split: 1,
+          ...(categoryId ? { categoryId } : {}),
+        }
+      }),
+    )
+    setError(null)
     setSaving(false)
   }, [draft])
 
-  const cents = parseMoneyInput(total)
-  const valid = cents !== null && cents > 0
-  const itemsSum = draft?.parsed.items.reduce((sum, item) => sum + item.sumCents, 0) ?? 0
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const hasItems = items.length > 0
+  const totals = totalsOf(items)
+  const receiptTotal = draft?.parsed.totalCents
+  const splitAny = items.some((item) => item.split > 1)
 
-  const sortedCategories = useMemo(
-    () => categories.filter((c) => c.archived === 0).sort((a, b) => a.sort - b.sort),
-    [categories],
-  )
+  // Итог чека нужен только для сверки: если расходится — предупреждаем
+  const mismatchCents =
+    hasItems && receiptTotal ? Math.abs(totals.itemsCents - receiptTotal) : 0
+  const mismatch = mismatchCents > Math.max(100, Math.round((receiptTotal ?? 0) * 0.01))
+
+  const singleCents = parseMoneyInput(singleAmount)
+  const canSave = hasItems ? true : singleCents !== null && singleCents > 0
+
+  function setItemSplit(index: number, split: number) {
+    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, split: clampSplit(split) } : item)))
+  }
+
+  function splitAll(split: number) {
+    setItems((prev) => prev.map((item) => ({ ...item, split: clampSplit(split) })))
+  }
+
+  function setItemCategory(index: number, categoryId: string) {
+    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, categoryId } : item)))
+  }
 
   async function save() {
-    if (!draft || !valid || saving || savingRef.current) return
+    if (!draft || saving || savingRef.current) return
     savingRef.current = true
     setSaving(true)
     setError(null)
     const safeDate = date > todayISO() ? todayISO() : date
-    let entryId: string | null = null
 
     try {
-      const source = draft.source === 'qr' ? 'qr' : draft.source === 'ocr' ? 'receipt' : 'manual'
-      entryId = await addEntry({
-        kind: 'expense',
-        amountCents: cents,
-        date: safeDate,
-        categoryId,
-        ...(place ? { place } : {}),
-        source,
-      })
-
-      // Фото чека: в отдельный стор, чтобы не тащить его в каждую выборку записей
+      const entrySource = draft.source === 'qr' ? 'qr' : draft.source === 'ocr' ? 'receipt' : 'manual'
+      const receiptSource: Receipt['source'] =
+        draft.source === 'qr' ? 'qr' : draft.source === 'ocr' ? 'ocr' : 'manual'
       let photoId: string | undefined
       if (draft.photo.size > 0) {
         photoId = newId()
@@ -88,50 +104,84 @@ export function ReceiptReviewSheet() {
       }
 
       const receiptId = newId()
-      await db.receipts.add({
+      const receiptBase = {
         id: receiptId,
-        entryId,
-        source: draft.source,
+        source: receiptSource,
         ...(place ? { merchant: place } : {}),
-        ...(cents ? { totalCents: cents } : {}),
+        ...(receiptTotal ? { totalCents: receiptTotal } : {}),
         ...(draft.parsed.rawText ? { rawText: draft.parsed.rawText } : {}),
         ...(draft.fiscal ? { fiscal: draft.fiscal } : {}),
         ...(photoId ? { photoId } : {}),
         createdAt: Date.now(),
-      })
-      await updateEntry(entryId, { receiptId })
+      }
 
-      if (draft.parsed.items.length > 0) {
-        const entryIdForItems = entryId
-        const rows: ReceiptItem[] = draft.parsed.items.map((item) => {
-          const guessed = guessCategoryId(item.name)
-          return {
+      if (hasItems) {
+        const built = buildEntries(items, place)
+        const ids = await addEntriesBulk(
+          built.map((entry) => ({
+            kind: 'expense' as const,
+            amountCents: entry.amountCents,
+            date: safeDate,
+            source: entrySource,
+            ...(entry.title ? { title: entry.title } : {}),
+            ...(entry.place ? { place: entry.place } : {}),
+            ...(entry.note ? { note: entry.note } : {}),
+            ...(entry.split ? { split: entry.split } : {}),
+            ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
+          })),
+        )
+
+        await db.receipts.add({ ...receiptBase, entryId: ids[0]! })
+        await db.entries
+          .where('id')
+          .anyOf(ids)
+          .modify((entry) => {
+            entry.receiptId = receiptId
+          })
+
+        const rows: ReceiptItem[] = []
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i]!
+          const entryId = ids[i]
+          if (!entryId) continue
+          rows.push({
             id: newId(),
-            entryId: entryIdForItems,
+            entryId,
             name: item.name,
             qty: item.qty,
             unitCents: item.unitCents,
             sumCents: item.sumCents,
-            ...(guessed ? { categoryId: guessed, matchedBy: 'dict' as const } : {}),
-          }
-        })
-        await db.receiptItems.bulkAdd(rows)
-      }
+            ...(item.categoryId ? { categoryId: item.categoryId, matchedBy: 'dict' as const } : {}),
+          })
+        }
+        if (rows.length > 0) await db.receiptItems.bulkAdd(rows)
 
-      reset()
-      toast.show('Чек сохранён как покупка')
-    } catch (e) {
-      // Не оставляем «получек»: если что-то упало после создания покупки — откатываем
-      if (entryId) {
-        await deleteEntry(entryId).catch(() => {})
-        await db.receipts.where('entryId').equals(entryId).delete().catch(() => {})
-        await db.receiptItems.where('entryId').equals(entryId).delete().catch(() => {})
+        reset()
+        toast.show(`Сохранено позиций: ${ids.length}`)
+      } else {
+        // QR даёт только сумму, ручной ввод — тоже: сохраняем одной покупкой
+        const cents = singleCents
+        if (!cents) throw new Error('Введите сумму')
+        const entryId = await addEntry({
+          kind: 'expense',
+          amountCents: cents,
+          date: safeDate,
+          source: entrySource,
+          ...(place ? { place } : {}),
+          categoryId: 'exp-other',
+          receiptId,
+        })
+        await db.receipts.add({ ...receiptBase, entryId })
+        await updateEntry(entryId, { receiptId })
+        reset()
+        toast.show('Чек сохранён как покупка')
       }
-      setError(
-        e instanceof DOMException && e.name === 'QuotaExceededError'
-          ? 'На телефоне кончилось место для фото. Удалите старые чеки или сохраните без фото.'
-          : 'Не удалось сохранить чек. Попробуйте ещё раз.',
-      )
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'QuotaExceededError') {
+        setError('На телефоне кончилось место для фото. Удалите старые чеки или сохраните без фото.')
+      } else {
+        setError(e instanceof Error ? e.message : 'Не удалось сохранить чек. Попробуйте ещё раз.')
+      }
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -149,11 +199,13 @@ export function ReceiptReviewSheet() {
           <button
             type="button"
             onClick={save}
-            disabled={!valid || saving}
-            className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
+            disabled={!canSave || saving}
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
-            Сохранить покупку
-            {valid && <span className="tnum opacity-90">{formatMoney(cents)}</span>}
+            {hasItems ? `Сохранить ${items.length} ${plural(items.length)}` : 'Сохранить покупку'}
+            <span className="tnum opacity-90">
+              {formatMoney(hasItems ? totals.shareCents : (singleCents ?? 0))}
+            </span>
           </button>
         </div>
       }
@@ -166,96 +218,146 @@ export function ReceiptReviewSheet() {
             </p>
           )}
 
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+          {/* Магазин и дата */}
+          <div className="grid grid-cols-[minmax(0,1fr)_150px] gap-2">
             <label className="block">
-              <span className="text-[13px] text-ink-muted">Итог чека</span>
+              <span className="text-[13px] text-ink-muted">Магазин</span>
               <input
-                value={total}
-                onChange={(e) => setTotal(e.target.value.slice(0, 12))}
-                inputMode="decimal"
-                placeholder="0"
-                className="tnum mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[22px] outline-none placeholder:text-ink-faint focus:border-accent"
+                value={place}
+                onChange={(e) => setPlace(e.target.value.slice(0, 40))}
+                placeholder="Пятёрочка, Магнит…"
+                className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
               />
             </label>
-            <span className="pb-3 text-[13px] text-ink-faint">{draft.source === 'qr' ? 'из QR' : 'из чека'}</span>
+            <label className="block">
+              <span className="text-[13px] text-ink-muted">Дата</span>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value || todayISO())}
+                className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
+              />
+            </label>
           </div>
 
-          <label className="mt-3 block">
-            <span className="text-[13px] text-ink-muted">Где</span>            <input
-              value={place}
-              onChange={(e) => setPlace(e.target.value.slice(0, 40))}
-              placeholder="Пятёрочка, Магнит…"
-              className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
-            />
-          </label>
-
-          <label className="mt-3 block">
-            <span className="text-[13px] text-ink-muted">Дата</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value || todayISO())}
-              className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
-            />
-          </label>
-
-          <div className="mt-3">
-            <p className="text-[13px] text-ink-muted">Категория покупки</p>
-            <div className="no-scrollbar -mx-1 mt-1.5 flex gap-1.5 overflow-x-auto px-1 pb-1">
-              {sortedCategories.map((c) => {
-                const active = categoryId === c.id
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setCategoryId(c.id)}
-                    aria-pressed={active}
-                    className={`relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] ${
-                      active ? 'border-transparent text-accent-ink' : 'border-line text-ink-muted'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="receipt-category-pill"
-                        className="absolute inset-0 rounded-full bg-accent"
-                        transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
-                      />
-                    )}
-                    <span className="relative" aria-hidden>
-                      {c.emoji}
-                    </span>
-                    <span className="relative">{c.name}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {draft.parsed.items.length > 0 && (
-            <div className="mt-4">
-              <div className="flex items-baseline justify-between">
-                <p className="text-[13px] text-ink-muted">Позиции · {draft.parsed.items.length}</p>
-                <p className="tnum text-[13px] text-ink-faint">сумма {formatAmount(itemsSum)} ₽</p>
+          {hasItems ? (
+            <>
+              {/* Сверка с итогом чека — только для контроля */}
+              <div
+                className={`mt-3 rounded-[var(--r-sm)] px-3 py-2 text-[13px] leading-[1.45] ${
+                  mismatch ? 'bg-danger/10 text-danger' : 'bg-surface-2 text-ink-muted'
+                }`}
+              >
+                Позиции: <span className="tnum">{formatMoney(totals.itemsCents)}</span>
+                {receiptTotal ? (
+                  <>
+                    {' '}
+                    · в чеке: <span className="tnum">{formatMoney(receiptTotal)}</span>
+                    {mismatch ? ` · расходится на ${formatMoney(mismatchCents)}` : ' · сходится'}
+                  </>
+                ) : null}
               </div>
-              <ul className="mt-1.5 divide-y divide-line/60 rounded-[var(--r-sm)] bg-base">
-                {draft.parsed.items.map((item, i) => {
-                  const guessed = guessCategoryId(item.name)
-                  const cat = sortedCategories.find((c) => c.id === guessed)
+
+              {/* Поделить всё сразу */}
+              <div className="mt-3 flex items-center gap-2">
+                <span className="text-[13px] text-ink-muted">Поделить всё</span>
+                <div className="flex gap-1" role="group" aria-label="Поделить все позиции">
+                  {Array.from({ length: MAX_SPLIT }, (_, i) => i + 1).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => splitAll(n)}
+                      className="grid size-11 place-items-center rounded-full bg-surface-2 text-[15px] text-ink active:opacity-80"
+                      aria-label={`Поделить все позиции на ${n}`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                {splitAny && (
+                  <span className="tnum text-[13px] text-ink-muted">ваша доля {formatMoney(totals.shareCents)}</span>
+                )}
+              </div>
+
+              {/* Позиции */}
+              <ul className="mt-3 space-y-2">
+                {items.map((item, index) => {
+                  const category = categoryById.get(item.categoryId ?? '')
                   return (
-                    <li key={`${item.name}-${i}`} className="flex items-baseline gap-2 px-3 py-2">
-                      <span className="shrink-0 text-[13px]" aria-hidden>
-                        {cat?.emoji ?? '•'}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-[14px]">{item.name}</span>
-                      <span className="tnum shrink-0 text-[13px] text-ink-muted">
-                        {item.qty !== 1 ? `${formatQty(item.qty)} × ` : ''}
-                        {formatAmount(item.unitCents)}
-                      </span>
-                      <span className="tnum shrink-0 text-[14px]">{formatAmount(item.sumCents)} ₽</span>
+                    <li key={`${item.name}-${index}`} className="rounded-[var(--r-sm)] bg-base px-3 py-2.5">
+                      <div className="flex items-start gap-2">
+                        <span className="mt-0.5 shrink-0 text-[15px]" aria-hidden>
+                          {category?.emoji ?? '•'}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[15px] leading-snug">{item.name}</p>
+                          <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">
+                            {item.qty !== 1 ? `${formatQty(item.qty)} × ${formatAmount(item.unitCents)} · ` : ''}
+                            {category?.name ?? 'Без категории'}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className={`tnum text-[15px] ${item.split > 1 ? 'text-ink-faint line-through' : 'text-ink'}`}>
+                            {formatAmount(item.sumCents)} ₽
+                          </p>
+                          {item.split > 1 && (
+                            <p className="tnum text-[15px] text-accent">{formatAmount(shareCents(item.sumCents, item.split))} ₽</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[13px] text-ink-faint">Делим на</span>
+                        {Array.from({ length: MAX_SPLIT }, (_, i) => i + 1).map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setItemSplit(index, n)}
+                            aria-pressed={item.split === n}
+                            aria-label={`${item.name}: поделить на ${n}`}
+                            className={`grid size-11 place-items-center rounded-full text-[15px] ${
+                              item.split === n ? 'bg-accent font-medium text-accent-ink' : 'bg-surface-2 text-ink-muted'
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = categories.find((c) => c.id !== item.categoryId)
+                            if (next) setItemCategory(index, next.id)
+                          }}
+                          className="min-h-11 rounded-full px-3 text-[13px] text-accent"
+                          aria-label={`Сменить категорию: ${item.name}`}
+                        >
+                          категория
+                        </button>
+                      </div>
                     </li>
                   )
                 })}
               </ul>
+            </>
+          ) : (
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+              <label className="block">
+                <span className="text-[13px] text-ink-muted">Сумма покупки</span>
+                <input
+                  value={singleAmount}
+                  onChange={(e) => setSingleAmount(e.target.value.slice(0, 12))}
+                  inputMode="decimal"
+                  placeholder="0"
+                  className="tnum mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[22px] outline-none placeholder:text-ink-faint focus:border-accent"
+                />
+              </label>
+              <span className="pb-3 text-[13px] text-ink-faint">
+                {draft.source === 'qr' ? 'из QR' : 'вручную'}
+              </span>
+              <p className="col-span-2 text-[13px] leading-[1.45] text-ink-muted">
+                В этом чеке не распознаны позиции, поэтому сохраним одной покупкой. Позиции появятся,
+                если сфотографировать чек с текстом чековой ленты.
+              </p>
             </div>
           )}
 
@@ -267,6 +369,12 @@ export function ReceiptReviewSheet() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-3 rounded-[var(--r-sm)] bg-danger/10 px-3 py-2 text-[13px] leading-[1.45] text-danger">
+              {error}
+            </p>
           )}
 
           {draft.parsed.rawText && (
@@ -290,18 +398,6 @@ export function ReceiptReviewSheet() {
                 Скопировать текст
               </button>
             </details>
-          )}
-
-          {draft.fiscal && (
-            <p className="mt-3 text-[13px] text-ink-faint">
-              ФН {draft.fiscal.fn.slice(0, 4)}…{draft.fiscal.fn.slice(-4)} · ФД {draft.fiscal.fd}
-            </p>
-          )}
-
-          {error && (
-            <p role="alert" className="mt-3 rounded-[var(--r-sm)] bg-danger/10 px-3 py-2 text-[13px] leading-[1.45] text-danger">
-              {error}
-            </p>
           )}
 
           <div className="mt-3 grid gap-2">
@@ -331,4 +427,18 @@ export function ReceiptReviewSheet() {
       )}
     </Sheet>
   )
+}
+
+const qtyFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
+
+function formatQty(qty: number): string {
+  return qtyFormat.format(qty)
+}
+
+function plural(n: number): string {
+  const mod10 = n % 10
+  const mod100 = n % 100
+  if (mod10 === 1 && mod100 !== 11) return 'позицию'
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'позиции'
+  return 'позиций'
 }

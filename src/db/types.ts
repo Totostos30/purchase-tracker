@@ -29,6 +29,10 @@ export interface Entry {
   loanId?: string
   /** Магазин / место */
   place?: string
+  /** Название позиции (для покупок из чека: «Яблоко сезонное», а место — магазин) */
+  title?: string
+  /** На сколько частей поделили покупку (1 — целиком, 2–4 — общая покупка) */
+  split?: number
   note?: string
   tags?: string[]
   source: EntrySource
