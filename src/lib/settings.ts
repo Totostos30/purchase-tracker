@@ -19,3 +19,17 @@ export function setOcrKey(value: string): void {
 export function usingDemoOcrKey(): boolean {
   return getOcrKey() === DEMO_OCR_KEY
 }
+
+/**
+ * Показывать ли инструменты разработчика (демо-данные, очистка).
+ * В дев-сборке — всегда; в собранной PWA — только по адресу `?dev=1`,
+ * чтобы можно было проверить приложение на телефоне без дев-сервера.
+ */
+export function showDevTools(): boolean {
+  if (import.meta.env.DEV) return true
+  try {
+    return new URLSearchParams(window.location.search).get('dev') === '1'
+  } catch {
+    return false
+  }
+}

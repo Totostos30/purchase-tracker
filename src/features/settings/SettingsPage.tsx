@@ -13,7 +13,7 @@ import {
 } from '@/features/receipts/photoFolder'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
-import { getOcrKey, setOcrKey, usingDemoOcrKey } from '@/lib/settings'
+import { getOcrKey, setOcrKey, showDevTools, usingDemoOcrKey } from '@/lib/settings'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/toastStore'
@@ -329,7 +329,7 @@ export function SettingsPage() {
         </ul>
       </section>
 
-      {import.meta.env.DEV && <DevPanel />}
+      {showDevTools() && <DevPanel />}
 
       <p className="mt-6 text-center text-[13px] text-ink-faint">
         Учёт покупок · данные не покидают устройство
