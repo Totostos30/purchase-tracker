@@ -5,6 +5,7 @@ import { DevPanel } from '@/app/DevPanel'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
 import { CategoriesPage } from '@/features/categories/CategoriesPage'
+import { MoneyPage } from '@/features/money/MoneyPage'
 import { HistoryPage } from '@/features/history/HistoryPage'
 import { GroupPage } from '@/features/groups/GroupPage'
 import { GroupsPage } from '@/features/groups/GroupsPage'
@@ -14,6 +15,8 @@ import { FEATURES, featureById, navItems } from '@/features/registry'
 import { navigate, routeParams, routePath, useRoute } from '@/lib/router'
 import { Icon } from '@/ui/Icon'
 import { EntryEditor } from '@/features/entries/EntryEditor'
+import { ReceiptReviewSheet } from '@/features/receipts/ReceiptReviewSheet'
+import { ReceiptScanSheet } from '@/features/receipts/ReceiptScanSheet'
 import { editor, useEditorStore } from '@/features/entries/editorStore'
 import { Toaster } from '@/ui/Toaster'
 
@@ -121,6 +124,8 @@ export default function App() {
       <Toaster />
 
       <EntryEditor />
+      <ReceiptScanSheet />
+      <ReceiptReviewSheet />
     </div>
   )
 }
@@ -140,20 +145,7 @@ function resolvePage(path: string, route: string): { title: string; element: Rea
       return { title: 'Группа', element: <GroupPage id={routeParams(route).id ?? null} /> }
 
     case '/money':
-      return {
-        title: featureById('money').title,
-        element: (
-          <StubPage
-            title="Деньги"
-            intro="Три сегмента в одном экране: доходы, накопления и долги."
-            items={[
-              'Стипендия и переводы от родителей — в один тап по шаблону',
-              'Копилки с целью и перемещением денег туда-обратно',
-              'Долги: имя, срок, частичные возвраты и остаток',
-            ]}
-          />
-        ),
-      }
+      return { title: featureById('money').title, element: <MoneyPage /> }
 
     case '/stats':
       return {

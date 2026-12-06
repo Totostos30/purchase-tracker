@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
 import { useEditorStore } from '@/features/entries/editorStore'
+import { receiptFlow } from '@/features/receipts/receiptStore'
 import { addDays, todayISO } from '@/lib/date'
 import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
 import { Icon } from '@/ui/Icon'
@@ -250,6 +251,23 @@ export function EntryEditor() {
           </svg>
         </button>
       </div>
+
+      {/* Быстрый вход в распознавание чека */}
+      {!isEdit && (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => {
+              close()
+              receiptFlow.open()
+            }}
+            className="flex min-h-11 items-center gap-2 rounded-full bg-surface-2 px-3.5 text-[14px] text-ink-muted active:opacity-80"
+          >
+            <span aria-hidden>📷</span>
+            Скан чека
+          </button>
+        </div>
+      )}
 
       {/* Быстрые повторы */}
       {quickPicks.length > 0 && !isEdit && (
