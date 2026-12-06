@@ -3,6 +3,7 @@ import magnitOcr from './__fixtures__/ocr-magnit.txt?raw'
 import pyaterochkaVat from './__fixtures__/ocr-pyaterochka-vat.txt?raw'
 import pyaterochkaColumns from './__fixtures__/ocr-pyaterochka-columns.txt?raw'
 import pyaterochkaSplit from './__fixtures__/ocr-pyaterochka-split.txt?raw'
+import pyaterochkaTotalsColumn from './__fixtures__/ocr-pyaterochka-totals-column.txt?raw'
 import { extractFiscal, normalizeText, parseReceiptText } from './parse'
 import { parseFiscalQr } from './qr'
 
@@ -247,5 +248,39 @@ describe('пустой и мусорный текст', () => {
   it('случайные числа не превращаются в позиции', () => {
     const parsed = parseReceiptText('1234\n5678\n90.00\n10.00')
     expect(parsed.items).toEqual([])
+  })
+})
+
+describe('колонка «Итого» уехала в конец чека отдельным блоком', () => {
+  const parsed = parseReceiptText(pyaterochkaTotalsColumn)
+
+  it('разбирает все 9 позиций', () => {
+    expect(parsed.items).toHaveLength(9)
+  })
+
+  it('сумма каждой позиции берётся из конца чека, а не из «цены»', () => {
+    expect(parsed.items.map((item) => item.sumCents)).toEqual([
+      2389, 2379, 3389, 818, 1234, 2600, 2799, 5959, 9,
+    ])
+  })
+
+  it('сумма позиций ровно равна итогу чека', () => {
+    expect(parsed.items.reduce((acc, item) => acc + item.sumCents, 0)).toBe(21576)
+    expect(parsed.totalCents).toBe(21576)
+  })
+
+  it('количество и цена восстановлены из блоков', () => {
+    const apple = parsed.items.find((item) => /Яблоко/i.test(item.name))
+    expect(apple?.qty).toBe(0.95)
+    expect(apple?.unitCents).toBe(3567)
+
+    const potato = parsed.items.find((item) => /Картофель/i.test(item.name))
+    expect(potato?.qty).toBe(0.83)
+    expect(potato?.unitCents).toBe(1487)
+    expect(potato?.sumCents).toBe(1234)
+
+    const cabbage = parsed.items.find((item) => /КапУста|Капуста/i.test(item.name))
+    expect(cabbage?.qty).toBe(1.62)
+    expect(cabbage?.sumCents).toBe(2600)
   })
 })

@@ -65,6 +65,10 @@ export interface ParsedItem {
   sumCents: number
   /** уверенность разбора позиции 0..1 */
   confidence: number
+  /** внутреннее: денежные значения блока (цена до скидки, скидка, цена) */
+  _prices?: number[]
+  /** внутреннее: кандидаты количества из блока */
+  _qtys?: number[]
 }
 
 export interface ParsedReceipt {
@@ -411,6 +415,8 @@ const VAT_LINE = /^НДС\s*\d{1,2}\s*%/i
 const QTY_UNIT = /(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:ШТ|КГ|ГР|Г|Л|МЛ|УП|ПАЧ)\.?/i
 /** Строка целиком из количества: «1Шт», «0.950кГ» */
 const QTY_TOKEN = /^\d{1,3}(?:[.,]\d{1,3})?\s*(?:ШТ|КГ|ГР|Г|Л|МЛ|УП|ПАЧ)\.?$/i
+/** Количество внутри строки: «35.67 0.950КГ» */
+const QTY_INLINE = /(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:ШТ|КГ|ГР|Г|Л|МЛ|УП|ПАЧ)(?![А-Яа-яЁё])/gi
 
 /**
  * Позиция, у которой числа стоят на отдельной строке с НДС.
@@ -424,6 +430,7 @@ function parseVatItem(name: string, line: string): ParsedItem | null {
   if (sum <= 0) return null
 
   const qtyMatch = line.match(QTY_UNIT)
+  const qtyCandidates = [...line.matchAll(QTY_INLINE)].map((m) => Number.parseFloat(m[1]!.replace(',', '.')))
   const qty = qtyMatch ? Number.parseFloat(qtyMatch[1]!.replace(',', '.')) : 1
   if (!(qty > 0) || qty > 100) return null
 
@@ -444,7 +451,15 @@ function parseVatItem(name: string, line: string): ParsedItem | null {
   const cleanName = name.replace(/[*\s]+$/g, '').trim()
   if (cleanName.length < 4) return null
 
-  return { name: cleanName, qty, unitCents: Math.max(0, unit), sumCents: sum, confidence }
+  return {
+    name: cleanName,
+    qty,
+    unitCents: Math.max(0, unit),
+    sumCents: sum,
+    confidence,
+    _prices: values,
+    _qtys: qtyCandidates.length > 0 ? qtyCandidates : [qty],
+  }
 }
 
 /**
@@ -539,8 +554,15 @@ export function parseVatSplitLines(lines: string[]): ParsedItem[] {
       for (let j = i + 1; j < lines.length; j++) {
         const next = lines[j]!.trim()
         if (!next) continue
-        if (AMOUNT_ONLY.test(next) || QTY_TOKEN.test(next)) {
-          numbers.push(next)
+
+        // строка с полноценными словами — это уже название следующей позиции
+        if (/[А-Яа-яЁёA-Za-z]{3}/.test(next)) break
+
+        // строка может содержать несколько токенов сразу: «35.67 0.950КГ», «34.99 18.94»
+        const moneyTokens = [...next.matchAll(new RegExp(NUM, 'g'))].map((m) => m[0])
+        const qtyTokens = [...next.matchAll(QTY_INLINE)].map((m) => m[0])
+        if (moneyTokens.length > 0 || qtyTokens.length > 0) {
+          numbers.push(...moneyTokens, ...qtyTokens)
           continue
         }
         break
@@ -556,6 +578,72 @@ export function parseVatSplitLines(lines: string[]): ParsedItem[] {
   }
 
   return items
+}
+/**
+ * Колонка «Итого» иногда печатается отдельным блоком в самом конце чека:
+ *   ИтОго
+ *   23.89
+ *   23.79
+ *   …
+ * Берём числа сразу после такой строки.
+ */
+function extractTotalsColumn(lines: string[], limit: number): number[] | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!/^итого\s*[:.]?$/i.test(lines[i]!.trim())) continue
+    const values: number[] = []
+    for (let j = i + 1; j < lines.length && values.length < limit; j++) {
+      const next = lines[j]!.trim()
+      if (!next) continue
+      if (AMOUNT_ONLY.test(next)) {
+        values.push(money(next))
+        continue
+      }
+      if (QTY_TOKEN.test(next)) continue
+      break
+    }
+    if (values.length === limit) return values
+  }
+  return null
+}
+
+/**
+ * Если в конце чека нашлась колонка «Итого» ровно по числу позиций —
+ * она главнее: суммы и количество в блоках могли «съехать».
+ */
+function applyTotalsColumn(
+  items: ParsedItem[],
+  lines: string[],
+  totals: { value: number }[],
+): ParsedItem[] {
+  const column = extractTotalsColumn(lines, items.length)
+  if (!column) return items
+
+  // колонка должна сходиться с одним из кандидатов на итог, иначе это чужие числа
+  const columnSum = column.reduce((sum, value) => sum + value, 0)
+  const looksRight = totals.some(
+    (total) => Math.abs(total.value - columnSum) <= Math.max(100, total.value * 0.01),
+  )
+  if (!looksRight) return items
+
+  return items.map((item, index) => {
+    const sumCents = column[index]!
+    const prices = item._prices ?? []
+    const price = prices.length > 0 ? prices[prices.length - 1]! : 0
+
+    let qty = item.qty
+    let unitCents = item.unitCents
+    if (price > 0) {
+      const target = sumCents / price
+      const candidates = item._qtys ?? []
+      const matched = candidates.find((value) => Math.abs(value - target) <= Math.max(0.01, target * 0.05))
+      qty = matched ?? Math.max(0.001, Math.round(target * 1000) / 1000)
+      unitCents = price
+    } else if (qty > 0) {
+      unitCents = Math.round(sumCents / qty)
+    }
+
+    return { ...item, sumCents, qty, unitCents, confidence: Math.max(item.confidence, 0.9) }
+  })
 }
 export function parseReceiptText(rawText: string): ParsedReceipt {
   const text = normalizeText(rawText)
@@ -582,7 +670,9 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
     parseQtyPriceItems(lines),
     parseVatBlocks(lines),
     parseVatSplitLines(lines),
-  ].filter((list) => list.length > 0)
+  ]
+    .filter((list) => list.length > 0)
+    .map((list) => applyTotalsColumn(list, lines, totalCandidates))
 
   const sumOf = (list: ParsedItem[]) => list.reduce((s, item) => s + item.sumCents, 0)
 
