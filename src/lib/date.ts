@@ -28,6 +28,12 @@ export function addDays(iso: ISODate, days: number): ISODate {
   return toISODate(d)
 }
 
+export function addMonths(iso: ISODate, n: number): ISODate {
+  const d = fromISODate(iso)
+  d.setMonth(d.getMonth() + n, 1)
+  return toISODate(d)
+}
+
 export function startOfMonth(iso: ISODate): ISODate {
   return `${iso.slice(0, 7)}-01`
 }
