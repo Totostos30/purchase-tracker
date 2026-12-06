@@ -16,6 +16,7 @@ const argValue = (flag, fallback) => {
 }
 const base = argValue('--url', 'http://127.0.0.1:5179')
 const only = argValue('--only', null)
+const theme = argValue('--theme', 'light')
 
 const VIEWPORTS = [
   { width: 390, height: 844, tag: '390x844' },
@@ -232,7 +233,7 @@ for (const vp of VIEWPORTS) {
     if (entry.errors.length) issues.push(`ошибки JS ${entry.errors.length}`)
     if (issues.length) problems++
 
-    console.log(`${p.name.padEnd(11)} ${vp.tag.padEnd(8)} doc=${data.docOverflow}px  ${issues.length ? '⚠ ' + issues.join(', ') : '✓ чисто'}`)
+    console.log(`${p.name.padEnd(11)} ${vp.tag.padEnd(8)} ${theme.padEnd(5)} doc=${data.docOverflow}px  ${issues.length ? '⚠ ' + issues.join(', ') : '✓ чисто'}`)
     for (const t of data.smallTargets.slice(0, 3)) console.log(`   таргет ${t.w}x${t.h} «${t.label}» ${t.path}`)
     for (const c of data.lowContrast.slice(0, 3)) console.log(`   контраст ${c.ratio}/${c.need} «${c.text}» ${c.path}`)
     for (const o of data.overflowing.slice(0, 3)) console.log(`   вылезает: ${o.path} [${o.left}..${o.right}]`)

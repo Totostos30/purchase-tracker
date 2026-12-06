@@ -10,6 +10,12 @@
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "audit": "node scripts/audit.mjs",
+    "audit:dark": "node scripts/audit.mjs --theme dark",
+    "e2e": "node scripts/e2e.mjs",
+    "e2e:receipt": "node scripts/e2e-receipt.mjs",
+    "shots": "node scripts/shot.mjs",
+    "icons": "node scripts/icons.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -33,6 +39,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   }
 }

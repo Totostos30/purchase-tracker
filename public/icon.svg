@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Сдача">
+  <rect width="512" height="512" rx="112" fill="#0d5f5c"/>
+  <!-- чек с рваным нижним краем -->
+  <path
+    d="M160 96h192a20 20 0 0 1 20 20v272l-29-18-29 18-29-18-29 18-29-18-29 18-29-18-29 18V116a20 20 0 0 1 20-20z"
+    fill="#f6f8f1"
+  />
+  <!-- строки чека -->
+  <rect x="196" y="160" width="120" height="16" rx="8" fill="#0d5f5c"/>
+  <rect x="196" y="204" width="88" height="12" rx="6" fill="#0d5f5c" opacity="0.62"/>
+  <rect x="196" y="236" width="120" height="12" rx="6" fill="#0d5f5c" opacity="0.62"/>
+  <!-- акцентная строка: сумма -->
+  <rect x="196" y="288" width="72" height="18" rx="9" fill="#a4713a"/>
+  <rect x="284" y="288" width="32" height="18" rx="9" fill="#0d5f5c" opacity="0.35"/>
+</svg>

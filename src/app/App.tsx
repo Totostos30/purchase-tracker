@@ -1,15 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { AddFab } from '@/app/AddFab'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
-import { CategoriesPage } from '@/features/categories/CategoriesPage'
-import { MoneyPage } from '@/features/money/MoneyPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
-import { StatsPage } from '@/features/stats/StatsPage'
-import { HistoryPage } from '@/features/history/HistoryPage'
-import { GroupPage } from '@/features/groups/GroupPage'
-import { GroupsPage } from '@/features/groups/GroupsPage'
+const HistoryPage = lazy(() => import('@/features/history/HistoryPage').then((m) => ({ default: m.HistoryPage })))
+const CategoriesPage = lazy(() => import('@/features/categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })))
+const GroupsPage = lazy(() => import('@/features/groups/GroupsPage').then((m) => ({ default: m.GroupsPage })))
+const GroupPage = lazy(() => import('@/features/groups/GroupPage').then((m) => ({ default: m.GroupPage })))
+const MoneyPage = lazy(() => import('@/features/money/MoneyPage').then((m) => ({ default: m.MoneyPage })))
+const StatsPage = lazy(() => import('@/features/stats/StatsPage').then((m) => ({ default: m.StatsPage })))
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 import { SelectionBar } from '@/features/groups/SelectionBar'
 import { useSelectionStore } from '@/features/groups/selectionStore'
 import { FEATURES, featureById, navItems } from '@/features/registry'
@@ -25,6 +25,21 @@ import { Toaster } from '@/ui/Toaster'
 const HIDE_AFTER_PX = 56
 /** Минимальное изменение, чтобы не дёргаться на микро-скроллах */
 const MIN_DELTA_PX = 4
+
+/** Заглушка на время загрузки чанка раздела */
+function PageSkeleton() {
+  return (
+    <div className="gutter space-y-2 pt-1" aria-hidden>
+      {[64, 96, 64, 64].map((h, i) => (
+        <div
+          key={i}
+          className="animate-pulse rounded-[var(--r-sm)] bg-surface-2"
+          style={{ height: h, animationDelay: `${i * 80}ms` }}
+        />
+      ))}
+    </div>
+  )
+}
 
 function useHideOnScroll() {
   const [hidden, setHidden] = useState(false)
@@ -107,16 +122,18 @@ export default function App() {
         className="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+88px)]"
         id="main"
       >
-        <motion.div
-          key={path}
-          initial={reduced ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {page?.element ?? (
-            <StubPage title="Такой страницы нет" intro="Возможно, функция отключена в реестре." />
-          )}
-        </motion.div>
+        <Suspense fallback={<PageSkeleton />}>
+          <motion.div
+            key={path}
+            initial={reduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {page?.element ?? (
+              <StubPage title="Такой страницы нет" intro="Возможно, функция отключена в реестре." />
+            )}
+          </motion.div>
+        </Suspense>
       </main>
 
       <TabBar currentPath={path} hidden={hidden} />
