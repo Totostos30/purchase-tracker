@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { navItems } from '@/features/registry'
+import { useFeatureStore } from '@/features/settings/featureStore'
 import { Icon } from '@/ui/Icon'
 import { navigate } from '@/lib/router'
 
@@ -16,8 +17,10 @@ const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as con
  */
 export function TabBar({ currentPath, hidden }: TabBarProps) {
   const reduced = useReducedMotion()
-  const left = navItems.filter((f) => f.nav?.slot === 'left')
-  const right = navItems.filter((f) => f.nav?.slot === 'right')
+  const disabled = useFeatureStore((s) => s.disabled)
+  const visible = navItems.filter((f) => !disabled.includes(f.id))
+  const left = visible.filter((f) => f.nav?.slot === 'left')
+  const right = visible.filter((f) => f.nav?.slot === 'right')
 
   const item = (f: (typeof navItems)[number]) => {
     const active = currentPath === f.route

@@ -1,0 +1,552 @@
+/**
+ * Чистая арифметика экрана «Статистика». Никаких обращений к БД и React:
+ * на вход — записи, категории и позиции чеков, на выход — готовые к отрисовке блоки.
+ * Денежную арифметику не дублируем: суммы и разбивка берутся из `lib/ledger`.
+ */
+
+import type { Category, Entry, ReceiptItem } from '@/db/types'
+import {
+  addDays,
+  addMonths,
+  endOfMonth,
+  fromISODate,
+  startOfMonth,
+  todayISO,
+  weekdayName,
+  type ISODate,
+} from '@/lib/date'
+import { byCategory, totals, type CategorySlice } from '@/lib/ledger'
+import { formatMoney } from '@/lib/money'
+
+/** Меньше трёх покупок за период — показываем не графики, а приглашение добавить записи. */
+export const MIN_PURCHASES = 3
+
+export type PeriodId = 'week' | 'month' | 'year'
+
+export interface PeriodOption {
+  id: PeriodId
+  label: string
+}
+
+export const PERIOD_OPTIONS: readonly PeriodOption[] = [
+  { id: 'week', label: 'Неделя' },
+  { id: 'month', label: 'Месяц' },
+  { id: 'year', label: 'Год' },
+]
+
+const MONTHS_GENITIVE = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+] as const
+
+const MONTHS_NOMINATIVE = [
+  'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+  'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
+] as const
+
+const MONTHS_SHORT = [
+  'янв', 'февр', 'мар', 'апр', 'мая', 'июн',
+  'июл', 'авг', 'сент', 'окт', 'нояб', 'дек',
+] as const
+
+function monthIndex(iso: ISODate): number {
+  return Number(iso.slice(5, 7)) - 1
+}
+
+function monthName(iso: ISODate, form: 'gen' | 'nom' | 'short'): string {
+  const i = monthIndex(iso)
+  const list = form === 'gen' ? MONTHS_GENITIVE : form === 'nom' ? MONTHS_NOMINATIVE : MONTHS_SHORT
+  return list[i] ?? ''
+}
+
+function dayOfMonth(iso: ISODate): number {
+  return Number(iso.slice(8, 10))
+}
+
+/** «4 дек» — компактная дата для графиков и списков */
+export function shortDate(iso: ISODate): string {
+  return `${dayOfMonth(iso)} ${monthName(iso, 'short')}`
+}
+
+/** «4 декабря» — дата в карточке покупки */
+export function longDate(iso: ISODate): string {
+  return `${dayOfMonth(iso)} ${monthName(iso, 'gen')}`
+}
+
+/** Русское склонение: 1 день / 2 дня / 5 дней */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(n)
+  const tail = abs % 100
+  if (tail >= 11 && tail <= 14) return many
+  switch (abs % 10) {
+    case 1:
+      return one
+    case 2:
+    case 3:
+    case 4:
+      return few
+    default:
+      return many
+  }
+}
+
+export interface PeriodRange {
+  start: ISODate
+  end: ISODate
+  prevStart: ISODate
+  prevEnd: ISODate
+}
+
+/**
+ * Границы периода и такого же периода, сдвинутого назад на один шаг.
+ * Неделя — с понедельника по воскресенье, месяц — календарный, год — с 1 января.
+ */
+export function periodRange(period: PeriodId, today: ISODate = todayISO()): PeriodRange {
+  if (period === 'week') {
+    // getDay(): 0 — воскресенье; приводим к 0 — понедельник
+    const offset = (fromISODate(today).getDay() + 6) % 7
+    const start = addDays(today, -offset)
+    return {
+      start,
+      end: addDays(start, 6),
+      prevStart: addDays(start, -7),
+      prevEnd: addDays(start, -1),
+    }
+  }
+
+  if (period === 'month') {
+    const prevMonth = addMonths(today, -1)
+    return {
+      start: startOfMonth(today),
+      end: endOfMonth(today),
+      prevStart: startOfMonth(prevMonth),
+      prevEnd: endOfMonth(prevMonth),
+    }
+  }
+
+  const year = Number(today.slice(0, 4))
+  return {
+    start: `${year}-01-01`,
+    end: `${year}-12-31`,
+    prevStart: `${year - 1}-01-01`,
+    prevEnd: `${year - 1}-12-31`,
+  }
+}
+
+/** «1–30 ноября» под переключателем периода */
+export function periodLabel(period: PeriodId, range: PeriodRange): string {
+  if (period === 'year') return `${range.start.slice(0, 4)} год`
+
+  const from = dayOfMonth(range.start)
+  const to = dayOfMonth(range.end)
+  const fromMonth = monthName(range.start, 'gen')
+  const toMonth = monthName(range.end, 'gen')
+
+  if (range.start.slice(0, 7) === range.end.slice(0, 7)) return `${from}–${to} ${fromMonth}`
+  return `${from} ${fromMonth} – ${to} ${toMonth}`
+}
+
+/** «в прошлом месяце» / «на прошлой неделе» / «в прошлом году» */
+export function comparisonPhrase(period: PeriodId): string {
+  if (period === 'week') return 'на прошлой неделе'
+  if (period === 'month') return 'в прошлом месяце'
+  return 'в прошлом году'
+}
+
+export interface Delta {
+  curCents: number
+  prevCents: number
+  diffCents: number
+  /** null — в прошлом периоде трат/доходов не было, сравнивать не с чем */
+  pct: number | null
+}
+
+export function makeDelta(curCents: number, prevCents: number): Delta {
+  const diffCents = curCents - prevCents
+  return { curCents, prevCents, diffCents, pct: prevCents > 0 ? diffCents / prevCents : null }
+}
+
+/** «на 23% больше» — направление словом, без стрелок */
+export function deltaPhrase(delta: Delta): string | null {
+  if (delta.pct === null) return null
+  const pct = Math.round(Math.abs(delta.pct) * 100)
+  if (pct === 0) return delta.diffCents === 0 ? 'столько же' : 'почти столько же'
+  return `на ${pct}% ${delta.diffCents > 0 ? 'больше' : 'меньше'}`
+}
+
+/** Один столбик графика: день недели/месяца или месяц года */
+export interface Bucket {
+  key: string
+  /** «4 дек» / «декабрь» — для всплывающей подписи */
+  label: string
+  /** только подписи по краям: «пн», «1», «янв» */
+  edge: string
+  spentCents: number
+  count: number
+}
+
+/**
+ * Расходы по дням (неделя/месяц) или по месяцам (год).
+ * Дни без покупок остаются в наборе нулями: важна форма ряда, а не только данные.
+ */
+export function spendBuckets(
+  period: PeriodId,
+  range: PeriodRange,
+  entries: readonly Entry[],
+): Bucket[] {
+  const sums = new Map<ISODate, { spentCents: number; count: number }>()
+  for (const e of entries) {
+    if (e.kind !== 'expense') continue
+    if (e.date < range.start || e.date > range.end) continue
+    const row = sums.get(e.date) ?? { spentCents: 0, count: 0 }
+    row.spentCents += e.amountCents
+    row.count += 1
+    sums.set(e.date, row)
+  }
+
+  if (period === 'year') {
+    const year = range.start.slice(0, 4)
+    const buckets: Bucket[] = MONTHS_NOMINATIVE.map((name, i) => {
+      const key = `${year}-${String(i + 1).padStart(2, '0')}`
+      let spentCents = 0
+      let count = 0
+      for (const [date, row] of sums) {
+        if (date.slice(0, 7) !== key) continue
+        spentCents += row.spentCents
+        count += row.count
+      }
+      return {
+        key,
+        label: name,
+        edge: MONTHS_SHORT[i] ?? '',
+        spentCents,
+        count,
+      }
+    })
+    return buckets
+  }
+
+  const buckets: Bucket[] = []
+  for (let date = range.start; date <= range.end; date = addDays(date, 1)) {
+    const row = sums.get(date)
+    buckets.push({
+      key: date,
+      label: shortDate(date),
+      edge: period === 'week' ? weekdayName(date, true) : String(dayOfMonth(date)),
+      spentCents: row?.spentCents ?? 0,
+      count: row?.count ?? 0,
+    })
+  }
+  return buckets
+}
+
+export interface CountRow {
+  name: string
+  /** число покупок или суммарное количество товара */
+  count: number
+}
+
+/** Топ продуктов по количеству — только если по записям периода есть позиции чеков */
+export function topProducts(
+  items: readonly ReceiptItem[],
+  periodEntries: readonly Entry[],
+): CountRow[] | null {
+  if (items.length === 0) return null
+
+  const allowed = new Set<string>()
+  for (const e of periodEntries) {
+    if (e.kind === 'expense') allowed.add(e.id)
+  }
+
+  const byName = new Map<string, CountRow>()
+  for (const item of items) {
+    if (!allowed.has(item.entryId)) continue
+    const name = item.name.trim().replace(/\s+/g, ' ')
+    if (!name) continue
+    const key = name.toLocaleLowerCase('ru-RU')
+    const row = byName.get(key) ?? { name, count: 0 }
+    row.count += item.qty > 0 ? item.qty : 1
+    byName.set(key, row)
+  }
+
+  const rows = [...byName.values()].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'),
+  )
+  return rows.length > 0 ? rows.slice(0, 5) : null
+}
+
+/** Топ мест по числу покупок — запасной вариант, когда чеков нет */
+export function topPlaces(entries: readonly Entry[], limit = 5): CountRow[] {
+  const counts = new Map<string, number>()
+  for (const e of entries) {
+    if (e.kind !== 'expense') continue
+    const place = e.place?.trim() || 'Без места'
+    counts.set(place, (counts.get(place) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'))
+    .slice(0, limit)
+}
+
+/** Самая дорогая покупка периода */
+export function priciestEntry(entries: readonly Entry[]): Entry | null {
+  let best: Entry | null = null
+  for (const e of entries) {
+    if (e.kind !== 'expense') continue
+    if (!best || e.amountCents > best.amountCents) best = e
+  }
+  return best
+}
+
+export interface PlaceRow {
+  place: string
+  avgCents: number
+  count: number
+}
+
+/** Средний чек по месту: самые дорогие места — сверху */
+export function averageChecksByPlace(entries: readonly Entry[], limit = 3): PlaceRow[] {
+  const rows = new Map<string, { sumCents: number; count: number }>()
+  for (const e of entries) {
+    if (e.kind !== 'expense') continue
+    const place = e.place?.trim() || 'Без места'
+    const row = rows.get(place) ?? { sumCents: 0, count: 0 }
+    row.sumCents += e.amountCents
+    row.count += 1
+    rows.set(place, row)
+  }
+
+  return [...rows.entries()]
+    .map(([place, row]) => ({
+      place,
+      avgCents: Math.round(row.sumCents / row.count),
+      count: row.count,
+    }))
+    .sort((a, b) => b.avgCents - a.avgCents || b.count - a.count || a.place.localeCompare(b.place, 'ru'))
+    .slice(0, limit)
+}
+
+/**
+ * Доли в целых процентах, которые в сумме дают ровно 100
+ * (метод наибольших остатков — иначе донат и легенда «не сходятся»).
+ */
+export function percentShares(values: readonly number[]): number[] {
+  const total = values.reduce((sum, v) => sum + v, 0)
+  if (total <= 0) return values.map(() => 0)
+
+  const raw = values.map((v) => (v / total) * 100)
+  const result = raw.map((v) => Math.floor(v))
+  let rest = 100 - result.reduce((sum, v) => sum + v, 0)
+
+  const order = raw
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i)
+
+  for (const { i } of order) {
+    if (rest <= 0) break
+    result[i] = (result[i] ?? 0) + 1
+    rest -= 1
+  }
+  return result
+}
+
+export interface Insight {
+  key: string
+  text: string
+}
+
+export interface InsightInput {
+  period: PeriodId
+  slices: readonly CategorySlice[]
+  /** суммы прошлого периода по id категорий */
+  prevCategoryTotals: ReadonlyMap<string, number>
+  expenseCents: number
+  dailyAvgCents: number
+  daysElapsed: number
+  daysWithoutSpending: number
+}
+
+/** 2–4 утверждения, целиком выведенные из цифр периода */
+export function buildInsights(input: InsightInput): Insight[] {
+  const out: Insight[] = []
+  const phrase = comparisonPhrase(input.period)
+
+  let change: { name: string; pct: number; diff: number } | null = null
+  for (const slice of input.slices) {
+    const prev = input.prevCategoryTotals.get(slice.categoryId) ?? 0
+    if (prev <= 0) continue
+    const diff = slice.totalCents - prev
+    const pct = diff / prev
+    if (Math.abs(pct) < 0.15) continue
+    if (!change || Math.abs(diff) > Math.abs(change.diff)) {
+      change = { name: slice.name, pct, diff }
+    }
+  }
+
+  if (change) {
+    const pct = Math.round(Math.abs(change.pct) * 100)
+    const word = change.diff > 0 ? 'больше' : 'меньше'
+    // Название категории вставляем как есть: падеж у пользовательских названий
+    // непредсказуем («Одежда», «Кафе», «Продукты»), поэтому без «на … ушло».
+    out.push({ key: 'change', text: `${change.name}: на ${pct}% ${word}, чем ${phrase}` })
+  }
+
+  const top = input.slices[0]
+  if (top && input.slices.length > 1 && top.share >= 0.25) {
+    out.push({ key: 'share', text: `${top.name}: ${Math.round(top.share * 100)}% расходов` })
+  }
+
+  if (input.expenseCents > 0 && input.daysElapsed >= 2) {
+    out.push({
+      key: 'daily',
+      text: `Тратил в среднем ${formatMoney(input.dailyAvgCents)} в день`,
+    })
+  }
+
+  if (input.expenseCents > 0 && input.daysWithoutSpending >= 2 && input.daysElapsed >= 5) {
+    const days = plural(input.daysWithoutSpending, 'день', 'дня', 'дней')
+    out.push({ key: 'quiet', text: `${input.daysWithoutSpending} ${days} без трат` })
+  }
+
+  return out.slice(0, 4)
+}
+
+/** Сколько дней периода уже прошло и сколько из них прошли без покупок */
+function countDays(
+  range: PeriodRange,
+  today: ISODate,
+  spentDates: ReadonlySet<ISODate>,
+): { elapsed: number; quiet: number } {
+  const end = range.end < today ? range.end : today
+  if (end < range.start) return { elapsed: 0, quiet: 0 }
+
+  let elapsed = 0
+  let quiet = 0
+  for (let date = range.start; date <= end; date = addDays(date, 1)) {
+    elapsed += 1
+    if (!spentDates.has(date)) quiet += 1
+  }
+  return { elapsed, quiet }
+}
+
+export interface StatsInput {
+  period: PeriodId
+  today: ISODate
+  entries: readonly Entry[]
+  categories: readonly Category[]
+  receiptItems: readonly ReceiptItem[]
+}
+
+export interface Stats {
+  range: PeriodRange
+  periodLabel: string
+  comparisonPhrase: string
+  hasData: boolean
+  purchaseCount: number
+  expenseCents: number
+  incomeCents: number
+  saldoCents: number
+  avgCheckCents: number
+  expenseDelta: Delta
+  incomeDelta: Delta
+  /** разбивка расходов по категориям, по убыванию суммы */
+  slices: CategorySlice[]
+  /** целые проценты, сумма = 100 */
+  slicePercents: number[]
+  /** покупки периода, новые сверху — для раскрытия категории в легенде */
+  expenses: Entry[]
+  bucketUnit: 'day' | 'month'
+  buckets: Bucket[]
+  peak: Bucket | null
+  topProducts: CountRow[] | null
+  topPlaces: CountRow[]
+  priciest: Entry | null
+  avgPlaces: PlaceRow[]
+  daysElapsed: number
+  daysWithoutSpending: number
+  dailyAvgCents: number
+  insights: Insight[]
+}
+
+export function buildStats(input: StatsInput): Stats {
+  const { period, today, categories, receiptItems } = input
+  const range = periodRange(period, today)
+
+  const current: Entry[] = []
+  const previous: Entry[] = []
+  for (const entry of input.entries) {
+    if (entry.date >= range.start && entry.date <= range.end) current.push(entry)
+    else if (entry.date >= range.prevStart && entry.date <= range.prevEnd) previous.push(entry)
+  }
+
+  const curTotals = totals(current)
+  const prevTotals = totals(previous)
+
+  const expenses = current
+    .filter((e) => e.kind === 'expense')
+    .sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1))
+  const prevExpenses = previous.filter((e) => e.kind === 'expense')
+
+  const purchaseCount = expenses.length
+  const expenseCents = curTotals.spentCents
+  const incomeCents = curTotals.incomeCents
+  const saldoCents = incomeCents - expenseCents
+  const avgCheckCents = purchaseCount > 0 ? Math.round(expenseCents / purchaseCount) : 0
+
+  const slices = byCategory(expenses, categories, 'expense')
+  const slicePercents = percentShares(slices.map((s) => s.totalCents))
+
+  const buckets = spendBuckets(period, range, current)
+  let peak: Bucket | null = null
+  for (const bucket of buckets) {
+    if (bucket.spentCents > 0 && (!peak || bucket.spentCents > peak.spentCents)) peak = bucket
+  }
+
+  const spentDates = new Set(expenses.map((e) => e.date))
+  const { elapsed: daysElapsed, quiet: daysWithoutSpending } = countDays(range, today, spentDates)
+  // Дневную норму показываем в целых рублях: копейки в «среднем за день» — шум.
+  const dailyAvgCents =
+    daysElapsed > 0 ? Math.round(expenseCents / daysElapsed / 100) * 100 : 0
+
+  const prevCategoryTotals = new Map<string, number>()
+  for (const slice of byCategory(prevExpenses, categories, 'expense')) {
+    prevCategoryTotals.set(slice.categoryId, slice.totalCents)
+  }
+
+  return {
+    range,
+    periodLabel: periodLabel(period, range),
+    comparisonPhrase: comparisonPhrase(period),
+    hasData: purchaseCount >= MIN_PURCHASES,
+    purchaseCount,
+    expenseCents,
+    incomeCents,
+    saldoCents,
+    avgCheckCents,
+    expenseDelta: makeDelta(expenseCents, prevTotals.spentCents),
+    incomeDelta: makeDelta(incomeCents, prevTotals.incomeCents),
+    slices,
+    slicePercents,
+    expenses,
+    bucketUnit: period === 'year' ? 'month' : 'day',
+    buckets,
+    peak,
+    topProducts: topProducts(receiptItems, expenses),
+    topPlaces: topPlaces(expenses),
+    priciest: priciestEntry(expenses),
+    avgPlaces: averageChecksByPlace(expenses),
+    daysElapsed,
+    daysWithoutSpending,
+    dailyAvgCents,
+    insights: buildInsights({
+      period,
+      slices,
+      prevCategoryTotals,
+      expenseCents,
+      dailyAvgCents,
+      daysElapsed,
+      daysWithoutSpending,
+    }),
+  }
+}

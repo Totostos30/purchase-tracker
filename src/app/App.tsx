@@ -1,18 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { AddFab } from '@/app/AddFab'
-import { DevPanel } from '@/app/DevPanel'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
 import { CategoriesPage } from '@/features/categories/CategoriesPage'
 import { MoneyPage } from '@/features/money/MoneyPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
+import { StatsPage } from '@/features/stats/StatsPage'
 import { HistoryPage } from '@/features/history/HistoryPage'
 import { GroupPage } from '@/features/groups/GroupPage'
 import { GroupsPage } from '@/features/groups/GroupsPage'
 import { SelectionBar } from '@/features/groups/SelectionBar'
 import { useSelectionStore } from '@/features/groups/selectionStore'
 import { FEATURES, featureById, navItems } from '@/features/registry'
-import { navigate, routeParams, routePath, useRoute } from '@/lib/router'
+import { routeParams, routePath, useRoute } from '@/lib/router'
 import { Icon } from '@/ui/Icon'
 import { EntryEditor } from '@/features/entries/EntryEditor'
 import { ReceiptReviewSheet } from '@/features/receipts/ReceiptReviewSheet'
@@ -148,62 +149,10 @@ function resolvePage(path: string, route: string): { title: string; element: Rea
       return { title: featureById('money').title, element: <MoneyPage /> }
 
     case '/stats':
-      return {
-        title: featureById('stats').title,
-        element: (
-          <StubPage
-            title="Статистика"
-            intro="Сколько приходит и уходит, на что именно, что съедает больше всего."
-            items={[
-              'Донат по категориям с переходом в список покупок',
-              'Столбики по дням и календарь-хитмэп трат',
-              'Топ продуктов и магазинов, средний чек',
-              'Текстовые инсайты вместо пустых графиков',
-            ]}
-          />
-        ),
-      }
+      return { title: featureById('stats').title, element: <StatsPage /> }
 
     case '/settings':
-      return {
-        title: featureById('settings').title,
-        element: (
-          <StubPage
-            title="Настройки"
-            intro="Темы, экспорт и импорт данных, отключение ненужных разделов."
-          >
-            <ul className="mt-6 overflow-hidden rounded-[var(--r-md)] bg-surface">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => navigate('/categories')}
-                  className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
-                >
-                  <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                    🏷️
-                  </span>
-                  <span className="flex-1 text-[16px]">Категории</span>
-                  <Icon name="chevron-right" size={16} className="text-ink-faint" />
-                </button>
-              </li>
-              <li className="border-t border-line/70">
-                <button
-                  type="button"
-                  onClick={() => navigate('/groups')}
-                  className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
-                >
-                  <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                    🗂️
-                  </span>
-                  <span className="flex-1 text-[16px]">Группы покупок</span>
-                  <Icon name="chevron-right" size={16} className="text-ink-faint" />
-                </button>
-              </li>
-            </ul>
-            {import.meta.env.DEV && <DevPanel />}
-          </StubPage>
-        ),
-      }
+      return { title: featureById('settings').title, element: <SettingsPage /> }
 
     default: {
       const meta = FEATURES.find((f) => f.route === path)
