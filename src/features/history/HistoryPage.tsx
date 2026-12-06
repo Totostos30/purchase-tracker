@@ -50,7 +50,11 @@ export function HistoryPage() {
     return map
   }, [months])
 
-  /** Чипы фильтра: самые частые категории в загруженном окне */
+  /**
+   * Чипы фильтра: ВСЕ категории, которые встречаются в загруженном окне истории.
+   * Раньше показывали только шесть самых частых — из-за этого часть категорий
+   * нельзя было выбрать. Порядок: частые сверху, при равенстве — по sort.
+   */
   const topCategories = useMemo(() => {
     const counts = new Map<string, number>()
     for (const m of months) {
@@ -62,10 +66,15 @@ export function HistoryPage() {
       }
     }
     return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([id]) => byId.get(id))
-      .filter((c): c is Category => Boolean(c))
+      .map(([id, count]) => ({ category: byId.get(id), count }))
+      .filter((row): row is { category: Category; count: number } => Boolean(row.category))
+      .sort(
+        (a, b) =>
+          b.count - a.count ||
+          a.category.sort - b.category.sort ||
+          a.category.name.localeCompare(b.category.name, 'ru'),
+      )
+      .map((row) => row.category)
   }, [months, byId])
 
   /** Применяем фильтр к дням и пересчитываем суммы дня и месяца */

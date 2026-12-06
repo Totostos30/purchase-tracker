@@ -49,6 +49,72 @@ const emptyText = await page.locator('main').innerText()
 check('пустая история показывает приглашение', /Пока пусто/i.test(emptyText), emptyText.replace(/\s+/g, ' ').slice(0, 60))
 check('в пустой базе есть категории', (await dbAll('categories')).length >= 18, String((await dbAll('categories')).length))
 
+// Чипы фильтра должны покрывать ВСЕ категории из истории, а не «топ-6»
+await go('/settings')
+await page.evaluate(async () => {
+  await window.__seedDemo?.()
+})
+await page.waitForTimeout(900)
+
+// Добавляем траты ещё в три категории, которых в демо нет
+await page.evaluate(async () => {
+  const db = await new Promise((resolve) => {
+    const req = indexedDB.open('purchase-tracker')
+    req.onsuccess = () => resolve(req.result)
+  })
+  const extra = ['exp-transport', 'exp-health', 'exp-care']
+  const day = new Date().toLocaleDateString('sv')
+  await new Promise((resolve) => {
+    const tx = db.transaction('entries', 'readwrite')
+    extra.forEach((categoryId, index) => {
+      tx.objectStore('entries').put({
+        id: 'filter-extra-' + index,
+        kind: 'expense',
+        amountCents: 1000 + index,
+        date: day,
+        createdAt: Date.now() + index,
+        updatedAt: Date.now() + index,
+        categoryId,
+        title: 'Покупка ' + categoryId,
+        source: 'manual',
+      })
+    })
+    tx.oncomplete = () => resolve(null)
+    tx.onerror = () => resolve(null)
+  })
+  db.close()
+})
+
+await go('/')
+const chips = await page.evaluate(() =>
+  [...document.querySelectorAll('[role="tablist"] [role="tab"]')].map((el) => el.textContent?.trim() ?? ''),
+)
+const usedCategories = await page.evaluate(async () => {
+  const db = await new Promise((resolve) => {
+    const req = indexedDB.open('purchase-tracker')
+    req.onsuccess = () => resolve(req.result)
+  })
+  const entries = await new Promise((resolve) => {
+    const r = db.transaction('entries').objectStore('entries').getAll()
+    r.onsuccess = () => resolve(r.result)
+  })
+  db.close()
+  return new Set(entries.filter((e) => e.kind === 'expense' && e.categoryId).map((e) => e.categoryId)).size
+})
+check(
+  'в фильтре истории все категории, а не только частые',
+  chips.length === usedCategories + 1,
+  `чипов: ${chips.length} (с «Все»), категорий: ${usedCategories}`,
+)
+
+// Возвращаем чистую базу для остальных проверок
+await go('/settings')
+await page.evaluate(async () => {
+  await window.__clearAll?.()
+})
+await page.waitForTimeout(600)
+await go('/')
+
 // ─── B. Покупки: суммы, даты, защита от дублей ────────────────────────────
 async function addPurchase(amountDigits, name, dateChip) {
   await page.getByRole('button', { name: 'Добавить покупку' }).click()
