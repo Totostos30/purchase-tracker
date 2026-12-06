@@ -3,21 +3,24 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
-    android:padding="6dp">
+    android:background="@android:color/transparent">
 
+    <!-- Иконка приложения, как на рабочем столе -->
     <ImageView
         android:id="@+id/widget_logo"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:padding="2dp"
         android:src="@drawable/ic_widget_logo"
         android:scaleType="fitCenter"
         android:contentDescription="@string/app_name" />
 
+    <!-- Плюс без кружка, поверх иконки -->
     <ImageView
-        android:layout_width="20dp"
-        android:layout_height="20dp"
-        android:layout_gravity="end|bottom"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="4dp"
         android:src="@drawable/ic_widget_plus"
         android:contentDescription="@string/widget_new_expense_action" />
 </FrameLayout>

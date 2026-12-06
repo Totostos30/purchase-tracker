@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Плагин сообщает веб-части, что запуск пришёл из виджета
+        registerPlugin(AppLaunchPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

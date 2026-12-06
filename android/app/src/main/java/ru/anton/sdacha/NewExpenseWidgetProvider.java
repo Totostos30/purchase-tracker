@@ -9,20 +9,20 @@ import android.net.Uri;
 import android.widget.RemoteViews;
 
 /**
- * Виджет 1×1 «Новая трата»: логотип и плюс.
- * Нажатие открывает приложение сразу на вводе покупки (deep link sdacha://new).
+ * Виджет 1×1 «Новая трата»: иконка приложения и плюс поверх неё.
+ * Нажатие открывает приложение сразу на вводе покупки.
  */
 public class NewExpenseWidgetProvider extends AppWidgetProvider {
-
-    public static final String ACTION_NEW_EXPENSE = "ru.anton.sdacha.NEW_EXPENSE";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) {
         for (int widgetId : appWidgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_new_expense);
 
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("sdacha://new"));
-            intent.setPackage(context.getPackageName());
+            Intent intent = new Intent(context, MainActivity.class);
+            intent.setAction(Intent.ACTION_VIEW);
+            intent.setData(Uri.parse("sdacha://new"));
+            intent.putExtra(AppLaunchPlugin.EXTRA_NEW_EXPENSE, true);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;

@@ -5,13 +5,13 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
 
-    <!-- Акцентный кружок -->
+    <!-- Тёмная подложка-обводка, чтобы плюс читался на любом фоне -->
     <path
-        android:fillColor="#63D6CB"
-        android:pathData="M12,12m-11,0a11,11 0,1 1,22 0a11,11 0,1 1,-22 0" />
+        android:fillColor="#CC111712"
+        android:pathData="M6,4h12a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2H6a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z" />
 
-    <!-- Плюс тёмным цветом, как text-accent-ink -->
+    <!-- Плюс без круга -->
     <path
-        android:fillColor="#07201D"
-        android:pathData="M11,6h2v5h5v2h-5v5h-2v-5H6v-2h5z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M11,6.5h2v4.5h4.5v2H13v4.5h-2V13H6.5v-2H11z" />
 </vector>
