@@ -50,13 +50,14 @@ check('пустая история показывает приглашение',
 check('в пустой базе есть категории', (await dbAll('categories')).length >= 16, String((await dbAll('categories')).length))
 
 // ─── B. Покупки: суммы, даты, защита от дублей ────────────────────────────
-async function addPurchase(amountDigits, place, dateChip) {
+async function addPurchase(amountDigits, name, dateChip) {
   await page.getByRole('button', { name: 'Добавить покупку' }).click()
   await page.waitForTimeout(400)
   const d = page.getByRole('dialog')
-  for (const k of amountDigits.split('')) await d.getByRole('button', { name: k, exact: true }).click()
+  // ввод обычной клавиатурой: копейки через запятую не нужны — «12345» = 12 345 ₽
+  await d.getByLabel('Сумма покупки').fill(amountDigits)
   if (dateChip) await d.getByRole('button', { name: dateChip }).click()
-  if (place) await d.getByPlaceholder('Пятёрочка, кафе, метро…').fill(place)
+  if (name) await d.getByPlaceholder('Молоко, обед, метро…').fill(name)
   await d.getByRole('button', { name: /^(Добавить|Сохранить)/ }).click()
   await page.waitForTimeout(700)
 }
@@ -79,7 +80,7 @@ check('покупка «вчера» попала во вчерашний ден
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(400)
 const d2 = page.getByRole('dialog')
-for (const k of ['7', '7']) await d2.getByRole('button', { name: k, exact: true }).click()
+await d2.getByLabel('Сумма покупки').fill('77')
 const saveBtn = d2.getByRole('button', { name: /^Добавить/ })
 await saveBtn.click()
 await page.waitForTimeout(120)
@@ -296,20 +297,18 @@ await go('/')
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(400)
 let ed = page.getByRole('dialog')
-for (const k of ['1', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
-for (const k of ['0', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
+await ed.getByLabel('Сумма покупки').fill('1000')
 await ed.getByRole('button', { name: /Продукты/ }).first().click()
-await ed.getByPlaceholder('Пятёрочка, кафе, метро…').fill('Продуктовый')
+await ed.getByPlaceholder('Молоко, обед, метро…').fill('Продуктовый')
 await ed.getByRole('button', { name: /^Добавить/ }).click()
 await page.waitForTimeout(700)
 
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(400)
 ed = page.getByRole('dialog')
-for (const k of ['5', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
-for (const k of ['0', '0']) await ed.getByRole('button', { name: k, exact: true }).click()
+await ed.getByLabel('Сумма покупки').fill('5000')
 await ed.getByRole('button', { name: /Одежда/ }).first().click()
-await ed.getByPlaceholder('Пятёрочка, кафе, метро…').fill('Одежда-магазин')
+await ed.getByPlaceholder('Молоко, обед, метро…').fill('Одежда-магазин')
 await ed.getByRole('button', { name: /^Добавить/ }).click()
 await page.waitForTimeout(700)
 
@@ -346,7 +345,7 @@ if ((await incomeRow.count()) > 0) {
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(400)
 ed = page.getByRole('dialog')
-for (const k of ['9', '9']) await ed.getByRole('button', { name: k, exact: true }).click()
+await ed.getByLabel('Сумма покупки').fill('99')
 const tomorrow = await page.evaluate(() => {
   const d = new Date()
   d.setDate(d.getDate() + 1)

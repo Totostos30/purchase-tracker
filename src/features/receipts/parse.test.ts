@@ -5,7 +5,6 @@ import pyaterochkaColumns from './__fixtures__/ocr-pyaterochka-columns.txt?raw'
 import pyaterochkaSplit from './__fixtures__/ocr-pyaterochka-split.txt?raw'
 import pyaterochkaTotalsColumn from './__fixtures__/ocr-pyaterochka-totals-column.txt?raw'
 import { extractFiscal, normalizeText, parseReceiptText } from './parse'
-import { parseFiscalQr } from './qr'
 
 describe('реальный OCR с телефона: каждое число отдельной строкой', () => {
   const parsed = parseReceiptText(pyaterochkaSplit)
@@ -182,27 +181,6 @@ describe('разбор строкового чека (Пятёрочка-под�
   })
 })
 
-describe('QR фискального чека', () => {
-  it('разбирает реальную строку QR', () => {
-    const qr = parseFiscalQr('t=20240721T1752&s=1165.08&fn=7282440500175219&i=153269&fp=2250915181&n=1')
-    expect(qr?.date).toBe('2024-07-21')
-    expect(qr?.totalCents).toBe(116508)
-    expect(qr?.fiscal.fn).toBe('7282440500175219')
-    expect(qr?.fiscal.fd).toBe('153269')
-    expect(qr?.fiscal.kind).toBe('1')
-  })
-
-  it('не принимает посторонний QR', () => {
-    expect(parseFiscalQr('https://example.com')).toBeNull()
-    expect(parseFiscalQr('fn=123&i=1&fp=2')).toBeNull()
-  })
-
-  it('переживает лишние пробелы и порядок полей', () => {
-    const qr = parseFiscalQr(' s=99.90 & fp=12345678 & fn=1234567890123456 & i=42 & t=20250101T1010 ')
-    expect(qr?.totalCents).toBe(9990)
-    expect(qr?.date).toBe('2025-01-01')
-  })
-})
 
 describe('сложные случаи поиска итога (регрессии с реальных фото)', () => {
   it('не берёт сдачу вместо суммы оплаты', () => {

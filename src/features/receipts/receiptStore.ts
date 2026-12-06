@@ -1,14 +1,10 @@
 import { create } from 'zustand'
-import type { Fiscal } from '@/features/receipts/qr'
 import type { ParsedReceipt } from '@/features/receipts/parse'
 
 export interface ReceiptDraft {
   photo: Blob
   parsed: ParsedReceipt
-  fiscal?: Fiscal
   source: 'qr' | 'ocr' | 'manual'
-  /** где распознали текст: в облаке или локально (Tesseract) */
-  engine?: 'cloud' | 'local'
 }
 
 interface ReceiptState {

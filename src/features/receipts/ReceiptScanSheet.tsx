@@ -9,25 +9,16 @@ import {
   savePhotoToFolder,
   type FolderPhoto,
 } from '@/features/receipts/photoFolder'
-import { isOcrModelReady, recognizeWithTesseract, tesseractSupported } from '@/features/receipts/tesseract'
-import { decodeQrFromImage, parseFiscalQr } from '@/features/receipts/qr'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
-import { todayISO } from '@/lib/date'
-import {
-  getOcrEngine,
-  getOcrKey,
-  OCR_ENGINE_LABELS,
-  setOcrEngine,
-  type OcrEngineMode,
-} from '@/lib/settings'
+import { getOcrKey } from '@/lib/settings'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
-type Stage = 'idle' | 'compress' | 'qr' | 'ocr' | 'local' | 'done' | 'error'
+type Stage = 'idle' | 'compress' | 'ocr' | 'error'
 
 /**
- * Скан чека: фото → QR (офлайн, точно) → облачный OCR (если QR нет) →
- * экран проверки. Всё, что можно, делаем локально.
+ * Скан чека: фото → подготовка (кроп, выравнивание) → облачное распознавание →
+ * экран проверки. Позиции чека разбираются уже на экране проверки.
  */
 export function ReceiptScanSheet() {
   const reduced = useReducedMotion()
@@ -39,14 +30,11 @@ export function ReceiptScanSheet() {
   const [error, setError] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
-  const [cloudError, setCloudError] = useState<string | null>(null)
   const [slow, setSlow] = useState(false)
-  const [engineMode, setEngineMode] = useState<OcrEngineMode>(() => getOcrEngine())
   const [folderName, setFolderName] = useState<string | null>(null)
   const [folderPhotos, setFolderPhotos] = useState<FolderPhoto[] | null>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
-  const lastFile = useRef<File | null>(null)
   const openRef = useRef(open)
   openRef.current = open
 
@@ -60,11 +48,9 @@ export function ReceiptScanSheet() {
       if (prev) URL.revokeObjectURL(prev)
       return null
     })
-    // папка для архива фото (если пользователь её выбрал)
     void photoFolderName().then(setFolderName)
   }, [open])
 
-  // Ушли со страницы — освобождаем blob-URL
   useEffect(() => {
     return () => {
       setPreviewUrl((prev) => {
@@ -84,349 +70,211 @@ export function ReceiptScanSheet() {
   }
 
   async function processFile(file: File) {
-    lastFile.current = file
     setError(null)
     setStage('compress')
+    setProgress(0.1)
     if (previewUrl) URL.revokeObjectURL(previewUrl)
 
+    let slowTimer: ReturnType<typeof setTimeout> | undefined
     try {
       const prepared = await prepareReceipt(file)
-      const previewObjectUrl = URL.createObjectURL(prepared.photo)
-      setPreviewUrl(previewObjectUrl)
+      setPreviewUrl(URL.createObjectURL(prepared.photo))
 
-      // Архив фото: если в настройках выбрана папка — складываем туда оригинал
-      // (не сжатый), чтобы снимок можно было найти в проводнике/галерее
+      // Архив фото: если выбрана папка — складываем туда оригинал, чтобы снимок
+      // можно было найти в проводнике/галерее
       void savePhotoToFolder(file).then((saved) => {
         if (saved && openRef.current) toast.show(`Фото сохранено: ${saved}`)
       })
 
-      setStage('qr')
-      // QR ищем по ИСХОДНОМУ файлу: пересжатие только вредит плотности модулей.
-      // Если не нашлось — пробуем уже подготовленную (обрезанную) копию.
-      let rawQr = await decodeQrFromImage(file)
-      if (!rawQr) rawQr = await decodeQrFromImage(prepared.recognition)
-      const fiscal = rawQr ? parseFiscalQr(rawQr) : null
+      setStage('ocr')
+      setProgress(0.35)
+      slowTimer = setTimeout(() => setSlow(true), 12_000)
 
-      if (fiscal) {
-        // шит могли закрыть, пока шло распознавание — не открываем поверх
-        if (!openRef.current) return
-        setDraft({
-          photo: prepared.photo,
-          source: 'qr',
-          fiscal: fiscal.fiscal,
-          parsed: {
-            ...(fiscal.date ? { date: fiscal.date } : {}),
-            ...(fiscal.totalCents ? { totalCents: fiscal.totalCents } : {}),
-            items: [],
-            rawText: rawQr ?? '',
-            warnings: ['Сумма и дата взяты из QR-кода чека — они точные.'],
-          },
-        })
-        setStage('done')
-        return
-      }
+      const text = await recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
+      setProgress(0.9)
 
-      // 2. Текст: смотрим, что выбрал пользователь — авто / только облако / только локально
-      let text = ''
-      let engine: 'cloud' | 'local' = 'cloud'
-      const mode = engineMode
-
-      const runCloud = async () => {
-        setStage('ocr')
-        setCloudError(null)
-        // если сервис думает дольше 12 секунд — говорим об этом, чтобы не выглядело зависанием
-        const slowTimer = setTimeout(() => setSlow(true), 12_000)
-        try {
-          return await recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
-        } finally {
-          clearTimeout(slowTimer)
-          setSlow(false)
-        }
-      }
-
-      const runLocal = async () => {
-        if (!tesseractSupported()) {
-          throw new Error('Этот браузер не умеет распознавать локально')
-        }
-        setStage('local')
-        setProgress(0)
-        engine = 'local'
-        return recognizeWithTesseract(prepared.recognition, setProgress)
-      }
-
-      if (mode === 'cloud') {
-        // только облако: без «тихого» отката на локальную модель
-        text = await runCloud()
-      } else if (mode === 'local') {
-        text = await runLocal()
-      } else {
-        // авто: облако → при неудаче локально
-        const online = navigator.onLine !== false
-        if (online) {
-          try {
-            text = await runCloud()
-          } catch (cloudError) {
-            if (!tesseractSupported()) throw cloudError
-            // если модель не скачана — не держим человека три минуты в ожидании загрузки
-            const modelReady = await isOcrModelReady()
-            if (!modelReady) {
-              throw new OcrError(
-                'unknown',
-                'Облако не сработало, а локальная модель не скачана. Откройте «Ещё → Распознавание чеков → Скачать модель» или переключитесь на «На телефоне».',
-              )
-            }
-            setCloudError(cloudError instanceof Error ? cloudError.message : null)
-            text = ''
-          }
-        }
-        if (!text) text = await runLocal()
-      }
-
+      const parsed = parseReceiptText(text)
       if (!openRef.current) return
-      setDraft({
-        photo: prepared.photo,
-        source: 'ocr',
-        engine,
-        parsed: parseReceiptText(text),
-      })
-      setStage('done')
+      setDraft({ photo: prepared.photo, source: 'ocr', parsed })
     } catch (e) {
+      if (!openRef.current) return
       setStage('error')
-      const message =
-        e instanceof OcrError
-          ? e.message
-          : e instanceof Error && /fetch|network|Failed/i.test(e.message)
-            ? 'Нет сети, а локальная модель не готова. Скачайте её в настройках или введите сумму вручную.'
-            : 'Не удалось обработать чек. Попробуйте другое фото или введите сумму вручную.'
-      setError(message)
+      setError(describeError(e))
+    } finally {
+      if (slowTimer) clearTimeout(slowTimer)
+      setSlow(false)
     }
   }
 
-  function manual() {
-    setDraft({
-      photo: new Blob(),
-      source: 'manual',
-      parsed: { date: todayISO(), items: [], rawText: '', warnings: [] },
-    })
-    setStage('idle')
+  function describeError(e: unknown): string {
+    if (e instanceof OcrError) {
+      if (e.code === 'limit') {
+        return 'Облачный сервис упёрся в лимит. Проверьте ключ в «Ещё → Распознавание чеков» или попробуйте позже.'
+      }
+      if (e.code === 'key') return 'Ключ распознавания не подошёл. Вставьте свой ключ в «Ещё → Распознавание чеков».'
+      if (e.code === 'empty') return 'Сервис не нашёл текст на фото. Сфотографируйте чек ровнее и ближе.'
+      return e.message
+    }
+    if (e instanceof Error && /fetch|network|Failed/i.test(e.message)) {
+      return 'Нет связи с сервисом распознавания. Проверьте интернет.'
+    }
+    return 'Не удалось обработать чек. Попробуйте другое фото или введите сумму вручную.'
   }
 
-  return (
-    <Sheet open={open} onClose={close} title="Скан чека">
-      {/* Два разных входа: камера (capture) и выбор из галереи (без capture) */}
-      <input
-        ref={cameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) void processFile(file)
-          e.target.value = ''
-        }}
-      />
-      <input
-        ref={galleryRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) void processFile(file)
-          e.target.value = ''
-        }}
-      />
+  function onPick(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    void processFile(file)
+  }
 
-      <div className="pb-3">
-        {/* Чем распознавать текст на чеке */}
-        <div className="mb-3">
-          <p className="text-[13px] text-ink-muted">Чем распознавать текст</p>
-          <div className="mt-1.5 flex gap-1.5" role="group" aria-label="Движок распознавания">
-            {(['auto', 'cloud', 'local'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={engineMode === mode}
-                onClick={() => {
-                  setEngineMode(mode)
-                  setOcrEngine(mode)
-                }}
-                className={`relative min-h-11 flex-1 rounded-full border px-2 text-[13px] transition-colors ${
-                  engineMode === mode
-                    ? 'border-transparent bg-accent font-medium text-accent-ink'
-                    : 'border-line text-ink-muted'
-                }`}
-              >
-                {OCR_ENGINE_LABELS[mode]}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1.5 text-[13px] leading-[1.4] text-ink-faint">
-            {engineMode === 'auto' && 'Облако, а если не выйдет — на телефоне.'}
-            {engineMode === 'cloud' && 'Только облако: быстро и точно, но нужен интернет.'}
-            {engineMode === 'local' &&
-              'Только на телефоне: фото не уходит, первый раз скачает модель ~10 МБ.'}
-          </p>
+  const busy = stage === 'compress' || stage === 'ocr'
+
+  return (
+    <Sheet
+      open={open}
+      onClose={close}
+      title="Скан чека"
+      footer={
+        <div className="pb-1">
+          {busy ? (
+            <div className="flex min-h-[52px] items-center gap-3 rounded-[var(--r-md)] bg-surface-2 px-4">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+                <motion.div
+                  className="h-full rounded-full bg-accent"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.round(progress * 100)}%` }}
+                  transition={reduced ? { duration: 0 } : { duration: 0.25 }}
+                />
+              </div>
+              <span className="tnum text-[13px] text-ink-muted">{Math.round(progress * 100)}%</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={close}
+              className="min-h-[52px] w-full rounded-[var(--r-md)] bg-surface-2 text-[15px] text-ink"
+            >
+              Закрыть
+            </button>
+          )}
         </div>
-        {previewUrl ? (
-          <div className="overflow-hidden rounded-[var(--r-md)] bg-surface-2">
-            <img src={previewUrl} alt="Фото чека" className="max-h-[32dvh] w-full object-contain" />
-          </div>
-        ) : (
-          <div className="rounded-[var(--r-md)] bg-surface-2 px-4 py-6">
-            <div className="flex flex-col items-center gap-2 text-center">
-              <span className="grid size-14 place-items-center rounded-full bg-surface text-[24px]" aria-hidden>
-                📷
-              </span>
-              <span className="text-[16px] font-medium">Сфотографировать чек</span>
-              <span className="max-w-[30ch] text-[13px] text-ink-muted">
-                Сначала ищем QR-код: сумма и дата заполнятся точно и без интернета
-              </span>
-            </div>
-            <div className="mt-4 grid gap-2">
-              <button
-                type="button"
-                onClick={() => cameraRef.current?.click()}
-                className="min-h-12 rounded-[var(--r-sm)] bg-accent px-4 text-[15px] font-medium text-accent-ink active:opacity-85"
-              >
-                Открыть камеру
-              </button>
-              <button
-                type="button"
-                onClick={() => galleryRef.current?.click()}
-                className="min-h-11 rounded-[var(--r-sm)] bg-surface px-4 text-[15px] text-ink active:opacity-80"
-              >
-                Выбрать из галереи
-              </button>
-              {folderName && (
-                <button
-                  type="button"
-                  onClick={openFolder}
-                  className="min-h-11 rounded-[var(--r-sm)] bg-surface px-4 text-[15px] text-ink active:opacity-80"
-                >
-                  Из папки «{folderName}»
-                </button>
-              )}
-            </div>
+      }
+    >
+      <div className="pb-2">
+        {previewUrl && (
+          <div className="mb-3 overflow-hidden rounded-[var(--r-sm)] bg-surface-2">
+            <img src={previewUrl} alt="Фото чека" className="max-h-[42vh] w-full object-contain" />
           </div>
         )}
 
         <AnimatePresence mode="wait">
-          {stage !== 'idle' && stage !== 'done' && (
+          {error ? (
             <motion.div
-              key={stage}
-              className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3.5 py-3"
-              initial={reduced ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
+              key="error"
               role="status"
-              aria-live="polite"
+              initial={reduced ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              className="mb-3 rounded-[var(--r-sm)] bg-danger/10 px-3 py-2.5 text-[13px] leading-[1.45] text-danger"
             >
-              <p className="text-[14px]">
-                {stage === 'compress' && 'Готовим фото…'}
-                {stage === 'qr' && 'Ищем QR-код на чеке…'}
-                {stage === 'ocr' &&
-                  (slow
-                    ? 'Сервис отвечает дольше обычного — подождите или переключитесь на «На телефоне»…'
-                    : 'Распознаём текст, это займёт пару секунд…')}
-                {stage === 'local' &&
-                  `Распознаём на телефоне${progress > 0 ? ` · ${Math.round(progress * 100)}%` : '…'}`}
-                {stage === 'error' && (error ?? 'Что-то пошло не так.')}
-              </p>
-              {stage === 'local' && cloudError && (
-                <p className="mt-1 text-[13px] leading-[1.4] text-ink-muted">
-                  Облако недоступно — работаем без сети. Первый раз понадобится модель ~10 МБ.
-                </p>
-              )}
-              {(stage === 'qr' || stage === 'ocr' || stage === 'local') && (
-                <motion.div
-                  className="mt-2 h-1 origin-left rounded-full bg-accent/30"
-                  initial={{ scaleX: 0.1 }}
-                  animate={{ scaleX: stage === 'local' ? Math.max(0.05, progress) : 0.9 }}
-                  transition={{ duration: stage === 'local' ? 0.3 : 5, ease: 'easeOut' }}
-                />
-              )}
+              {error}
             </motion.div>
+          ) : (
+            <motion.p
+              key="hint"
+              initial={reduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="mb-3 text-[13px] leading-[1.45] text-ink-muted"
+            >
+              {stage === 'compress' && 'Готовим фото: обрезаем края и выравниваем…'}
+              {stage === 'ocr' &&
+                (slow
+                  ? 'Сервис отвечает дольше обычного — подождите немного…'
+                  : 'Распознаём текст чека, это займёт пару секунд…')}
+              {stage === 'idle' &&
+                'Сфотографируйте чек целиком при хорошем свете — позиции и цены подставим сами.'}
+            </motion.p>
           )}
         </AnimatePresence>
 
-        {folderPhotos && (
-          <div className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3.5 py-3">
-            <p className="text-[13px] text-ink-muted">Фото из папки «{folderName}»</p>
-            <ul className="mt-2 max-h-[26dvh] space-y-1 overflow-y-auto">
-              {folderPhotos.map((photo) => (
-                <li key={photo.name}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFolderPhotos(null)
-                      void processFile(photo.file)
-                    }}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-[var(--r-sm)] bg-surface px-3 text-left text-[13px] active:opacity-80"
-                  >
-                    <span aria-hidden>🖼</span>
-                    <span className="truncate">{photo.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={onPick}
+          className="sr-only"
+          aria-hidden
+          tabIndex={-1}
+        />
+        <input
+          ref={galleryRef}
+          type="file"
+          accept="image/*"
+          onChange={onPick}
+          className="sr-only"
+          aria-hidden
+          tabIndex={-1}
+        />
 
-        <div className="mt-3 flex flex-col gap-2">
-          {previewUrl ? (
-            <>
-              <button
-                type="button"
-                onClick={() => cameraRef.current?.click()}
-                className="min-h-12 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink active:opacity-85"
-              >
-                Переснять
-              </button>
-              <button
-                type="button"
-                onClick={() => galleryRef.current?.click()}
-                className="min-h-11 rounded-[var(--r-md)] bg-surface-2 px-4 text-[15px]"
-              >
-                Выбрать другое из галереи
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => cameraRef.current?.click()}
-              className="min-h-12 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink active:opacity-85"
-            >
-              Открыть камеру
-            </button>
-          )}
-
-          {stage === 'error' && lastFile.current && (
-            <button
-              type="button"
-              onClick={() => {
-                const file = lastFile.current
-                if (file) void processFile(file)
-              }}
-              className="min-h-11 rounded-[var(--r-md)] bg-surface-2 px-4 text-[14px]"
-            >
-              Попробовать снова
-            </button>
-          )}
+        <div className="grid gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => cameraRef.current?.click()}
+            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
+          >
+            <span aria-hidden>📷</span>
+            Открыть камеру
+          </button>
 
           <button
             type="button"
-            onClick={manual}
-            className="min-h-11 rounded-[var(--r-md)] px-4 text-[14px] text-ink-muted"
+            disabled={busy}
+            onClick={() => galleryRef.current?.click()}
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 text-[15px] text-ink disabled:opacity-40"
           >
-            Ввести сумму вручную
+            Выбрать фото из галереи
           </button>
         </div>
 
-        <p className="mt-3 text-[13px] leading-[1.45] text-ink-faint">
-          Фото остаётся на телефоне. В облако уходит только снимок — и только если QR не нашёлся.
-        </p>
+        {folderName && (
+          <div className="mt-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => (folderPhotos ? setFolderPhotos(null) : void openFolder())}
+              className="min-h-11 text-[13px] text-accent disabled:opacity-40"
+            >
+              {folderPhotos ? 'Скрыть папку' : `Из папки «${folderName}»`}
+            </button>
+
+            {folderPhotos && (
+              <ul className="mt-2 grid grid-cols-3 gap-2">
+                {folderPhotos.slice(0, 12).map((photo) => (
+                  <li key={photo.name}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void processFile(photo.file)}
+                      className="block w-full overflow-hidden rounded-[var(--r-sm)] bg-surface-2 active:opacity-80"
+                    >
+                      <span className="block aspect-square overflow-hidden">
+                        <img
+                          src={URL.createObjectURL(photo.file)}
+                          alt={photo.name}
+                          loading="lazy"
+                          className="size-full object-cover"
+                        />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
     </Sheet>
   )

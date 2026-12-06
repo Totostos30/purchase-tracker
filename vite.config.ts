@@ -59,24 +59,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
-        // Модель и wasm для локального OCR весят ~10 МБ: не в установку,
-        // а в обычный кэш — скачаются при первом локальном распознавании
-        globIgnores: ['tesseract/**'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.pathname.includes('/tesseract/'),
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'tesseract-assets',
-              expiration: { maxEntries: 12, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-              rangeRequests: true,
-            },
-          },
-        ],
       },
       devOptions: { enabled: false },
     }),

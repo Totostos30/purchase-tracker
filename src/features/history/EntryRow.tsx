@@ -111,14 +111,6 @@ export function EntryRow({ entry, category, onPress }: EntryRowProps) {
         <span className="min-w-0">
           <span className="flex items-baseline gap-1.5">
             <span className="truncate text-[16px] leading-snug text-ink">{title}</span>
-            {entry.groupId && (
-              <span
-                className="shrink-0 rounded-full bg-accent/12 px-2 py-[3px] text-[13px] font-medium text-accent"
-                title="В группе покупок"
-              >
-                группа
-              </span>
-            )}
           </span>
           {subtitle && (
             <span className="mt-0.5 block truncate text-[13px] leading-snug text-ink-muted">

@@ -13,7 +13,6 @@
     "audit": "node scripts/audit.mjs",
     "audit:dark": "node scripts/audit.mjs --theme dark",
     "e2e": "node scripts/e2e.mjs",
-    "e2e:receipt": "node scripts/e2e-receipt.mjs",
     "shots": "node scripts/shot.mjs",
     "icons": "node scripts/icons.mjs",
     "test:watch": "vitest",
@@ -21,10 +20,6 @@
     "e2e:ocr": "node scripts/e2e-ocr.mjs",
     "e2e:offline": "node scripts/e2e-offline.mjs",
     "samples:receipt": "node scripts/make-synthetic-receipt.mjs",
-    "predev": "node scripts/fetch-ocr-assets.mjs",
-    "prebuild": "node scripts/fetch-ocr-assets.mjs",
-    "ocr:assets": "node scripts/fetch-ocr-assets.mjs",
-    "e2e:local-ocr": "node scripts/e2e-local-ocr.mjs",
     "phone:ports": "adb reverse tcp:4173 tcp:4173 && adb reverse tcp:5179 tcp:5179",
     "e2e:scan": "node scripts/e2e-scan-states.mjs"
   },
@@ -36,9 +31,7 @@
     "motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tesseract.js": "^7.0.0",
-    "zustand": "^5.1.0",
-    "zxing-wasm": "^3.1.8"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

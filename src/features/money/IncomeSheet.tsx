@@ -38,7 +38,6 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [date, setDate] = useState<string>(todayISO())
   const [place, setPlace] = useState('')
-  const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -52,7 +51,6 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
     setCategoryId(draft?.categoryId ?? null)
     setDate(todayISO())
     setPlace(draft?.place ?? '')
-    setNote('')
     setError(null)
     setSaving(false)
   }, [open, draft])
@@ -78,7 +76,6 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
         date,
         ...(categoryId ? { categoryId } : {}),
         ...(place.trim() ? { place: place.trim() } : {}),
-        ...(note.trim() ? { note: note.trim() } : {}),
       })
       toast.show('Доход добавлен')
       onClose()
@@ -177,17 +174,6 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
             ))}
           </div>
         </div>
-
-        <label className="mt-4 block">
-          <span className={LABEL_CLASS}>Заметка</span>
-          <input
-            value={note}
-            onChange={(event) => setNote(event.target.value.slice(0, 60))}
-            placeholder="Необязательно"
-            enterKeyHint="done"
-            className={INPUT_CLASS}
-          />
-        </label>
 
         <div className="mt-6 flex flex-col gap-2">
           <PrimaryButton onClick={save} disabled={saving}>

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { Entry } from '@/db/types'
 import type { CategorySlice } from '@/lib/ledger'
@@ -82,7 +82,7 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
         Куда уходят деньги
       </h2>
 
-      <div className="relative mx-auto mt-3 aspect-square w-[184px]">
+      <div className="relative mx-auto mt-3 aspect-square w-[276px]">
         <svg
           viewBox="0 0 200 200"
           className="size-full -rotate-90"
@@ -139,11 +139,15 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
         </svg>
 
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="text-center">
-            <p className="text-[13px] leading-none text-ink-muted">Всего</p>
-            <p className="tnum mt-1 whitespace-nowrap text-[19px] leading-tight text-ink">
-              {money(totalCents)}
-            </p>
+          <div className="px-2 text-center">
+            <p className="text-[15px] leading-none text-ink-muted">Всего</p>
+            <FitText
+              text={money(totalCents)}
+              max={27}
+              min={12}
+              limit={150}
+              className="tnum mt-1.5 block whitespace-nowrap leading-tight text-ink"
+            />
           </div>
         </div>
       </div>
@@ -205,7 +209,7 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
                         className="flex items-baseline gap-2 py-1.5 text-[13px] leading-snug"
                       >
                         <span className="min-w-0 flex-1 truncate text-ink-muted">
-                          {entry.place || entry.note || 'Покупка'}
+                          {entry.title || entry.place || entry.note || 'Покупка'}
                         </span>
                         <span className="shrink-0 text-ink-faint">{shortDate(entry.date)}</span>
                         <span className="tnum shrink-0 whitespace-nowrap text-ink">
@@ -224,5 +228,44 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
         })}
       </ul>
     </section>
+  )
+}
+
+/**
+ * Сумма в центре доната: при больших числах шрифт уменьшается,
+ * чтобы текст не наезжал на кольцо.
+ */
+function FitText({
+  text,
+  max,
+  min,
+  limit,
+  className,
+}: {
+  text: string
+  max: number
+  min: number
+  limit: number
+  className?: string
+}) {
+  const ref = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    let size = max
+    element.style.fontSize = `${size}px`
+    let guard = 0
+    while (element.scrollWidth > limit && size > min && guard < 60) {
+      size -= 1
+      element.style.fontSize = `${size}px`
+      guard += 1
+    }
+  }, [text, max, min, limit])
+
+  return (
+    <span ref={ref} className={className} style={{ fontSize: max }}>
+      {text}
+    </span>
   )
 }

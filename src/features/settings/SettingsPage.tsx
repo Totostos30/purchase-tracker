@@ -4,7 +4,6 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { DevPanel } from '@/app/DevPanel'
 import { useFeatureStore } from '@/features/settings/featureStore'
-import { isOcrModelReady, tesseractSupported, warmUpTesseract } from '@/features/receipts/tesseract'
 import {
   choosePhotoFolder,
   forgetPhotoFolder,
@@ -34,18 +33,13 @@ export function SettingsPage() {
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
   const [ocrKey, setOcrKeyState] = useState(getOcrKey())
   const [busy, setBusy] = useState(false)
-  const [warm, setWarm] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
-  const [warmProgress, setWarmProgress] = useState(0)
   /** Состояние модели читаем из кэша/флага, а не держим только в компоненте */
-  const [modelReady, setModelReady] = useState(false)
   const [standalone, setStandalone] = useState(false)
   const [hasServiceWorker, setHasServiceWorker] = useState(false)
-  const ready = modelReady || warm === 'done'
   const [photoFolder, setPhotoFolder] = useState<string | null>(null)
 
   useEffect(() => {
     void photoFolderName().then(setPhotoFolder)
-    void isOcrModelReady().then(setModelReady)
     setStandalone(
       window.matchMedia('(display-mode: standalone)').matches ||
         Boolean((navigator as unknown as { standalone?: boolean }).standalone),
@@ -182,53 +176,6 @@ export function SettingsPage() {
               ? 'Сейчас демо-ключ: он работает, но часто упирается в лимит. Свой бесплатный ключ — на ocr.space.'
               : 'Свой ключ. Бесплатный тариф — 25 000 распознаваний в месяц.'}
           </p>
-
-          <div className="mt-3 border-t border-line/70 pt-3">
-            <p className="text-[13px] text-ink-muted">Офлайн-распознавание</p>
-            <p className="mt-1 text-[13px] leading-[1.45] text-ink-faint">
-              Модель ~10 МБ. После загрузки чек распознаётся без интернета, и фото никуда не уходит.
-              {!tesseractSupported() && ' Этот браузер так не умеет.'}
-            </p>
-
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={warm === 'loading' || !tesseractSupported()}
-                onClick={async () => {
-                  setWarm('loading')
-                  setWarmProgress(0)
-                  try {
-                    await warmUpTesseract(setWarmProgress)
-                    setWarm('done')
-                    setModelReady(true)
-                    toast.show('Модель готова: можно распознавать без сети')
-                  } catch {
-                    setWarm('error')
-                    setModelReady(false)
-                    toast.show('Не удалось скачать модель. Проверьте интернет.')
-                  }
-                }}
-                className={`min-h-11 rounded-full px-4 text-[14px] disabled:opacity-50 ${
-                  ready ? 'bg-transparent text-ink-muted' : 'bg-surface-2 text-ink'
-                }`}
-              >
-                {warm === 'loading'
-                  ? `Скачиваем · ${Math.round(warmProgress * 100)}%`
-                  : ready
-                    ? 'Модель скачана'
-                    : warm === 'error'
-                      ? 'Повторить загрузку'
-                      : 'Скачать модель'}
-              </button>
-
-              {ready && (
-                <span className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-[13px] text-income">
-                  <span aria-hidden>✓</span>
-                  офлайн готов
-                </span>
-              )}
-            </div>
-          </div>
         </div>
       </section>
 

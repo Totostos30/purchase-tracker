@@ -102,7 +102,7 @@ export function ReceiptReviewSheet() {
     const safeDate = date > todayISO() ? todayISO() : date
 
     try {
-      const entrySource = draft.source === 'qr' ? 'qr' : draft.source === 'ocr' ? 'receipt' : 'manual'
+      const entrySource = draft.source === 'ocr' ? 'receipt' : 'manual'
       const receiptSource: Receipt['source'] =
         draft.source === 'qr' ? 'qr' : draft.source === 'ocr' ? 'ocr' : 'manual'
       let photoId: string | undefined
@@ -118,7 +118,6 @@ export function ReceiptReviewSheet() {
         ...(place ? { merchant: place } : {}),
         ...(receiptTotal ? { totalCents: receiptTotal } : {}),
         ...(draft.parsed.rawText ? { rawText: draft.parsed.rawText } : {}),
-        ...(draft.fiscal ? { fiscal: draft.fiscal } : {}),
         ...(photoId ? { photoId } : {}),
         createdAt: Date.now(),
       }
@@ -201,7 +200,7 @@ export function ReceiptReviewSheet() {
       open={draft !== null}
       onClose={reset}
       size="full"
-      title={draft?.source === 'qr' ? 'Чек по QR' : 'Проверьте чек'}
+      title="Проверьте чек"
       footer={
         <div className="pb-1">
           <button
@@ -220,12 +219,6 @@ export function ReceiptReviewSheet() {
     >
       {draft && (
         <div className="pb-2">
-          {draft.engine === 'local' && (
-            <p className="mb-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
-              Распознано на телефоне: фото никуда не отправлялось.
-            </p>
-          )}
-
           {/* Магазин и дата */}
           <div className="grid grid-cols-[minmax(0,1fr)_150px] gap-2">
             <label className="block">
@@ -282,7 +275,7 @@ export function ReceiptReviewSheet() {
                       key={n}
                       type="button"
                       onClick={() => splitAll(n)}
-                      className="grid size-11 place-items-center rounded-full bg-surface-2 text-[15px] text-ink active:opacity-80"
+                      className="relative grid size-8 place-items-center rounded-full bg-surface-2 text-[14px] text-ink after:absolute after:-inset-[3px] after:rounded-full after:content-[''] active:opacity-80"
                       aria-label={`Поделить все позиции на ${n}`}
                     >
                       {n}
@@ -407,7 +400,7 @@ export function ReceiptReviewSheet() {
                 />
               </label>
               <span className="pb-3 text-[13px] text-ink-faint">
-                {draft.source === 'qr' ? 'из QR' : 'вручную'}
+                {'вручную'}
               </span>
               <p className="col-span-2 text-[13px] leading-[1.45] text-ink-muted">
                 В этом чеке не распознаны позиции, поэтому сохраним одной покупкой. Позиции появятся,
