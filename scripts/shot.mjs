@@ -4,6 +4,7 @@
  * Результат: docs/screens/<name>-<width>.png
  */
 import { chromium } from '@playwright/test'
+import { seedViaUi } from './lib/seed.mjs'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -45,6 +46,7 @@ for (const vp of VIEWPORTS) {
     timezoneId: 'Europe/Moscow',
   })
   const page = await context.newPage()
+  await seedViaUi(page, base)
 
   for (const p of pages) {
     await page.goto(base + p.hash, { waitUntil: 'networkidle' })

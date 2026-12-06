@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { motion, useReducedMotion } from 'motion/react'
+import { db } from '@/db/db'
+import type { Category, Entry } from '@/db/types'
+import { EntryRow } from '@/features/history/EntryRow'
+import { useHistoryData } from '@/features/history/useHistoryData'
+import { dayHeading } from '@/lib/date'
+import { formatAmount } from '@/lib/money'
+import { Icon } from '@/ui/Icon'
+
+/** Высота липкой плашки месяца — на неё опирается липкий заголовок дня */
+const MONTH_BAR = 34
+
+export function HistoryPage() {
+  const { months, categories, loading, canLoadMore, loadMore } = useHistoryData()
+  const [filter, setFilter] = useState<string | null>(null)
+  const [empty, setEmpty] = useState(false)
+  const sentinel = useRef<HTMLDivElement>(null)
+
+  const hasAny = useLiveQuery(() => db.entries.count().then((n) => n > 0), [], null)
+  useEffect(() => {
+    if (hasAny === false) setEmpty(true)
+    else setEmpty(false)
+  }, [hasAny])
+
+  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+
+  /** Чипы фильтра: самые частые категории в загруженном окне */
+  const topCategories = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const m of months) {
+      for (const d of m.days) {
+        for (const e of d.entries) {
+          if (e.kind !== 'expense' || !e.categoryId) continue
+          counts.set(e.categoryId, (counts.get(e.categoryId) ?? 0) + 1)
+        }
+      }
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([id]) => byId.get(id))
+      .filter((c): c is Category => Boolean(c))
+  }, [months, byId])
+
+  /** Применяем фильтр к дням и пересчитываем суммы месяца */
+  const view = useMemo(() => {
+    return months.map((month) => {
+      if (!filter) return month
+      const days = month.days
+        .map((day) => ({ ...day, entries: day.entries.filter((e) => e.categoryId === filter) }))
+        .filter((day) => day.entries.length > 0)
+      let spent = 0
+      let income = 0
+      for (const day of days) {
+        for (const e of day.entries) {
+          if (e.kind === 'expense') spent += e.amountCents
+          else if (e.kind === 'income') income += e.amountCents
+        }
+      }
+      return { ...month, days, spentCents: spent, incomeCents: income }
+    })
+  }, [months, filter])
+
+  const nothingFound = !loading && view.every((m) => m.days.length === 0)
+
+  // «Показать раньше» — бесконечная подгрузка предыдущего месяца
+  useEffect(() => {
+    const node = sentinel.current
+    if (!node || !canLoadMore) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMore()
+      },
+      { rootMargin: '400px 0px' },
+    )
+    io.observe(node)
+    return () => io.disconnect()
+  }, [canLoadMore, loadMore])
+
+  if (empty) return <EmptyHistory />
+
+  return (
+    <div className="pb-2">
+      {/* Фильтры */}
+      <div className="no-scrollbar -mx-0 flex gap-2 overflow-x-auto px-4 pb-3" role="tablist" aria-label="Фильтр по категориям">
+        <Chip active={filter === null} onClick={() => setFilter(null)}>
+          Все
+        </Chip>
+        {topCategories.map((c) => (
+          <Chip
+            key={c.id}
+            active={filter === c.id}
+            onClick={() => setFilter((prev) => (prev === c.id ? null : c.id))}
+          >
+            <span aria-hidden>{c.emoji}</span> {c.name}
+          </Chip>
+        ))}
+      </div>
+
+      {loading && <Skeleton />}
+
+      {nothingFound && (
+        <p className="px-5 py-16 text-center text-[14px] text-ink-muted">
+          За это время по фильтру ничего нет.
+        </p>
+      )}
+
+      {view.map((month) => (
+        <section key={month.key} aria-label={month.label}>
+          {/* Липкая плашка месяца */}
+          <div
+            data-month-bar
+            className="sticky top-0 z-20 flex items-baseline justify-between border-b border-line bg-base/92 px-4 pt-2 pb-1.5 backdrop-blur-md"
+            style={{ height: MONTH_BAR }}
+          >
+            <h2 className="text-[13px] font-semibold capitalize tracking-[0.01em] text-ink">
+              {month.label}
+            </h2>
+            <p className="tnum text-[13px] text-ink-muted">
+              {month.incomeCents > 0 && (
+                <span className="mr-2 text-income">+{formatAmount(month.incomeCents)}</span>
+              )}
+              <span>−{formatAmount(month.spentCents)} ₽</span>
+            </p>
+          </div>
+
+          {month.days.map((day) => (
+            <div key={day.date} className="relative">
+              {/* Заголовок дня: слабый тинт, чтобы дата читалась как разделитель таблицы */}
+              <div
+                data-day-header
+                className="sticky z-10 flex items-baseline justify-between px-4 py-1.5"
+                style={{
+                  top: MONTH_BAR,
+                  background: 'var(--c-day-tint)',
+                  boxShadow: 'inset 0 -1px 0 var(--c-line)',
+                }}
+              >
+                <h3 className="text-[13px] font-medium text-ink-muted">{dayHeading(day.date)}</h3>
+                <p className="tnum text-[13px] text-ink-faint">
+                  {day.incomeCents > 0 && (
+                    <span className="mr-2 text-income">+{formatAmount(day.incomeCents)}</span>
+                  )}
+                  {day.spentCents > 0 && <span>−{formatAmount(day.spentCents)} ₽</span>}
+                </p>
+              </div>
+
+              <ul className="divide-y divide-line/50">
+                {day.entries.map((entry: Entry) => (
+                  <EntryRow key={entry.id} entry={entry} category={byId.get(entry.categoryId ?? '')} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ))}
+
+      <div ref={sentinel} className="h-10" aria-hidden />
+      {!canLoadMore && !loading && (
+        <p className="py-6 text-center text-[13px] text-ink-faint">Это всё, что есть за 24 месяца</p>
+      )}
+    </div>
+  )
+}
+
+function Chip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  const reduced = useReducedMotion()
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      role="tab"
+      aria-selected={active}
+      className={`relative flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] transition-colors ${
+        active ? 'bg-accent text-accent-ink' : 'bg-surface text-ink-muted'
+      }`}
+    >
+      {active && (
+        <motion.span
+          layoutId="filter-chip"
+          className="absolute inset-0 rounded-full bg-accent"
+          transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
+        />
+      )}
+      <span className="relative">{children}</span>
+    </button>
+  )
+}
+
+function Skeleton() {
+  const heights = [76, 76, 118, 76]
+  return (
+    <div className="px-4" aria-hidden>
+      {heights.map((h, i) => (
+        <div
+          key={i}
+          className="mb-2 animate-pulse rounded-[var(--r-sm)] bg-surface-2"
+          style={{ height: h, animationDelay: `${i * 90}ms` }}
+        />
+      ))}
+    </div>
+  )
+}
+
+function EmptyHistory() {
+  const reduced = useReducedMotion()
+  return (
+    <motion.div
+      className="px-5 pt-10"
+      initial={reduced ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+    >
+      <div className="rounded-[var(--r-lg)] bg-surface px-5 py-7 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-[24px]" aria-hidden>
+          🧾
+        </span>
+        <h2 className="mt-4 text-[17px] font-semibold">Пока пусто</h2>
+        <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] leading-[1.5] text-ink-muted">
+          Добавьте первую покупку кнопкой «плюс» внизу или загрузите демо-данные в настройках.
+        </p>
+        <button
+          type="button"
+          onClick={() => (window.location.hash = '/settings')}
+          className="mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-[14px] font-medium text-ink"
+        >
+          Перейти в настройки
+          <Icon name="chevron-right" size={15} />
+        </button>
+      </div>
+    </motion.div>
+  )
+}

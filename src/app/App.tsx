@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { AddFab } from '@/app/AddFab'
+import { DevPanel } from '@/app/DevPanel'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
 import { CategoriesPage } from '@/features/categories/CategoriesPage'
+import { HistoryPage } from '@/features/history/HistoryPage'
 import { FEATURES, featureById, navItems } from '@/features/registry'
 import { navigate, routePath, useRoute } from '@/lib/router'
 import { Icon } from '@/ui/Icon'
@@ -77,10 +79,10 @@ export default function App() {
       >
         {isTopLevel ? (
           <>
-            <p className="text-[11.5px] font-medium tracking-[0.04em] text-ink-muted">
+            <p className="text-[13px] font-medium tracking-[0.03em] text-ink-muted">
               {new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
             </p>
-            <h1 className="mt-0.5 text-[15px] font-medium text-ink-muted">{title}</h1>
+            <h1 className="mt-0.5 text-[16px] font-medium text-ink-muted">{title}</h1>
           </>
         ) : (
           <div className="flex items-center gap-2">
@@ -101,22 +103,16 @@ export default function App() {
         className="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+88px)]"
         id="main"
       >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={path}
-            initial={reduced ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduced ? undefined : { opacity: 0, y: -4 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {page?.element ?? (
-              <StubPage
-                title="Такой страницы нет"
-                intro="Возможно, функция отключена в реестре."
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+        <motion.div
+          key={path}
+          initial={reduced ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {page?.element ?? (
+            <StubPage title="Такой страницы нет" intro="Возможно, функция отключена в реестре." />
+          )}
+        </motion.div>
       </main>
 
       <TabBar currentPath={path} hidden={hidden} />
@@ -136,20 +132,7 @@ export default function App() {
 function resolvePage(path: string): { title: string; element: ReactNode } | null {
   switch (path) {
     case '/':
-      return {
-        title: featureById('history').title,
-        element: (
-          <StubPage
-            title="История покупок"
-            intro="Единый список, разделённый по дням. Каждый день — слабый тинт и сумма справа, строки — время, место, категория и сумма."
-            items={[
-              'Липкие заголовки дней с суммой за день',
-              'Фильтры по категориям и группам, поиск по месту',
-              'Виртуализация: 300+ записей без лагов',
-            ]}
-          />
-        ),
-      }
+      return { title: featureById('history').title, element: <HistoryPage /> }
 
     case '/categories':
       return { title: featureById('categories').title, element: <CategoriesPage /> }
@@ -205,11 +188,12 @@ function resolvePage(path: string): { title: string; element: ReactNode } | null
                   <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
                     🏷️
                   </span>
-                  <span className="flex-1 text-[15px]">Категории</span>
+                  <span className="flex-1 text-[16px]">Категории</span>
                   <Icon name="chevron-right" size={16} className="text-ink-faint" />
                 </button>
               </li>
             </ul>
+            {import.meta.env.DEV && <DevPanel />}
           </StubPage>
         ),
       }
