@@ -7,7 +7,7 @@
  * и только потом масштабируем и кодируем.
  *
  * Дополнительно выравниваем наклон (deskew): по замерам из docs/OCR_RESEARCH.md
- * Tesseract терпит ±2°, дальше качество падает, а deskew давал +7 п.п. confidence.
+ * Распознавание терпит ±2°, дальше качество падает: deskew заметно повышал точность.
  */
 
 export interface PreparedImage {
@@ -302,7 +302,7 @@ async function encode(
   const sh = crop ? crop.h : bitmap.height
 
   const natural = maxSide / Math.max(sw, sh)
-  // без апскейла для хранения; для распознавания допускаем до 2× — это помогает Tesseract
+  // без апскейла для хранения; для распознавания допускаем до 2× — мелкий текст читается лучше
   const ratio = allowUpscale ? Math.min(2, natural) : Math.min(1, natural)
 
   const rotated = Math.abs(angle) >= 0.5
@@ -324,7 +324,7 @@ async function encode(
   ctx.imageSmoothingQuality = 'high'
 
   if (rotated) {
-    // белый фон: Tesseract лучше читает чёрное на белом, чем на прозрачном
+    // белый фон: чёрное на белом распознаётся лучше, чем на прозрачном
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, width, height)
     ctx.translate(width / 2, height / 2)

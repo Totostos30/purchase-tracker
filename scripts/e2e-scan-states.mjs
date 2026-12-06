@@ -1,6 +1,6 @@
 /**
- * Сканирование: если облачный сервис недоступен, пользователь получает
- * понятное сообщение быстро, а не «вечное распознавание».
+ * Сканирование: если ИИ-сервис недоступен, пользователь получает понятное
+ * сообщение, а не «вечное распознавание».
  * Запуск: node scripts/e2e-scan-states.mjs
  */
 import { chromium } from '@playwright/test'
@@ -19,7 +19,11 @@ const context = await browser.newContext({
   isMobile: true,
   hasTouch: true,
 })
-await context.route('**/api.ocr.space/**', (route) => route.abort('failed'))
+await context.addInitScript(() => {
+  localStorage.setItem('pt.aiKey', 'test-key')
+  localStorage.setItem('pt.aiModel', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning')
+})
+await context.route('**/anymodel.org/v1/chat/completions', (route) => route.abort('failed'))
 const page = await context.newPage()
 await page.goto(`${base}/#/`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(500)
@@ -34,11 +38,11 @@ await page.getByRole('dialog').locator('input[type=file]').first().setInputFiles
 let body = ''
 for (let i = 0; i < 40; i++) {
   body = await page.getByRole('dialog').innerText().catch(() => '')
-  if (/Нет связи|не удалось|Не удалось|лимит|ключ/i.test(body)) break
+  if (/Нет связи|не удалось|Не удалось|лимит|ключ|anymodel/i.test(body)) break
   await page.waitForTimeout(500)
 }
 const seconds = Math.round((Date.now() - started) / 1000)
-check('ошибка облака появляется быстро', seconds <= 40, `${seconds} с`)
+check('ошибка ИИ появляется быстро', seconds <= 40, `${seconds} с`)
 check('и объясняет причину', /Нет связи|Не удалось|лимит|ключ/i.test(body), body.replace(/\s+/g, ' ').slice(0, 110))
 
 await browser.close()

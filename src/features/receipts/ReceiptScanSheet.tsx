@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { prepareReceipt } from '@/features/receipts/images'
-import { OcrError, recognizeTextWithOcrSpace } from '@/features/receipts/ocr'
-import { parseReceiptText } from '@/features/receipts/parse'
+import { AiError, recognizeReceiptWithAi } from '@/features/receipts/vision'
 import {
   listPhotoFolder,
   photoFolderName,
@@ -10,12 +9,12 @@ import {
   type FolderPhoto,
 } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
-import { getOcrKey } from '@/lib/settings'
+import { getAiKey, setAiKey } from '@/lib/settings'
 import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
-type Stage = 'idle' | 'compress' | 'ocr' | 'error'
+type Stage = 'idle' | 'compress' | 'ai' | 'error'
 
 /**
  * Скан чека: фото → подготовка (кроп, выравнивание) → облачное распознавание →
@@ -34,6 +33,9 @@ export function ReceiptScanSheet() {
   const [slow, setSlow] = useState(false)
   const [folderName, setFolderName] = useState<string | null>(null)
   const [folderPhotos, setFolderPhotos] = useState<FolderPhoto[] | null>(null)
+  /** Ключ anymodel.org: если его ещё нет — вводим прямо здесь */
+  const [hasKey, setHasKey] = useState(() => Boolean(getAiKey()))
+  const [keyInput, setKeyInput] = useState('')
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const openRef = useRef(open)
@@ -49,6 +51,8 @@ export function ReceiptScanSheet() {
       if (prev) URL.revokeObjectURL(prev)
       return null
     })
+    setHasKey(Boolean(getAiKey()))
+    setKeyInput('')
     void photoFolderName().then(setFolderName)
   }, [open])
 
@@ -87,14 +91,14 @@ export function ReceiptScanSheet() {
         if (saved && openRef.current) toast.show(`Фото сохранено: ${saved}`)
       })
 
-      setStage('ocr')
+      setStage('ai')
       setProgress(0.35)
-      slowTimer = setTimeout(() => setSlow(true), 12_000)
+      slowTimer = setTimeout(() => setSlow(true), 25_000)
 
-      const text = await recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
+      setProgress(0.5)
+      const parsed = await recognizeReceiptWithAi(prepared.recognition)
       setProgress(0.9)
 
-      const parsed = parseReceiptText(text)
       if (!openRef.current) return
       setDraft({ photo: prepared.photo, source: 'ocr', parsed })
     } catch (e) {
@@ -108,12 +112,11 @@ export function ReceiptScanSheet() {
   }
 
   function describeError(e: unknown): string {
-    if (e instanceof OcrError) {
-      if (e.code === 'limit') {
-        return 'Облачный сервис упёрся в лимит. Проверьте ключ в «Ещё → Распознавание чеков» или попробуйте позже.'
-      }
-      if (e.code === 'key') return 'Ключ распознавания не подошёл. Вставьте свой ключ в «Ещё → Распознавание чеков».'
-      if (e.code === 'empty') return 'Сервис не нашёл текст на фото. Сфотографируйте чек ровнее и ближе.'
+    if (e instanceof AiError) {
+      if (e.code === 'key') return 'Нужен ключ anymodel.org — вставьте его в «Ещё → Распознавание чеков».'
+      if (e.code === 'model') return e.message
+      if (e.code === 'limit') return 'Лимит запросов исчерпан. Попробуйте позже.'
+      if (e.code === 'empty') return e.message
       return e.message
     }
     if (e instanceof Error && /fetch|network|Failed/i.test(e.message)) {
@@ -129,7 +132,7 @@ export function ReceiptScanSheet() {
     void processFile(file)
   }
 
-  const busy = stage === 'compress' || stage === 'ocr'
+  const busy = stage === 'compress' || stage === 'ai'
 
   return (
     <Sheet
@@ -189,10 +192,10 @@ export function ReceiptScanSheet() {
               className="mb-3 text-[13px] leading-[1.45] text-ink-muted"
             >
               {stage === 'compress' && 'Готовим фото: обрезаем края и выравниваем…'}
-              {stage === 'ocr' &&
+              {stage === 'ai' &&
                 (slow
-                  ? 'Сервис отвечает дольше обычного — подождите немного…'
-                  : 'Распознаём текст чека, это займёт пару секунд…')}
+                  ? 'Модель думает дольше обычного — это нормально для больших чеков…'
+                  : 'Распознаём чек через ИИ, обычно 10–30 секунд…')}
               {stage === 'idle' &&
                 'Сфотографируйте чек целиком при хорошем свете — позиции и цены подставим сами.'}
             </motion.p>
@@ -219,10 +222,43 @@ export function ReceiptScanSheet() {
           tabIndex={-1}
         />
 
+        {!hasKey && (
+          <div className="mb-3 rounded-[var(--r-md)] border border-line bg-surface px-3.5 py-3">
+            <p className="text-[13px] leading-[1.45] text-ink-muted">
+              Для распознавания нужен ключ anymodel.org — он хранится только на этом устройстве.
+            </p>
+            <label className="mt-2 block">
+              <span className="text-[13px] text-ink-muted">Ключ</span>
+              <input
+                value={keyInput}
+                onChange={(event) => setKeyInput(event.target.value)}
+                placeholder="sk-..."
+                spellCheck={false}
+                autoComplete="off"
+                className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={!keyInput.trim()}
+              onClick={() => {
+                setAiKey(keyInput)
+                const ok = Boolean(getAiKey())
+                setHasKey(ok)
+                setKeyInput('')
+                if (ok) toast.show('Ключ сохранён — можно сканировать')
+              }}
+              className="mt-2 min-h-11 w-full rounded-[var(--r-sm)] bg-accent text-[15px] font-medium text-accent-ink disabled:opacity-40"
+            >
+              Сохранить ключ
+            </button>
+          </div>
+        )}
+
         <div className="grid gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !hasKey}
             onClick={() => cameraRef.current?.click()}
             className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
@@ -232,7 +268,7 @@ export function ReceiptScanSheet() {
 
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !hasKey}
             onClick={() => galleryRef.current?.click()}
             className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 text-[15px] text-ink disabled:opacity-40"
           >

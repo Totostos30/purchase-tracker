@@ -1,33 +1,14 @@
 /**
- * Проверка облачного OCR и разбора чека.
- * Ответ OCR.space подменяется моком: тест не зависит от лимитов демо-ключа
- * и проверяет наш код — запрос, разбор, экран проверки и сохранение.
+ * Проверка распознавания чека через ИИ (anymodel.org): ответ модели подменяется
+ * моком, поэтому тест не зависит от ключа и лимитов и проверяет наш код —
+ * запрос, разбор JSON, экран проверки и сохранение.
  */
 import { chromium } from '@playwright/test'
 
 const base = process.env.URL ?? 'http://127.0.0.1:5179'
 
-// Так выглядит ответ OCR.space на синтетический чек:
+// Так выглядит JSON-ответ модели на синтетический чек:
 // сначала названия, потом «qty × price», потом суммы и итоги.
-const OCR_TEXT = `ПЯТЁРОЧКА
-Магазин у дома
-Молоко 3,2%
-Хлеб Бородинский
-Сыр Гауда
-ИТОГ
-БЕЗНАЛИЧНЫМИ
-21.07.24 17:52
-ФН 7282440500175219
-ФД 153269
-ФПД 2250915181
-1.000 × 89,90
-1.000 × 45,50
-0.350 × 499,00
-89,90
-45,50
-174,65
-310,05
-310,05`
 
 let failures = 0
 const check = (name, ok, extra = '') => {
@@ -43,13 +24,36 @@ const context = await browser.newContext({
   locale: 'ru-RU',
 })
 
-let cloudCalls = 0
-await context.route('**/api.ocr.space/**', (route) => {
-  cloudCalls += 1
+
+let aiCalls = 0
+// Ключ и модель задаём прямо в браузере: тест не зависит от .env.local
+await context.addInitScript(() => {
+  localStorage.setItem('pt.aiKey', 'test-key')
+  localStorage.setItem('pt.aiModel', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning')
+})
+
+await context.route('**/anymodel.org/v1/chat/completions', (route) => {
+  aiCalls += 1
   return route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ ParsedResults: [{ ParsedText: OCR_TEXT }], IsErroredOnProcessing: false }),
+    body: JSON.stringify({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              date: '2024-07-21',
+              total: 310.05,
+              items: [
+                { name: 'Молоко 3,2%', qty: 1, price: 89.9, sum: 89.9 },
+                { name: 'Хлеб Бородинский', qty: 1, price: 45.5, sum: 45.5 },
+                { name: 'Сыр Гауда', qty: 0.35, price: 499, sum: 174.65 },
+              ],
+            }),
+          },
+        },
+      ],
+    }),
   })
 })
 
@@ -148,10 +152,10 @@ if (opened) {
   check('выбранная вручную категория сохранилась', saved.entries.some((e) => e.categoryId === 'exp-cafe'), JSON.stringify(saved.entries.map((e) => e.categoryId)))
 }
 
-check('облако действительно вызвано', cloudCalls >= 1, `запросов: ${cloudCalls}`)
+check('ИИ действительно вызван', aiCalls >= 1, `запросов: ${aiCalls}`)
 
 check('нет ошибок на странице', errors.length === 0, errors.slice(0, 2).join(' | '))
 
 await browser.close()
-console.log(`\n${failures === 0 ? 'OCR и разбор чека работают' : `Провалено: ${failures}`}`)
+console.log(`\n${failures === 0 ? 'ИИ распознаёт чек' : `Провалено: ${failures}`}`)
 process.exitCode = failures === 0 ? 0 : 1

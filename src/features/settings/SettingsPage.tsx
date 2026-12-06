@@ -9,9 +9,10 @@ import {
   photoFolderName,
   supportsFolderPicker,
 } from '@/features/receipts/photoFolder'
+import { checkAiKey } from '@/features/receipts/vision'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
-import { getOcrKey, setOcrKey, usingDemoOcrKey } from '@/lib/settings'
+import { aiKeySource, getAiKey, getAiModel, setAiKey, setAiModel } from '@/lib/settings'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/toastStore'
@@ -30,7 +31,10 @@ const SECTIONS = [
 export function SettingsPage() {
   const reduced = useReducedMotion()
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
-  const [ocrKey, setOcrKeyState] = useState(getOcrKey())
+  const [aiKey, setAiKeyState] = useState(() => getAiKey())
+  const [aiModel, setAiModelState] = useState(() => getAiModel())
+  const [aiStatus, setAiStatus] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
   const [busy, setBusy] = useState(false)
   /** Состояние модели читаем из кэша/флага, а не держим только в компоненте */
   const [standalone, setStandalone] = useState(false)
@@ -152,28 +156,89 @@ export function SettingsPage() {
         </p>
       </section>
 
-      {/* Распознавание */}
+      {/* Распознавание чеков — мультимодальная модель через anymodel.org */}
       <section className="mt-5">
         <h2 className="pb-2 text-[13px] text-ink-muted">Распознавание чеков</h2>
         <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
           <label className="block">
-            <span className="text-[13px] text-ink-muted">Ключ OCR.space</span>
+            <span className="text-[13px] text-ink-muted">Ключ anymodel.org</span>
             <input
-              value={ocrKey}
-              onChange={(e) => setOcrKeyState(e.target.value)}
-              onBlur={() => {
-                setOcrKey(ocrKey)
-                toast.show(usingDemoOcrKey() ? 'Используется демо-ключ' : 'Ключ сохранён')
+              value={aiKey}
+              onChange={(e) => {
+                setAiKeyState(e.target.value)
+                setAiStatus(null)
               }}
-              placeholder="helloworld"
+              onBlur={() => {
+                setAiKey(aiKey)
+                setAiStatus(null)
+              }}
+              placeholder="sk-..."
               spellCheck={false}
+              autoComplete="off"
               className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
             />
           </label>
-          <p className="mt-2 text-[13px] leading-[1.45] text-ink-muted">
-            {usingDemoOcrKey()
-              ? 'Сейчас демо-ключ: он работает, но часто упирается в лимит. Свой бесплатный ключ — на ocr.space.'
-              : 'Свой ключ. Бесплатный тариф — 25 000 распознаваний в месяц.'}
+
+          <label className="mt-3 block">
+            <span className="text-[13px] text-ink-muted">Модель (необязательно)</span>
+            <input
+              value={aiModel}
+              onChange={(e) => {
+                setAiModelState(e.target.value)
+                setAiStatus(null)
+              }}
+              onBlur={() => setAiModel(aiModel)}
+              placeholder="найдём Nemotron автоматически"
+              spellCheck={false}
+              autoComplete="off"
+              className="mt-1 min-h-11 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[14px] outline-none focus:border-accent"
+            />
+          </label>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={checking}
+              onClick={async () => {
+                setChecking(true)
+                setAiStatus(null)
+                try {
+                  setAiKey(aiKey)
+                  setAiModel(aiModel)
+                  const model = await checkAiKey()
+                  setAiModelState(model)
+                  setAiStatus('Ключ работает · модель: ' + model)
+                  toast.show('Ключ работает')
+                } catch (error) {
+                  setAiStatus(error instanceof Error ? error.message : 'Ключ не проверен')
+                } finally {
+                  setChecking(false)
+                }
+              }}
+              className="min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink disabled:opacity-50"
+            >
+              {checking ? 'Проверяем…' : 'Проверить ключ'}
+            </button>
+            <span className="text-[13px] text-ink-faint">
+              {aiKeySource() === 'file'
+                ? 'ключ из файла .env.local'
+                : aiKeySource() === 'settings'
+                  ? 'ключ сохранён в приложении'
+                  : 'ключ не задан'}
+            </span>
+          </div>
+
+          {aiStatus && (
+            <p className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
+              {aiStatus}
+            </p>
+          )}
+
+          <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
+            Чек распознаёт мультимодальная модель (Nemotron Omni) через anymodel.org. Фото уходит в
+            сервис только на время распознавания. Ключ можно положить в файл{' '}
+            <code className="text-ink-muted">.env.local</code>: строка{' '}
+            <code className="text-ink-muted">VITE_ANYMODEL_KEY=...</code>, тогда вводить его здесь не нужно.
           </p>
         </div>
       </section>

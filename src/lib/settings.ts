@@ -1,23 +1,42 @@
+import { AI_KEY_FROM_ENV, AI_MODEL_FROM_ENV } from '@/config/ai'
+
 /**
- * Локальные настройки, которым не нужна база: ключ OCR.
- * Храним в localStorage — это не секрет уровня банка, но и в код не зашиваем.
+ * Настройки, которым не нужна база: ключ и модель для распознавания чеков.
+ * Ключ из `.env.local` — запасной вариант; введённый в приложении важнее.
  */
 
-const OCR_KEY_STORAGE = 'pt.ocrKey'
-export const DEMO_OCR_KEY = 'helloworld'
+const AI_KEY_STORAGE = 'pt.aiKey'
+const AI_MODEL_STORAGE = 'pt.aiModel'
 
-export function getOcrKey(): string {
-  return localStorage.getItem(OCR_KEY_STORAGE) ?? DEMO_OCR_KEY
+/** Ключ: сначала сохранённый в приложении, потом из файла */
+export function getAiKey(): string {
+  const stored = localStorage.getItem(AI_KEY_STORAGE)?.trim()
+  if (stored) return stored
+  return AI_KEY_FROM_ENV
 }
 
-export function setOcrKey(value: string): void {
+export function setAiKey(value: string): void {
   const trimmed = value.trim()
-  if (!trimmed) localStorage.removeItem(OCR_KEY_STORAGE)
-  else localStorage.setItem(OCR_KEY_STORAGE, trimmed)
+  if (!trimmed) localStorage.removeItem(AI_KEY_STORAGE)
+  else localStorage.setItem(AI_KEY_STORAGE, trimmed)
 }
 
-export function usingDemoOcrKey(): boolean {
-  return getOcrKey() === DEMO_OCR_KEY
+/** Откуда взялся ключ — для подписи в настройках */
+export function aiKeySource(): 'settings' | 'file' | 'none' {
+  if (localStorage.getItem(AI_KEY_STORAGE)?.trim()) return 'settings'
+  if (AI_KEY_FROM_ENV) return 'file'
+  return 'none'
+}
+
+/** Модель: сохранённая, затем из файла, иначе пусто — найдём через /models */
+export function getAiModel(): string {
+  return localStorage.getItem(AI_MODEL_STORAGE)?.trim() || AI_MODEL_FROM_ENV
+}
+
+export function setAiModel(value: string): void {
+  const trimmed = value.trim()
+  if (!trimmed) localStorage.removeItem(AI_MODEL_STORAGE)
+  else localStorage.setItem(AI_MODEL_STORAGE, trimmed)
 }
 
 /**
