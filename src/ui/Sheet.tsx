@@ -1,0 +1,113 @@
+import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react'
+import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+
+interface SheetProps {
+  open: boolean
+  onClose: () => void
+  title?: ReactNode
+  /** auto — по контенту, full — почти на весь экран */
+  size?: 'auto' | 'full'
+  children: ReactNode
+}
+
+const SPRING = { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 } as const
+
+/**
+ * Нижний шит (bottom sheet) — основной контейнер для форм на телефоне.
+ * Закрывается: тапом по фону, свайпом вниз (достаточно 110px или скорости),
+ * кнопкой «назад» браузера и Esc.
+ */
+export function Sheet({ open, onClose, title, size = 'auto', children }: SheetProps) {
+  const reduced = useReducedMotion()
+
+  // Блокируем прокрутку фона, пока шит открыт
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [open])
+
+  // Esc и системная «назад»
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    const onPop = () => onClose()
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('popstate', onPop)
+    }
+  }, [open, onClose])
+
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    if (info.offset.y > 110 || info.velocity.y > 700) onClose()
+  }
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0" style={{ zIndex: 'var(--z-sheet)' }}>
+          <motion.div
+            className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+            style={{ zIndex: 'var(--z-sheet-backdrop)' }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0 : 0.18 }}
+            onClick={onClose}
+            aria-hidden
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={typeof title === 'string' ? title : undefined}
+            className="absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[22px] bg-surface text-ink shadow-[var(--shadow-sheet)]"
+            style={{
+              maxHeight: size === 'full' ? '92dvh' : '88dvh',
+              paddingBottom: 'calc(var(--safe-bottom) + 8px)',
+            }}
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={reduced ? { duration: 0 } : SPRING}
+            drag={reduced ? false : 'y'}
+            dragDirectionLock
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.45 }}
+            onDragEnd={onDragEnd}
+          >
+            <div className="flex justify-center pt-2.5 pb-1" aria-hidden>
+              <span className="h-1 w-9 rounded-full bg-line" />
+            </div>
+
+            {title !== undefined && (
+              <header className="flex items-center justify-between gap-3 px-5 pt-1 pb-3">
+                <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Закрыть"
+                  className="grid size-9 shrink-0 place-items-center rounded-full text-ink-muted transition-colors active:bg-surface-2"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </header>
+            )}
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  )
+}

@@ -1,0 +1,109 @@
+/* ---------------------------------------------------------------------------
+   ВРЕМЕННЫЕ токены (структура + нейтральная палитра).
+   Палитра и типографика будут заменены на утверждённые в docs/DESIGN_SYSTEM.md
+   отдельным коммитом feat(ui): дизайн-токены.
+   --------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  /* Цвета — база */
+  --c-base: #f4f5f1;
+  --c-surface: #ffffff;
+  --c-surface-2: #eceee8;
+  --c-line: #dcdfd7;
+  --c-ink: #131a16;
+  --c-ink-muted: #5d6a62;
+  --c-ink-faint: #8d978f;
+
+  /* Акценты */
+  --c-accent: #2f6b52;
+  --c-accent-ink: #ffffff;
+  --c-income: #227a54;
+  --c-expense: #b4442f;
+  --c-savings: #2b6390;
+  --c-debt: #9a6a12;
+  --c-warning: #b4560f;
+  --c-danger: #b3251c;
+
+  /* День-разделитель в истории: слабый тинт акцента */
+  --c-day-tint: color-mix(in oklab, var(--c-accent) 7%, var(--c-base));
+
+  /* Геометрия */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --shadow-sheet: 0 -12px 40px -12px rgb(19 26 22 / 0.22);
+  --shadow-fab: 0 8px 22px -6px rgb(19 26 22 / 0.35);
+
+  /* Слои */
+  --z-tabbar: 30;
+  --z-fab: 40;
+  --z-sheet-backdrop: 60;
+  --z-sheet: 70;
+  --z-toast: 90;
+
+  /* Типографика */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-num: var(--font-sans);
+
+  /* Motion */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 260ms;
+  --dur-4: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Безопасные зоны (Android WebView / iOS) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tabbar-h: 60px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-base: #0f1512;
+  --c-surface: #161d19;
+  --c-surface-2: #1e2722;
+  --c-line: #2b3731;
+  --c-ink: #eef2ec;
+  --c-ink-muted: #9fada5;
+  --c-ink-faint: #6f7d75;
+
+  --c-accent: #7fd3a8;
+  --c-accent-ink: #06120c;
+  --c-income: #6fce9f;
+  --c-expense: #ef8f78;
+  --c-savings: #86bde8;
+  --c-debt: #e0b45c;
+  --c-warning: #f0a05a;
+  --c-danger: #f4867b;
+
+  --shadow-sheet: 0 -12px 40px -12px rgb(0 0 0 / 0.6);
+  --shadow-fab: 0 8px 22px -6px rgb(0 0 0 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 1ms;
+    --dur-2: 1ms;
+    --dur-3: 1ms;
+    --dur-4: 1ms;
+  }
+}
