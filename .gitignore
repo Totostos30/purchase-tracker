@@ -61,5 +61,20 @@ android/.idea/
 docs/screens/
 docs/audit/
 
-# Ассеты офлайн-OCR: скачиваются scripts/fetch-ocr-assets.mjs
+# пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ-OCR: пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ scripts/fetch-ocr-assets.mjs
 public/tesseract/
+
+# Android: РёРЅСЃС‚СЂСѓРјРµРЅС‚С‹, РєР»СЋС‡Рё Рё Р°СЂС‚РµС„Р°РєС‚С‹
+.tools/
+.keys/
+release/
+android/keystore.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+.firecrawl/
+
+# РЎРєСЂРёРЅС€РѕС‚С‹ APK СЃ С‚РµР»РµС„РѕРЅР°
+shots/apk-*.png

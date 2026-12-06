@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Сдача</string>
+    <string name="title_activity_main">Сдача</string>
+    <string name="package_name">ru.anton.sdacha</string>
+    <string name="custom_url_scheme">ru.anton.sdacha</string>
+</resources>

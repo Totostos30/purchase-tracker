@@ -1,7 +1,7 @@
 {
   "name": "purchase-tracker",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Личный трекер покупок и денег: чеки, категории, группы, накопления, долги, статистика",
   "scripts": {
@@ -22,9 +22,15 @@
     "phone:ports": "adb reverse tcp:4173 tcp:4173 && adb reverse tcp:5179 tcp:5179",
     "e2e:scan": "node scripts/e2e-scan-states.mjs",
     "e2e:icons": "node scripts/e2e-icons.mjs",
-    "e2e:ai": "node scripts/e2e-ai.mjs"
+    "e2e:ai": "node scripts/e2e-ai.mjs",
+    "android:version": "node scripts/set-android-version.mjs",
+    "apk": "node scripts/build-apk.mjs",
+    "bump": "node scripts/bump-version.mjs",
+    "apk:debug": "node scripts/build-apk.mjs --debug"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0",
     "@fontsource-variable/onest": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.0",
     "dexie": "^4.4.7",
@@ -36,6 +42,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.0",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
