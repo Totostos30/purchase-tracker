@@ -19,7 +19,7 @@ const NAME_LIMIT = 24
 export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }: CategoryEditorProps) {
   const reduced = useReducedMotion()
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState(CATEGORY_EMOJI[0])
+  const [emoji, setEmoji] = useState<string>(CATEGORY_EMOJI[0])
   const [color, setColor] = useState<string>(CATEGORY_COLORS[0])
   const [kind, setKind] = useState<CategoryKind>(defaultKind)
   const [saving, setSaving] = useState(false)
@@ -76,8 +76,8 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
             {emoji}
           </motion.span>
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-medium">{name.trim() || 'Без названия'}</p>
-            <p className="text-[12px] text-ink-faint">
+            <p className="truncate text-[16px] font-medium">{name.trim() || 'Без названия'}</p>
+            <p className="text-[13px] text-ink-faint">
               {kind === 'expense' ? 'Расход' : 'Доход'}
               {!isNew && category.system ? ' · встроенная' : ''}
             </p>
@@ -85,7 +85,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         </div>
 
         <label className="mt-4 block">
-          <span className="text-[12px] font-medium text-ink-muted">Название</span>
+          <span className="text-[13px] font-medium text-ink-muted">Название</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, NAME_LIMIT))}
@@ -98,7 +98,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
 
         {isNew && (
           <div className="mt-4">
-            <span className="text-[12px] font-medium text-ink-muted">Тип</span>
+            <span className="text-[13px] font-medium text-ink-muted">Тип</span>
             <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-[var(--r-sm)] bg-surface-2 p-1">
               {(['expense', 'income'] as const).map((k) => (
                 <button
@@ -124,7 +124,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         )}
 
         <div className="mt-4">
-          <span className="text-[12px] font-medium text-ink-muted">Эмодзи</span>
+          <span className="text-[13px] font-medium text-ink-muted">Эмодзи</span>
           <div className="mt-1.5 grid grid-cols-9 gap-1">
             {CATEGORY_EMOJI.map((e) => (
               <button
@@ -144,7 +144,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         </div>
 
         <div className="mt-4">
-          <span className="text-[12px] font-medium text-ink-muted">Цвет</span>
+          <span className="text-[13px] font-medium text-ink-muted">Цвет</span>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {CATEGORY_COLORS.map((c) => (
               <button
@@ -171,7 +171,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
             type="button"
             onClick={save}
             disabled={!valid || saving}
-            className="flex-1 rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[15px] font-medium text-accent-ink disabled:opacity-40"
+            className="flex-1 rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
             {isNew ? 'Добавить' : 'Сохранить'}
           </button>

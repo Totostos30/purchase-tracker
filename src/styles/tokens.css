@@ -1,35 +1,60 @@
-/* ---------------------------------------------------------------------------
-   ВРЕМЕННЫЕ токены (структура + нейтральная палитра).
-   Палитра и типографика будут заменены на утверждённые в docs/DESIGN_SYSTEM.md
-   отдельным коммитом feat(ui): дизайн-токены.
-   --------------------------------------------------------------------------- */
+/* ============================================================
+   Дизайн-токены «Сдача» (docs/DESIGN_SYSTEM.md · v1.0)
+   Светлая тема по умолчанию; data-theme ставит lib/theme.ts.
+   ============================================================ */
 
 :root {
   color-scheme: light;
 
-  /* Цвета — база */
-  --c-base: #f4f5f1;
-  --c-surface: #ffffff;
-  --c-surface-2: #eceee8;
-  --c-line: #dcdfd7;
-  --c-ink: #131a16;
-  --c-ink-muted: #55625a;
-  --c-ink-faint: #66736b;
+  /* --- поверхности ------------------------------------------------ */
+  --c-base: #eff1e8;
+  --c-surface: #f8f9f3;
+  --c-surface-2: #e3e6da;
+  --c-line: #d2d7c7;
+  --c-line-strong: #7c8672;
 
-  /* Акценты */
-  --c-accent: #2f6b52;
-  --c-accent-ink: #ffffff;
-  --c-income: #227a54;
-  --c-expense: #b4442f;
-  --c-savings: #2b6390;
-  --c-debt: #9a6a12;
-  --c-warning: #b4560f;
-  --c-danger: #b3251c;
+  /* --- чернила ----------------------------------------------------- */
+  --c-ink: #16201a;
+  --c-ink-muted: #5a6459;
+  --c-ink-faint: #636e5b;
+  --c-ink-inverse: #f6f8f1;
 
-  /* День-разделитель в истории: слабый тинт акцента */
+  /* --- печать (действие) ------------------------------------------- */
+  --c-accent: #0d5f5c;
+  --c-accent-ink: #f2f7f4;
+  --c-accent-soft: rgb(13 95 92 / 0.1);
+  --c-focus: var(--c-accent);
+
+  /* --- деньги ------------------------------------------------------ */
+  --c-income: #256b44;
+  --c-expense: #a93b27;
+  --c-savings: #2e60ae;
+  --c-debt: #8a5608;
+  --c-warning: #7a4e00;
+  --c-danger: #a3231b;
+
+  /* --- производные ------------------------------------------------- */
   --c-day-tint: color-mix(in oklab, var(--c-accent) 7%, var(--c-base));
 
-  /* Геометрия */
+  /* --- ритм -------------------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  --gutter: 16px;
+  --row-h: 60px;
+  --row-h-2: 72px;
+  --tap: 44px;
+  --tabbar-h: 56px;
+  --fab: 56px;
+  --month-bar-h: 34px;
+
+  /* --- геометрия --------------------------------------------------- */
   --r-xs: 6px;
   --r-sm: 10px;
   --r-md: 14px;
@@ -37,70 +62,126 @@
   --r-xl: 28px;
   --r-pill: 999px;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
+  /* --- тени (ровно два рецепта) ------------------------------------ */
+  --shadow-sheet: 0 -8px 32px rgb(10 26 20 / 0.18);
+  --shadow-fab: 0 6px 18px rgb(10 26 20 / 0.22);
 
-  --shadow-sheet: 0 -12px 40px -12px rgb(19 26 22 / 0.22);
-  --shadow-fab: 0 8px 22px -6px rgb(19 26 22 / 0.35);
-
-  /* Слои */
+  /* --- слои -------------------------------------------------------- */
+  --z-base: 0;
+  --z-sticky: 10;
   --z-tabbar: 30;
   --z-fab: 40;
+  --z-actionbar: 50;
   --z-sheet-backdrop: 60;
   --z-sheet: 70;
   --z-toast: 90;
 
-  /* Типографика */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --font-num: var(--font-sans);
+  /* --- типографика ------------------------------------------------- */
+  --font-sans: 'Onest Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-num: 'Unbounded Variable', 'Onest Variable', sans-serif;
 
-  /* Motion */
-  --dur-1: 120ms;
-  --dur-2: 180ms;
-  --dur-3: 260ms;
-  --dur-4: 420ms;
+  --fs-display: 34px;
+  --lh-display: 38px;
+  --fs-num-lg: 22px;
+  --lh-num-lg: 26px;
+  --fs-num: 16px;
+  --lh-num: 22px;
+  --fs-num-sm: 14px;
+  --lh-num-sm: 20px;
+  --fs-title-xl: 24px;
+  --lh-title-xl: 30px;
+  --fs-title: 17px;
+  --lh-title: 24px;
+  --fs-body: 16px;
+  --lh-body: 24px;
+  --fs-small: 14px;
+  --lh-small: 20px;
+  --fs-caption: 13px;
+  --lh-caption: 18px;
+  --fs-label: 13px;
+  --lh-label: 16px;
+  --fs-micro: 12.5px;
+  --lh-micro: 16px;
+
+  --ls-display: -0.02em;
+  --ls-title: -0.01em;
+
+  /* --- движение ---------------------------------------------------- */
+  --dur-press: 90ms;
+  --dur-out: 120ms;
+  --dur-in: 180ms;
+  --dur-move: 260ms;
+  --dur-enter: 420ms;
+  --dur-sheet: 320ms;
+  --dur-count: 640ms;
+  --dur-snackbar: 5000ms;
+
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
-  /* Безопасные зоны (Android WebView / iOS) */
+  /* алиасы старой шкалы, чтобы не ломать уже написанное */
+  --dur-1: var(--dur-out);
+  --dur-2: var(--dur-in);
+  --dur-3: var(--dur-move);
+  --dur-4: var(--dur-enter);
+
+  /* --- безопасные зоны --------------------------------------------- */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --tabbar-h: 60px;
 }
+
+@media (min-width: 430px) {
+  :root {
+    --gutter: 20px;
+  }
+}
+
+/* ---------- тёмная тема ---------- */
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --c-base: #0f1512;
-  --c-surface: #161d19;
-  --c-surface-2: #1e2722;
-  --c-line: #2b3731;
-  --c-ink: #eef2ec;
-  --c-ink-muted: #a8b6ae;
-  --c-ink-faint: #93a29a;
+  --c-base: #111712;
+  --c-surface: #171f19;
+  --c-surface-2: #212b23;
+  --c-line: #2e3a31;
+  --c-line-strong: #78836f;
 
-  --c-accent: #7fd3a8;
-  --c-accent-ink: #06120c;
-  --c-income: #6fce9f;
-  --c-expense: #ef8f78;
-  --c-savings: #86bde8;
-  --c-debt: #e0b45c;
-  --c-warning: #f0a05a;
-  --c-danger: #f4867b;
+  --c-ink: #e9ede3;
+  --c-ink-muted: #9ea89a;
+  --c-ink-faint: #6d7a6c;
+  --c-ink-inverse: #10160f;
 
-  --shadow-sheet: 0 -12px 40px -12px rgb(0 0 0 / 0.6);
-  --shadow-fab: 0 8px 22px -6px rgb(0 0 0 / 0.55);
+  --c-accent: #63d6cb;
+  --c-accent-ink: #07201d;
+  --c-accent-soft: rgb(99 214 203 / 0.14);
+  --c-focus: var(--c-accent);
+
+  --c-income: #79d09b;
+  --c-expense: #f59a83;
+  --c-savings: #9dc0f5;
+  --c-debt: #e5be79;
+  --c-warning: #f0c36b;
+  --c-danger: #ff8f84;
+
+  --c-day-tint: color-mix(in oklab, var(--c-accent) 9%, var(--c-base));
+
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.55);
+  --shadow-fab: 0 8px 22px rgb(0 0 0 / 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --dur-press: 1ms;
+    --dur-out: 1ms;
+    --dur-in: 1ms;
+    --dur-move: 1ms;
+    --dur-enter: 1ms;
+    --dur-sheet: 1ms;
+    --dur-count: 1ms;
     --dur-1: 1ms;
     --dur-2: 1ms;
     --dur-3: 1ms;

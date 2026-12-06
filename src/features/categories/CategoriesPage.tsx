@@ -51,7 +51,7 @@ export function CategoriesPage() {
       {sections.map((section) => (
         <section key={section.kind} className="mt-2 first:mt-0">
           <header className="flex items-center justify-between px-1 pb-2">
-            <h2 className="text-[12px] font-medium tracking-[0.02em] text-ink-muted">
+            <h2 className="text-[13px] font-medium tracking-[0.02em] text-ink-muted">
               {section.title}
             </h2>
             <button
@@ -86,8 +86,8 @@ export function CategoriesPage() {
                         {c.emoji}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px]">{c.name}</span>
-                        <span className="block text-[12px] text-ink-faint">
+                        <span className="block truncate text-[16px]">{c.name}</span>
+                        <span className="block text-[13px] text-ink-faint">
                           {n > 0 ? `${n} ${plural(n, 'запись', 'записи', 'записей')}` : 'пока пусто'}
                         </span>
                       </span>
@@ -105,7 +105,7 @@ export function CategoriesPage() {
           <button
             type="button"
             onClick={() => setShowArchive((v) => !v)}
-            className="flex w-full items-center justify-between px-1 pb-2 text-[12px] font-medium text-ink-faint"
+            className="flex w-full items-center justify-between px-1 pb-2 text-[13px] font-medium text-ink-faint"
             aria-expanded={showArchive}
           >
             <span>В архиве · {archived.length}</span>
@@ -126,7 +126,7 @@ export function CategoriesPage() {
                 {archived.map((c) => (
                   <li key={c.id} className="border-b border-line/70 last:border-0">
                     <div className="flex items-center gap-3 px-3.5 py-2.5">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-[15px] opacity-60" aria-hidden>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-[16px] opacity-60" aria-hidden>
                         {c.emoji}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[14px] text-ink-muted">{c.name}</span>
@@ -136,7 +136,7 @@ export function CategoriesPage() {
                           await unarchiveCategory(c.id)
                           toast.show(`«${c.name}» вернулась в список`)
                         }}
-                        className="min-h-11 rounded-full px-2.5 text-[12.5px] font-medium text-accent active:bg-surface-2"
+                        className="min-h-11 rounded-full px-2.5 text-[13px] font-medium text-accent active:bg-surface-2"
                       >
                         Вернуть
                       </button>

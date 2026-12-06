@@ -22,7 +22,7 @@ export function resolveTheme(mode: ThemeMode, prefersDark: boolean): ResolvedThe
 function apply(resolved: ResolvedTheme): void {
   document.documentElement.dataset.theme = resolved
   const meta = document.querySelector('meta[name="theme-color"]:not([media])')
-  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1512' : '#f4f5f1')
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#111712' : '#eff1e8')
 }
 
 export function setThemeMode(mode: ThemeMode): void {

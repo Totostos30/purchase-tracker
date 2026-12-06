@@ -1,18 +1,23 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/onest/index.css';
+@import '@fontsource-variable/unbounded/index.css';
 @import './tokens.css';
 
 /* Пробрасываем CSS-переменные в утилиты Tailwind v4:
-   bg-base, bg-surface, text-ink, border-line и т.д. */
+   bg-base, bg-surface, text-ink, border-line, font-num и т.д. */
 @theme inline {
   --color-base: var(--c-base);
   --color-surface: var(--c-surface);
   --color-surface-2: var(--c-surface-2);
   --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
   --color-ink: var(--c-ink);
   --color-ink-muted: var(--c-ink-muted);
   --color-ink-faint: var(--c-ink-faint);
+  --color-ink-inverse: var(--c-ink-inverse);
   --color-accent: var(--c-accent);
   --color-accent-ink: var(--c-accent-ink);
+  --color-accent-soft: var(--c-accent-soft);
   --color-income: var(--c-income);
   --color-expense: var(--c-expense);
   --color-savings: var(--c-savings);
@@ -37,8 +42,8 @@
   }
 
   html {
-    /* Никакого «резинного» горизонтального скролла */
-    overflow-x: hidden;
+    /* clip, а не hidden: hidden создаёт скролл-контейнер и ломает position: sticky */
+    overflow-x: clip;
     text-size-adjust: 100%;
   }
 
@@ -53,8 +58,8 @@
     background: var(--c-base);
     color: var(--c-ink);
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.45;
+    font-size: 16px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
   }
@@ -67,15 +72,24 @@
     color: inherit;
   }
 
-  /* Крупные цифры сумм — табличные, чтобы столбец не «плясал» */
+  /* Поля ввода строго 16px: иначе WebView зумит при фокусе */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  /* Все суммы. Числа никогда не «пляшут» при обновлении */
   .tnum {
     font-family: var(--font-num);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    letter-spacing: 0;
+    font-weight: 400;
   }
 
   :focus-visible {
-    outline: 2px solid var(--c-accent);
+    outline: 2px solid var(--c-focus);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -88,5 +102,10 @@
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Внутренние отступы экрана — единый «жёлоб» */
+  .gutter {
+    padding-inline: var(--gutter);
   }
 }
