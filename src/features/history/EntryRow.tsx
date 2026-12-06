@@ -5,6 +5,7 @@ import { formatAmount } from '@/lib/money'
 interface EntryRowProps {
   entry: Entry
   category: Category | undefined
+  onPress?: (entry: Entry) => void
 }
 
 /** Куда идут деньги для не-покупок: подпись и цвет */
@@ -34,7 +35,7 @@ function describeKind(entry: Entry): { label: string; className: string; sign: s
  * Покупки — обычным шрифтом, доходы и переводы — цветной подписью,
  * чтобы лента читалась как выписка, а не как набор карточек.
  */
-export function EntryRow({ entry, category }: EntryRowProps) {
+export function EntryRow({ entry, category, onPress }: EntryRowProps) {
   const extra = describeKind(entry)
   const isExpense = entry.kind === 'expense'
 
@@ -45,7 +46,12 @@ export function EntryRow({ entry, category }: EntryRowProps) {
   const subtitle = subtitleParts.join(' · ')
 
   return (
-    <div className="grid w-full grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-2.5">
+    <li>
+      <button
+        type="button"
+        onClick={() => onPress?.(entry)}
+        className="grid w-full grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-x-3 px-3.5 py-2.5 text-left active:bg-surface-2"
+      >
       <span className="tnum pt-[3px] text-[13px] text-ink-faint">{timeOf(entry.createdAt)}</span>
 
       <span className="min-w-0">
@@ -72,6 +78,7 @@ export function EntryRow({ entry, category }: EntryRowProps) {
         {formatAmount(entry.amountCents)}
         <span className="ml-0.5 text-[13px] text-ink-faint">₽</span>
       </span>
-    </div>
+      </button>
+    </li>
   )
 }

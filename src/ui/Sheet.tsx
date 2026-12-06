@@ -8,6 +8,8 @@ interface SheetProps {
   title?: ReactNode
   /** auto — по контенту, full — почти на весь экран */
   size?: 'auto' | 'full'
+  /** Фиксированный низ шита: клавиатура, главная кнопка. Не скроллится. */
+  footer?: ReactNode
   children: ReactNode
 }
 
@@ -15,13 +17,11 @@ const SPRING = { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 } as con
 
 /**
  * Нижний шит (bottom sheet) — основной контейнер для форм на телефоне.
- * Закрывается: тапом по фону, свайпом вниз (достаточно 110px или скорости),
- * кнопкой «назад» браузера и Esc.
+ * Закрывается: тапом по фону, свайвом вниз (110px или скорость), Esc.
  */
-export function Sheet({ open, onClose, title, size = 'auto', children }: SheetProps) {
+export function Sheet({ open, onClose, title, size = 'auto', footer, children }: SheetProps) {
   const reduced = useReducedMotion()
 
-  // Блокируем прокрутку фона, пока шит открыт
   useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
@@ -31,19 +31,13 @@ export function Sheet({ open, onClose, title, size = 'auto', children }: SheetPr
     }
   }, [open])
 
-  // Esc и системная «назад»
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
-    const onPop = () => onClose()
     window.addEventListener('keydown', onKey)
-    window.addEventListener('popstate', onPop)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('popstate', onPop)
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
@@ -55,7 +49,7 @@ export function Sheet({ open, onClose, title, size = 'auto', children }: SheetPr
       {open && (
         <div className="fixed inset-0" style={{ zIndex: 'var(--z-sheet)' }}>
           <motion.div
-            className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
             style={{ zIndex: 'var(--z-sheet-backdrop)' }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -70,8 +64,9 @@ export function Sheet({ open, onClose, title, size = 'auto', children }: SheetPr
             aria-label={typeof title === 'string' ? title : undefined}
             className="absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[22px] bg-surface text-ink shadow-[var(--shadow-sheet)]"
             style={{
-              maxHeight: size === 'full' ? '92dvh' : '88dvh',
-              paddingBottom: 'calc(var(--safe-bottom) + 8px)',
+              zIndex: 'var(--z-sheet)',
+              maxHeight: size === 'full' ? '94dvh' : '88dvh',
+              paddingBottom: footer ? 0 : 'calc(var(--safe-bottom) + 8px)',
             }}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
@@ -88,13 +83,13 @@ export function Sheet({ open, onClose, title, size = 'auto', children }: SheetPr
             </div>
 
             {title !== undefined && (
-              <header className="flex items-center justify-between gap-3 px-5 pt-1 pb-3">
+              <header className="flex items-center justify-between gap-3 px-5 pt-1 pb-2">
                 <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Закрыть"
-                  className="grid size-9 shrink-0 place-items-center rounded-full text-ink-muted transition-colors active:bg-surface-2"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted active:bg-surface-2"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
                     <path d="M6 6l12 12M18 6L6 18" />
@@ -103,7 +98,16 @@ export function Sheet({ open, onClose, title, size = 'auto', children }: SheetPr
               </header>
             )}
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">{children}</div>
+
+            {footer && (
+              <div
+                className="shrink-0 border-t border-line bg-surface px-4 pt-3"
+                style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}
+              >
+                {footer}
+              </div>
+            )}
           </motion.div>
         </div>
       )}

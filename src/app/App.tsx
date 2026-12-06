@@ -9,7 +9,8 @@ import { HistoryPage } from '@/features/history/HistoryPage'
 import { FEATURES, featureById, navItems } from '@/features/registry'
 import { navigate, routePath, useRoute } from '@/lib/router'
 import { Icon } from '@/ui/Icon'
-import { Sheet } from '@/ui/Sheet'
+import { EntryEditor } from '@/features/entries/EntryEditor'
+import { editor, useEditorStore } from '@/features/entries/editorStore'
 import { Toaster } from '@/ui/Toaster'
 
 /** Порог скролла, раньше которого интерфейс не прячется */
@@ -53,19 +54,13 @@ export default function App() {
   const route = useRoute()
   const path = routePath(route)
   const hidden = useHideOnScroll()
+  const editorOpen = useEditorStore((s) => s.open)
   const reduced = useReducedMotion()
-  const [addOpen, setAddOpen] = useState(false)
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [path])
 
-  useEffect(() => {
-    if (!addOpen) return
-    const onPop = () => setAddOpen(false)
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [addOpen])
 
   const page = resolvePage(path)
   const title = page?.title ?? 'Страница не найдена'
@@ -116,15 +111,10 @@ export default function App() {
       </main>
 
       <TabBar currentPath={path} hidden={hidden} />
-      <AddFab hidden={hidden} open={addOpen} onPress={() => setAddOpen((v) => !v)} />
+      <AddFab hidden={hidden} open={editorOpen} onPress={() => (editorOpen ? editor.close() : editor.openCreate())} />
       <Toaster />
 
-      <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Новая покупка">
-        <StubPage
-          title="Форма появится на шаге 2"
-          intro="Здесь будет сумма с кастомной клавиатурой, категория, дата и место. Плюс быстрые шаблоны вроде «Обед 350»."
-        />
-      </Sheet>
+      <EntryEditor />
     </div>
   )
 }

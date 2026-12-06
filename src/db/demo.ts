@@ -75,7 +75,10 @@ export async function seedDemoData(): Promise<void> {
     date: ISODate,
     extra: Partial<Entry> = {},
   ) => {
-    const created = Date.parse(`${date}T12:00:00`) + Math.floor(rand() * 8 * 3600_000)
+    const created = Math.min(
+      Date.parse(`${date}T12:00:00`) + Math.floor(rand() * 8 * 3600_000),
+      Date.now() - 60_000,
+    )
     entries.push({
       id: newId(),
       kind,

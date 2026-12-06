@@ -24,7 +24,7 @@ export function Toaster() {
         {item && (
           <motion.div
             key={item.id}
-            className="pointer-events-auto flex w-full max-w-[420px] items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-[14px] text-base shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)]"
+            className="pointer-events-none flex w-full max-w-[420px] items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-[14px] text-base shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)]"
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
@@ -38,7 +38,7 @@ export function Toaster() {
                   item.action?.onClick()
                   hide()
                 }}
-                className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-semibold text-accent active:opacity-70"
+                className="pointer-events-auto shrink-0 rounded-full px-2.5 py-1 text-[13px] font-semibold text-accent active:opacity-70"
               >
                 {item.action.label}
               </button>

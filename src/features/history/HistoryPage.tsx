@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import type { Category, Entry } from '@/db/types'
+import { editor } from '@/features/entries/editorStore'
 import { EntryRow } from '@/features/history/EntryRow'
 import { useHistoryData } from '@/features/history/useHistoryData'
 import { dayHeading } from '@/lib/date'
@@ -149,7 +150,12 @@ export function HistoryPage() {
 
               <ul className="divide-y divide-line/50">
                 {day.entries.map((entry: Entry) => (
-                  <EntryRow key={entry.id} entry={entry} category={byId.get(entry.categoryId ?? '')} />
+                  <EntryRow
+                    key={entry.id}
+                    entry={entry}
+                    category={byId.get(entry.categoryId ?? '')}
+                    onPress={(e) => editor.openEdit(e)}
+                  />
                 ))}
               </ul>
             </div>
