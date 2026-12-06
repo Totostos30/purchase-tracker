@@ -7,6 +7,8 @@ export interface ReceiptDraft {
   parsed: ParsedReceipt
   fiscal?: Fiscal
   source: 'qr' | 'ocr' | 'manual'
+  /** где распознали текст: в облаке или локально (Tesseract) */
+  engine?: 'cloud' | 'local'
 }
 
 interface ReceiptState {

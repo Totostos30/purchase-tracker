@@ -60,3 +60,6 @@ android/.idea/
 # Сгенерированные артефакты проверки (не в репозитории)
 docs/screens/
 docs/audit/
+
+# ������ ������-OCR: ����������� scripts/fetch-ocr-assets.mjs
+public/tesseract/

@@ -3,13 +3,14 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { prepareImage } from '@/features/receipts/images'
 import { OcrError, recognizeTextWithOcrSpace } from '@/features/receipts/ocr'
 import { parseReceiptText } from '@/features/receipts/parse'
+import { recognizeWithTesseract, tesseractSupported } from '@/features/receipts/tesseract'
 import { decodeQrFromImage, parseFiscalQr } from '@/features/receipts/qr'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { todayISO } from '@/lib/date'
 import { getOcrKey } from '@/lib/settings'
 import { Sheet } from '@/ui/Sheet'
 
-type Stage = 'idle' | 'compress' | 'qr' | 'ocr' | 'done' | 'error'
+type Stage = 'idle' | 'compress' | 'qr' | 'ocr' | 'local' | 'done' | 'error'
 
 /**
  * Скан чека: фото → QR (офлайн, точно) → облачный OCR (если QR нет) →
@@ -24,6 +25,8 @@ export function ReceiptScanSheet() {
   const [stage, setStage] = useState<Stage>('idle')
   const [error, setError] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [progress, setProgress] = useState(0)
+  const [cloudError, setCloudError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const lastFile = useRef<File | null>(null)
   const openRef = useRef(open)
@@ -83,14 +86,47 @@ export function ReceiptScanSheet() {
         return
       }
 
-      setStage('ocr')
-      const text = await recognizeTextWithOcrSpace(prepared.blob, getOcrKey())
+      // 2. Текст: облако (быстро и точно) → Tesseract (локально, без сети)
+      let text = ''
+      let engine: 'cloud' | 'local' = 'cloud'
+
+      const online = navigator.onLine !== false
+      if (online) {
+        setStage('ocr')
+        try {
+          text = await recognizeTextWithOcrSpace(prepared.blob, getOcrKey())
+        } catch (cloudError) {
+          // лимит, сеть или отказ сервиса — пробуем локально
+          if (!tesseractSupported()) throw cloudError
+          setCloudError(cloudError instanceof Error ? cloudError.message : null)
+          text = ''
+        }
+      }
+
+      if (!text) {
+        setStage('local')
+        setProgress(0)
+        text = await recognizeWithTesseract(prepared.blob, setProgress)
+        engine = 'local'
+      }
+
       if (!openRef.current) return
-      setDraft({ photo: prepared.blob, source: 'ocr', parsed: parseReceiptText(text) })
+      setDraft({
+        photo: prepared.blob,
+        source: 'ocr',
+        engine,
+        parsed: parseReceiptText(text),
+      })
       setStage('done')
     } catch (e) {
       setStage('error')
-      setError(e instanceof OcrError ? e.message : 'Не удалось обработать чек. Попробуйте другое фото.')
+      const message =
+        e instanceof OcrError
+          ? e.message
+          : e instanceof Error && /fetch|network|Failed/i.test(e.message)
+            ? 'Нет сети, а локальная модель не готова. Скачайте её в настройках или введите сумму вручную.'
+            : 'Не удалось обработать чек. Попробуйте другое фото или введите сумму вручную.'
+      setError(message)
     }
   }
 
@@ -154,14 +190,21 @@ export function ReceiptScanSheet() {
                 {stage === 'compress' && 'Готовим фото…'}
                 {stage === 'qr' && 'Ищем QR-код на чеке…'}
                 {stage === 'ocr' && 'Распознаём текст, это займёт пару секунд…'}
+                {stage === 'local' &&
+                  `Распознаём на телефоне${progress > 0 ? ` · ${Math.round(progress * 100)}%` : '…'}`}
                 {stage === 'error' && (error ?? 'Что-то пошло не так.')}
               </p>
-              {(stage === 'qr' || stage === 'ocr') && (
+              {stage === 'local' && cloudError && (
+                <p className="mt-1 text-[13px] leading-[1.4] text-ink-muted">
+                  Облако недоступно — работаем без сети. Первый раз понадобится модель ~10 МБ.
+                </p>
+              )}
+              {(stage === 'qr' || stage === 'ocr' || stage === 'local') && (
                 <motion.div
                   className="mt-2 h-1 origin-left rounded-full bg-accent/30"
                   initial={{ scaleX: 0.1 }}
-                  animate={{ scaleX: 0.9 }}
-                  transition={{ duration: 5, ease: 'easeOut' }}
+                  animate={{ scaleX: stage === 'local' ? Math.max(0.05, progress) : 0.9 }}
+                  transition={{ duration: stage === 'local' ? 0.3 : 5, ease: 'easeOut' }}
                 />
               )}
             </motion.div>

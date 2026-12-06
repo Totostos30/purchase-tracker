@@ -47,6 +47,23 @@ await dialog.getByPlaceholder('Пятёрочка, кафе, метро…').fil
 await dialog.getByRole('button', { name: /^Добавить/ }).click()
 await page.waitForTimeout(800)
 
+// ─── Прогреваем модель локального OCR, пока есть сеть ────────────────────
+await page.goto(`${base}/#/settings`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(500)
+const warm = page.getByRole('button', { name: /Скачать модель/ })
+let warmed = false
+if ((await warm.count()) > 0) {
+  await warm.first().click()
+  const ready = page.getByRole('button', { name: /Модель готова/ })
+  await ready.waitFor({ state: 'visible', timeout: 240_000 }).catch(() => {})
+  warmed = (await ready.count()) > 0
+}
+check('модель локального OCR скачалась', warmed)
+
+// возвращаемся в историю, чтобы офлайн-проверка началась с ленты
+await page.goto(`${base}/#/`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(600)
+
 // ─── Уходим в офлайн ─────────────────────────────────────────────────────
 await context.setOffline(true)
 await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {})
@@ -69,6 +86,27 @@ if (fabVisible) {
   await page.waitForTimeout(900)
   const after = await page.locator('main').innerText()
   check('покупка добавляется без сети', after.includes('Покупка без сети'))
+}
+
+// Офлайн-OCR: чек распознаётся локальной моделью, без сети
+await page.goto(`${base}/#/`, { waitUntil: 'domcontentloaded' })
+await page.waitForTimeout(800)
+const fab2 = page.getByRole('button', { name: 'Добавить покупку' })
+if ((await fab2.count()) > 0) {
+  await fab2.click()
+  await page.waitForTimeout(400)
+  await page.getByRole('dialog').getByRole('button', { name: /Скан чека/ }).click()
+  await page.waitForTimeout(400)
+  await page.getByRole('dialog').locator('input[type=file]').setInputFiles('samples/synthetic/simple-receipt.png')
+
+  const offlineReview = page.getByRole('dialog', { name: /Проверьте чек|Чек по QR/ })
+  await offlineReview.waitFor({ state: 'visible', timeout: 240_000 }).catch(() => {})
+  const ocrWorked = (await offlineReview.count()) > 0
+  check('чек распознаётся без сети', ocrWorked)
+  if (ocrWorked) {
+    const value = await offlineReview.locator('input').first().inputValue()
+    check('сумма распознана офлайн', value.replace(/\s/g, '') === '310,05', value)
+  }
 }
 
 // Шрифты и иконка QR-библиотеки в кэше

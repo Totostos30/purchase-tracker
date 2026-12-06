@@ -20,7 +20,11 @@
     "e2e:audit": "node scripts/e2e-audit.mjs",
     "e2e:ocr": "node scripts/e2e-ocr.mjs",
     "e2e:offline": "node scripts/e2e-offline.mjs",
-    "samples:receipt": "node scripts/make-synthetic-receipt.mjs"
+    "samples:receipt": "node scripts/make-synthetic-receipt.mjs",
+    "predev": "node scripts/fetch-ocr-assets.mjs",
+    "prebuild": "node scripts/fetch-ocr-assets.mjs",
+    "ocr:assets": "node scripts/fetch-ocr-assets.mjs",
+    "e2e:local-ocr": "node scripts/e2e-local-ocr.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",
@@ -30,6 +34,7 @@
     "motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "zustand": "^5.1.0",
     "zxing-wasm": "^3.1.8"
   },

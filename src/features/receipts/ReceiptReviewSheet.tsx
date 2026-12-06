@@ -159,6 +159,12 @@ export function ReceiptReviewSheet() {
     >
       {draft && (
         <div className="pb-2">
+          {draft.engine === 'local' && (
+            <p className="mb-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
+              Распознано на телефоне: фото никуда не отправлялось.
+            </p>
+          )}
+
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
             <label className="block">
               <span className="text-[13px] text-ink-muted">Итог чека</span>
@@ -174,8 +180,7 @@ export function ReceiptReviewSheet() {
           </div>
 
           <label className="mt-3 block">
-            <span className="text-[13px] text-ink-muted">Где</span>
-            <input
+            <span className="text-[13px] text-ink-muted">Где</span>            <input
               value={place}
               onChange={(e) => setPlace(e.target.value.slice(0, 40))}
               placeholder="Пятёрочка, Магнит…"

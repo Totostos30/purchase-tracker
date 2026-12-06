@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { DevPanel } from '@/app/DevPanel'
 import { useFeatureStore } from '@/features/settings/featureStore'
+import { tesseractSupported, warmUpTesseract } from '@/features/receipts/tesseract'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
 import { getOcrKey, setOcrKey, usingDemoOcrKey } from '@/lib/settings'
@@ -27,6 +28,8 @@ export function SettingsPage() {
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
   const [ocrKey, setOcrKeyState] = useState(getOcrKey())
   const [busy, setBusy] = useState(false)
+  const [warm, setWarm] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
+  const [warmProgress, setWarmProgress] = useState(0)
   const disabled = useFeatureStore((s) => s.disabled)
   const toggle = useFeatureStore((s) => s.toggle)
 
@@ -157,6 +160,39 @@ export function SettingsPage() {
               ? 'Сейчас демо-ключ: он работает, но часто упирается в лимит. Свой бесплатный ключ — на ocr.space.'
               : 'Свой ключ. Бесплатный тариф — 25 000 распознаваний в месяц.'}
           </p>
+
+          <div className="mt-3 border-t border-line/70 pt-3">
+            <p className="text-[13px] text-ink-muted">Офлайн-распознавание</p>
+            <p className="mt-1 text-[13px] leading-[1.45] text-ink-faint">
+              Модель ~10 МБ. После загрузки чек распознаётся без интернета, и фото никуда не уходит.
+              {!tesseractSupported() && ' Этот браузер так не умеет.'}
+            </p>
+            <button
+              type="button"
+              disabled={warm === 'loading' || !tesseractSupported()}
+              onClick={async () => {
+                setWarm('loading')
+                setWarmProgress(0)
+                try {
+                  await warmUpTesseract(setWarmProgress)
+                  setWarm('done')
+                  toast.show('Модель готова: можно распознавать без сети')
+                } catch {
+                  setWarm('error')
+                  toast.show('Не удалось скачать модель. Проверьте интернет.')
+                }
+              }}
+              className="mt-2 min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink disabled:opacity-50"
+            >
+              {warm === 'loading'
+                ? `Скачиваем · ${Math.round(warmProgress * 100)}%`
+                : warm === 'done'
+                  ? 'Модель готова'
+                  : warm === 'error'
+                    ? 'Повторить загрузку'
+                    : 'Скачать модель'}
+            </button>
+          </div>
         </div>
       </section>
 
