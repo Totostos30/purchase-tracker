@@ -2,8 +2,43 @@ import { describe, expect, it } from 'vitest'
 import magnitOcr from './__fixtures__/ocr-magnit.txt?raw'
 import pyaterochkaVat from './__fixtures__/ocr-pyaterochka-vat.txt?raw'
 import pyaterochkaColumns from './__fixtures__/ocr-pyaterochka-columns.txt?raw'
+import pyaterochkaSplit from './__fixtures__/ocr-pyaterochka-split.txt?raw'
 import { extractFiscal, normalizeText, parseReceiptText } from './parse'
 import { parseFiscalQr } from './qr'
+
+describe('реальный OCR с телефона: каждое число отдельной строкой', () => {
+  const parsed = parseReceiptText(pyaterochkaSplit)
+
+  it('разбирает все 9 позиций', () => {
+    expect(parsed.items).toHaveLength(9)
+  })
+
+  it('итог берётся из ИТОГ, а не из мусорной строки «ИТОГА 1449.65»', () => {
+    expect(parsed.totalCents).toBe(21576)
+  })
+
+  it('сумма позиций близка к итогу (в самом тексте есть ошибки OCR)', () => {
+    const sum = parsed.items.reduce((acc, item) => acc + item.sumCents, 0)
+    expect(Math.abs(sum - 21576)).toBeLessThan(100)
+  })
+
+  it('цена берётся из столбца «Цена», количество — из «0.950кГ»', () => {
+    const apple = parsed.items.find((item) => /Яблоко/i.test(item.name))
+    expect(apple?.qty).toBe(0.95)
+    expect(apple?.unitCents).toBe(3567)
+    expect(apple?.sumCents).toBe(3399)
+  })
+
+  it('пакет за 0,09 ₽ и хлеб на месте', () => {
+    expect(parsed.items.find((item) => /Пакет/i.test(item.name))?.sumCents).toBe(9)
+    expect(parsed.items.find((item) => /тост/i.test(item.name))?.sumCents).toBe(5959)
+  })
+
+  it('магазин найден, жалобы на позиции нет', () => {
+    expect(parsed.merchant).toBe('Пятёрочка')
+    expect(parsed.warnings.some((w) => /Позиции не распознаны/.test(w))).toBe(false)
+  })
+})
 
 describe('тот же чек, но OCR отдал колонками (названия отдельно от чисел)', () => {
   const parsed = parseReceiptText(pyaterochkaColumns)

@@ -9,7 +9,7 @@ import { todayISO } from '@/lib/date'
  *  2) «колоночная»: название строкой, ниже цена, цена со скидкой, количество, сумма.
  */
 
-const NUM = String.raw`\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2}`
+const NUM = String.raw`\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2}(?!\d)`
 const money = (s: string): number =>
   Math.round(
     Number.parseFloat(s.replace(/[ \u00a0]/g, '').replace(',', '.').replace(/\*/g, '')) * 100,
@@ -92,71 +92,78 @@ export function normalizeText(raw: string): string {
     .replace(/(\d)\s*,\s+(\d{2})(?!\d)/g, '$1,$2')
 }
 
+interface TotalCandidate {
+  value: number
+  priority: number
+  index: number
+}
+
 /**
- * Сумма чека. Смотрим построчно: ключевое слово может стоять в начале строки,
- * в середине («Округление: 0.00 Итог 1165.08») или отдельной строкой над числом.
- * Из чисел на строке берём ПЕРВОЕ после ключевого слова — иначе «БЕЗНАЛИЧНЫМИ 1165.08
- * Сдача: 0.00» вернуло бы сдачу.
+ * Кандидаты на итог чека. Ключевое слово может стоять в начале строки,
+ * в середине («Округление: 0.00 Итог 1165.08») или отдельной строкой,
+ * а число — на следующей строке (OCR иногда печатает каждое число отдельно).
+ * Из чисел на строке берём ПЕРВОЕ после ключевого слова — иначе
+ * «БЕЗНАЛИЧНЫМИ 1165.08 Сдача: 0.00» вернуло бы сдачу.
  */
-function pickTotal(text: string): number | undefined {
+function collectTotalCandidates(text: string): TotalCandidate[] {
   const lines = text.split('\n')
   const keyword = String.raw`(итог|подытог|под\s?ытог|к\s*оплате|сумма без скидки|безналичными|наличными)`
   const inline = new RegExp(`${keyword}[^\\d\\n]{0,14}(${NUM})`, 'gi')
   const standalone = /^\s*(итог|подытог|к\s*оплате|безналичными|наличными)\s*[:.]?\s*$/i
 
-  let best: { value: number; priority: number; index: number } | undefined
+  const priorityOf = (word: string) => {
+    const w = word.toLowerCase()
+    if (w.startsWith('итог') || w.startsWith('подытог') || w.startsWith('под ытог')) return 3
+    if (w.includes('оплате')) return 3
+    if (w.includes('без скидки')) return 2
+    return 1
+  }
 
-  const consider = (value: number, priority: number, index: number) => {
-    if (!(value > 0)) return
-    if (!best || priority > best.priority || (priority === best.priority && index >= best.index)) {
-      best = { value, priority, index }
-    }
+  const out: TotalCandidate[] = []
+  const add = (value: number, priority: number, index: number) => {
+    if (value > 0) out.push({ value, priority, index })
   }
 
   lines.forEach((line, index) => {
-    const priorityOf = (word: string) => {
-      const w = word.toLowerCase()
-      if (w.startsWith('итог') || w.startsWith('подытог') || w.startsWith('под ытог')) return 3
-      if (w.includes('оплате')) return 3
-      if (w.includes('без скидки')) return 2
-      return 1
-    }
-
     for (const match of line.matchAll(inline)) {
-      consider(money(match[2]!), priorityOf(match[1]!), index)
+      add(money(match[2]!), priorityOf(match[1]!), index)
     }
 
-    if (standalone.test(line)) {
-      const next = lines[index + 1]?.trim()
-      if (next && AMOUNT_ONLY.test(next)) consider(money(next), 3, index)
+    if (!standalone.test(line)) return
+    // число может оказаться на 1–3 строки ниже: «ИТОГ», «ПОДЫТОГ :», «215.76»
+    for (let step = 1; step <= 3; step++) {
+      const next = lines[index + step]?.trim()
+      if (!next) continue
+      if (AMOUNT_ONLY.test(next)) {
+        add(money(next), 3, index)
+        break
+      }
+      if (/[А-Яа-яЁёA-Za-z]{2}/.test(next)) break
     }
   })
 
-  if (best) return best.value
-
-  // Совсем плохой случай: итог и оплата напечатаны в конце столбцом.
-  // Тогда берём самое частое число среди последних числовых строк — это обычно ИТОГ/ОПЛАТА.
-  const tailAmounts = lines
-    .filter((l) => AMOUNT_ONLY.test(l.trim()))
+  // Запасной вариант: в конце чека итог и оплата напечатаны столбцом.
+  // Берём самое частое число среди последних числовых строк.
+  const tail = lines
+    .filter((line) => AMOUNT_ONLY.test(line.trim()))
     .slice(-8)
-    .map((l) => money(l.trim()))
-  if (tailAmounts.length >= 2) {
+    .map((line) => money(line.trim()))
+  if (tail.length >= 2) {
     const counts = new Map<number, number>()
-    for (const value of tailAmounts) counts.set(value, (counts.get(value) ?? 0) + 1)
-    let bestValue: number | undefined
-    let bestCount = 1
-    for (const [value, count] of counts) {
-      if (count >= bestCount) {
-        bestValue = value
-        bestCount = count
+    for (const value of tail) counts.set(value, (counts.get(value) ?? 0) + 1)
+    let value: number | undefined
+    let count = 1
+    for (const [candidate, hits] of counts) {
+      if (hits >= count) {
+        value = candidate
+        count = hits
       }
     }
-    if (bestValue && bestCount >= 2) return bestValue
+    if (value && count >= 2) add(value, 0, lines.length)
   }
 
-  return undefined
+  return out
 }
-
 /** Магазин: известные сети, затем «Магазин X», затем первая человеческая строка */
 function detectMerchant(lines: string[]): string | undefined {
   const joined = lines.join('\n').toLowerCase()
@@ -402,6 +409,8 @@ export function parseQtyPriceItems(lines: string[]): ParsedItem[] {
 const VAT_LINE = /^НДС\s*\d{1,2}\s*%/i
 /** Количество с единицей: «1ШТ», «0.950КГ», «1,620КГ» */
 const QTY_UNIT = /(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:ШТ|КГ|ГР|Г|Л|МЛ|УП|ПАЧ)\.?/i
+/** Строка целиком из количества: «1Шт», «0.950кГ» */
+const QTY_TOKEN = /^\d{1,3}(?:[.,]\d{1,3})?\s*(?:ШТ|КГ|ГР|Г|Л|МЛ|УП|ПАЧ)\.?$/i
 
 /**
  * Позиция, у которой числа стоят на отдельной строке с НДС.
@@ -418,12 +427,18 @@ function parseVatItem(name: string, line: string): ParsedItem | null {
   const qty = qtyMatch ? Number.parseFloat(qtyMatch[1]!.replace(',', '.')) : 1
   if (!(qty > 0) || qty > 100) return null
 
-  const unit = Math.round(sum / qty)
-  // если в строке есть колонка «цена», она должна совпадать с суммой/кол-вом
-  let confidence = 0.85
-  const priceColumn = values.length >= 4 ? values[values.length - 2] : undefined
-  if (priceColumn !== undefined && Math.abs(priceColumn - unit) <= Math.max(2, unit * 0.02)) {
-    confidence = 0.95
+  let unit = Math.round(sum / qty)
+  let confidence = 0.8
+
+  // Колонка «Цена» точнее, чем сумма/количество (OCR иногда путает цифру в итоге):
+  // если она близка к расчётной, показываем именно её
+  const priceColumn = values.length >= 2 ? values[values.length - 2] : undefined
+  if (priceColumn !== undefined && priceColumn > 0) {
+    const tolerance = Math.max(3, unit * 0.05)
+    if (Math.abs(priceColumn - unit) <= tolerance) {
+      unit = priceColumn
+      confidence = 0.95
+    }
   }
 
   const cleanName = name.replace(/[*\s]+$/g, '').trim()
@@ -478,12 +493,76 @@ export function parseVatBlocks(lines: string[]): ParsedItem[] {
   return items
 }
 
+/**
+ * Пятая вёрстка, которую отдаёт OCR с телефона: каждое число — отдельной строкой.
+ *   Яблоко сезонное 1кг
+ *   НДС 10%
+ *   112.99
+ *   77.32
+ *   35.67
+ *   0.950кГ
+ *   33.99
+ * Название берём из предыдущей строки, числа — из строк подряд после НДС,
+ * последнее число — итого по позиции (после всех скидок).
+ */
+export function parseVatSplitLines(lines: string[]): ParsedItem[] {
+  const items: ParsedItem[] = []
+
+  const push = (item: ParsedItem) => {
+    const prev = items[items.length - 1]
+    if (prev && prev.name === item.name && prev.sumCents === item.sumCents) return
+    items.push(item)
+  }
+
+  const nameBefore = (index: number): string | null => {
+    for (let k = index - 1; k >= Math.max(0, index - 3); k--) {
+      const prev = lines[k]!.trim()
+      if (!prev) continue
+      if (!HAS_WORD.test(prev)) return null
+      if (SKIP_WORDS.test(prev) || HEADER_RE.test(prev)) return null
+      if (AMOUNT_ONLY.test(prev) || QTY_TOKEN.test(prev)) return null
+      const trailing = prev.match(new RegExp(`(${NUM})\\s*$`))
+      const name = (trailing ? prev.slice(0, trailing.index) : prev).trim()
+      return name.length >= 3 && name.length <= 70 ? name : null
+    }
+    return null
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim()
+    if (!VAT_LINE.test(line)) continue
+
+    const inline = [...line.matchAll(new RegExp(NUM, 'g'))].map((m) => m[0])
+    let numbers = inline
+    if (numbers.length < 2) {
+      numbers = []
+      for (let j = i + 1; j < lines.length; j++) {
+        const next = lines[j]!.trim()
+        if (!next) continue
+        if (AMOUNT_ONLY.test(next) || QTY_TOKEN.test(next)) {
+          numbers.push(next)
+          continue
+        }
+        break
+      }
+    }
+    if (numbers.length < 2) continue
+
+    const name = nameBefore(i)
+    if (!name) continue
+
+    const parsed = parseVatItem(name, numbers.join(' '))
+    if (parsed) push(parsed)
+  }
+
+  return items
+}
 export function parseReceiptText(rawText: string): ParsedReceipt {
   const text = normalizeText(rawText)
   const lines = text.split('\n')
   const warnings: string[] = []
 
-  const totalCents = pickTotal(text)
+  const totalCandidates = collectTotalCandidates(text)
   const dateMatch = text.match(DATE_RE)
   let date: string | undefined
   if (dateMatch) {
@@ -495,24 +574,48 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
 
   const merchant = detectMerchant(lines)
 
-  // Четыре типа вёрстки — берём ту, что ближе к итогу, а при равенстве — где больше позиций
-  const candidates = [
+  // Пять типов вёрстки и несколько кандидатов на итог: выбираем ПАРУ
+  // «список позиций + итог», у которой сумма позиций ближе всего к итогу.
+  const lists = [
     parseLineItems(lines),
     parseColumnItems(lines),
     parseQtyPriceItems(lines),
     parseVatBlocks(lines),
-  ]
+    parseVatSplitLines(lines),
+  ].filter((list) => list.length > 0)
+
   const sumOf = (list: ParsedItem[]) => list.reduce((s, item) => s + item.sumCents, 0)
-  const target = totalCents ?? 0
-  const scored = candidates
-    .filter((list) => list.length > 0)
-    .map((list) => ({
-      list,
-      diff: target ? Math.abs(sumOf(list) - target) : 0,
-      count: list.length,
-    }))
-  scored.sort((a, b) => (target ? a.diff - b.diff || b.count - a.count : b.count - a.count))
-  const items = scored[0]?.list ?? []
+
+  let items: ParsedItem[] = []
+  let totalCents: number | undefined
+
+  if (lists.length > 0) {
+    let best: { list: ParsedItem[]; total?: number; diff: number; count: number; index: number } | null = null
+    const options: { total?: number; index: number }[] =
+      totalCandidates.length > 0
+        ? totalCandidates.map((candidate) => ({ total: candidate.value, index: candidate.index }))
+        : [{ total: undefined, index: -1 }]
+
+    for (const list of lists) {
+      const sum = sumOf(list)
+      for (const option of options) {
+        const diff =
+          option.total === undefined ? Number.POSITIVE_INFINITY : Math.abs(sum - option.total)
+        const better =
+          !best ||
+          diff < best.diff ||
+          (diff === best.diff &&
+            (list.length > best.count || (list.length === best.count && option.index > best.index)))
+        if (better) {
+          best = { list, total: option.total, diff, count: list.length, index: option.index }
+        }
+      }
+    }
+    items = best!.list
+    totalCents = best!.total
+  } else {
+    totalCents = [...totalCandidates].sort((a, b) => b.priority - a.priority || b.index - a.index)[0]?.value
+  }
 
   const itemsSum = sumOf(items)
 
