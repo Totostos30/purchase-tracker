@@ -91,7 +91,7 @@ function collectTotalCandidates(text: string): TotalCandidate[] {
   const lines = text.split('\n')
   const keyword = String.raw`(итог|подытог|под\s?ытог|к\s*оплате|сумма без скидки|безналичными|наличными)`
   const inline = new RegExp(`${keyword}[^\\d\\n]{0,14}(${NUM})`, 'gi')
-  const standalone = /^\s*(итог|подытог|к\s*оплате|безналичными|наличными)\s*[:.]?\s*$/i
+  const standalone = /^\s*(итог|подытог|к\s*оплате|безналичными|наличными)[\s:.]*$/i
 
   const priorityOf = (word: string) => {
     const w = word.toLowerCase()
@@ -101,6 +101,7 @@ function collectTotalCandidates(text: string): TotalCandidate[] {
     return 1
   }
 
+  const rrn = new RegExp(`(${NUM})\\s*RRN`, 'gi')
   const out: TotalCandidate[] = []
   const add = (value: number, priority: number, index: number) => {
     if (value > 0) out.push({ value, priority, index })
@@ -109,6 +110,10 @@ function collectTotalCandidates(text: string): TotalCandidate[] {
   lines.forEach((line, index) => {
     for (const match of line.matchAll(inline)) {
       add(money(match[2]!), priorityOf(match[1]!), index)
+    }
+    // «59.99 RRN 634085884540» — сумма оплаты рядом с RRN
+    for (const match of line.matchAll(rrn)) {
+      add(money(match[1]!), 3, index)
     }
 
     if (!standalone.test(line)) return
@@ -357,6 +362,54 @@ export function parseQtyPriceItems(lines: string[]): ParsedItem[] {
     sumCents: sums[i] ?? Math.round(pair.qty * pair.unitCents),
     confidence: names[i] ? 0.8 : 0.5,
   }))
+}
+
+
+/**
+ * Вёрстка «код товара + название» и строкой ниже «1.000ШТ*59.99 =59.99»:
+ *   50496 БУМАГА ТУАЛЕТ. "ВЕЙРО" ДОМАШНЯЯ 2СЛ 4
+ *   1.000ШТ*59.99 =59.99
+ * Количество с единицей, знак умножения и сумма после «=».
+ */
+export function parseUnitPriceLines(lines: string[]): ParsedItem[] {
+  const unitPriceRe = /^(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:ШТ|КГ|ГР|Г|Л|МЛ|УП|ПАЧ)\.?\s*[*×x]\s*(\d{1,6}[.,]\d{2})(?:\s*=\s*(\d{1,6}[.,]\d{2}))?$/i
+  const items: ParsedItem[] = []
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim()
+    const m = line.match(unitPriceRe)
+    if (!m) continue
+
+    const qty = Number.parseFloat(m[1]!.replace(',', '.'))
+    if (!(qty > 0) || qty > 100) continue
+    const unitCents = money(m[2]!)
+    const sumCents = m[3] ? money(m[3]) : Math.round(qty * unitCents)
+    if (sumCents <= 0) continue
+
+    // название — предыдущая «человеческая» строка, без кода товара в начале
+    let name = ''
+    for (let k = i - 1; k >= Math.max(0, i - 3); k--) {
+      const prev = lines[k]!.trim()
+      if (!prev) continue
+      if (!HAS_WORD.test(prev) || SKIP_WORDS.test(prev) || HEADER_RE.test(prev)) break
+      if (AMOUNT_ONLY.test(prev) || QTY_ONLY.test(prev)) continue
+      name = prev.replace(/^\d{4,6}\s+/, '').replace(/[*\s]+$/g, '').trim()
+      break
+    }
+    if (name.length < 4) continue
+
+    items.push({
+      name,
+      qty,
+      unitCents,
+      sumCents,
+      confidence: m[3] ? 0.95 : 0.85,
+      _prices: [unitCents, sumCents],
+      _qtys: [qty],
+    })
+  }
+
+  return items
 }
 
 /** Строка с НДС и числами позиции: «НДС 10% 39.99 16.10 23.89 1ШТ 23.89» */
@@ -619,6 +672,7 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
     parseQtyPriceItems(lines),
     parseVatBlocks(lines),
     parseVatSplitLines(lines),
+    parseUnitPriceLines(lines),
   ]
     .filter((list) => list.length > 0)
     .map((list) => applyTotalsColumn(list, lines, totalCandidates))

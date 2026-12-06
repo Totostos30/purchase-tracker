@@ -4,6 +4,8 @@ import pyaterochkaVat from './__fixtures__/ocr-pyaterochka-vat.txt?raw'
 import pyaterochkaColumns from './__fixtures__/ocr-pyaterochka-columns.txt?raw'
 import pyaterochkaSplit from './__fixtures__/ocr-pyaterochka-split.txt?raw'
 import pyaterochkaTotalsColumn from './__fixtures__/ocr-pyaterochka-totals-column.txt?raw'
+import progressOne from './__fixtures__/ocr-progress-1item.txt?raw'
+import progressThree from './__fixtures__/ocr-progress-3items.txt?raw'
 import { extractFiscal, normalizeText, parseReceiptText } from './parse'
 
 describe('реальный OCR с телефона: каждое число отдельной строкой', () => {
@@ -257,5 +259,37 @@ describe('колонка «Итого» уехала в конец чека от
     const cabbage = parsed.items.find((item) => /КапУста|Капуста/i.test(item.name))
     expect(cabbage?.qty).toBe(1.62)
     expect(cabbage?.sumCents).toBe(2600)
+  })
+})
+
+describe('чек «ПРОГРЕСС»: код товара, «1.000ШТ*59.99 =59.99»', () => {
+  const single = parseReceiptText(progressOne)
+
+  it('находит единственную позицию и отбрасывает код товара', () => {
+    expect(single.items).toHaveLength(1)
+    const item = single.items[0]!
+    expect(item.name).toContain('БУМАГА ТУАЛЕТ')
+    expect(item.name.startsWith('50496')).toBe(false)
+    expect(item.qty).toBe(1)
+    expect(item.unitCents).toBe(5999)
+    expect(item.sumCents).toBe(5999)
+  })
+
+  it('итог берётся из строки с RRN, когда после «ИТОГ:.....» числа нет', () => {
+    expect(single.totalCents).toBe(5999)
+  })
+
+  it('дата из подвала чека', () => {
+    expect(single.date).toBe('2026-12-06')
+  })
+
+  it('несколько позиций: количество и суммы по знаку «=»', () => {
+    const multi = parseReceiptText(progressThree)
+    expect(multi.items).toHaveLength(3)
+    expect(multi.items.map((item) => item.sumCents)).toEqual([5999, 9100, 7990])
+    expect(multi.items[1]?.qty).toBe(2)
+    expect(multi.items[1]?.unitCents).toBe(4550)
+    expect(multi.items.reduce((sum, item) => sum + item.sumCents, 0)).toBe(23089)
+    expect(multi.totalCents).toBe(23089)
   })
 })
