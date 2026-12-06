@@ -38,12 +38,19 @@ export function SettingsPage() {
   const [warmProgress, setWarmProgress] = useState(0)
   /** Состояние модели читаем из кэша/флага, а не держим только в компоненте */
   const [modelReady, setModelReady] = useState(false)
+  const [standalone, setStandalone] = useState(false)
+  const [hasServiceWorker, setHasServiceWorker] = useState(false)
   const ready = modelReady || warm === 'done'
   const [photoFolder, setPhotoFolder] = useState<string | null>(null)
 
   useEffect(() => {
     void photoFolderName().then(setPhotoFolder)
     void isOcrModelReady().then(setModelReady)
+    setStandalone(
+      window.matchMedia('(display-mode: standalone)').matches ||
+        Boolean((navigator as unknown as { standalone?: boolean }).standalone),
+    )
+    setHasServiceWorker('serviceWorker' in navigator)
   }, [])
   const disabled = useFeatureStore((s) => s.disabled)
   const toggle = useFeatureStore((s) => s.toggle)
@@ -349,9 +356,39 @@ export function SettingsPage() {
 
       {showDevTools() && <DevPanel />}
 
-      <p className="mt-6 text-center text-[13px] text-ink-faint">
-        Учёт покупок · данные не покидают устройство
-      </p>
+      <section className="mt-6 text-center">
+        <p className="text-[13px] text-ink-muted">
+          Версия {__APP_VERSION__} · сборка {__BUILD_COMMIT__}
+        </p>
+        <p className="mt-0.5 text-[13px] leading-[1.45] text-ink-faint">
+          {new Date(__BUILD_TIME__).toLocaleString('ru-RU', {
+            day: 'numeric',
+            month: 'long',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+          {standalone ? ' · установлено как приложение' : ' · открыто в браузере'}
+        </p>
+        {hasServiceWorker && (
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const registration = await navigator.serviceWorker.getRegistration()
+                await registration?.update()
+                toast.show('Проверяю обновление…')
+                setTimeout(() => window.location.reload(), 1500)
+              } catch {
+                toast.show('Не удалось проверить обновление')
+              }
+            }}
+            className="mt-3 min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+          >
+            Проверить обновление
+          </button>
+        )}
+        <p className="mt-2 text-[13px] text-ink-faint">Данные не покидают устройство</p>
+      </section>
     </div>
   )
 }
