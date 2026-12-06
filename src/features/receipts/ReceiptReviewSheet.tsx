@@ -6,7 +6,7 @@ import type { Category, Receipt, ReceiptItem } from '@/db/types'
 import { guessCategoryId } from '@/features/receipts/dictionary'
 import { downloadPhoto, sharePhoto } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
-import { buildEntries, clampSplit, MAX_SPLIT, shareCents, totalsOf, type DraftItem } from '@/features/receipts/split'
+import { buildEntries, clampSplit, isIncluded, MAX_SPLIT, shareCents, totalsOf, type DraftItem } from '@/features/receipts/split'
 import { todayISO } from '@/lib/date'
 import { newId } from '@/lib/ids'
 import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
@@ -36,6 +36,8 @@ export function ReceiptReviewSheet() {
   const [singleAmount, setSingleAmount] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  /** у какой позиции открыт список категорий */
+  const [openCategory, setOpenCategory] = useState<number | null>(null)
   const savingRef = useRef(false)
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export function ReceiptReviewSheet() {
   const hasItems = items.length > 0
   const totals = totalsOf(items)
   const receiptTotal = draft?.parsed.totalCents
-  const splitAny = items.some((item) => item.split > 1)
+  const splitAny = items.some((item) => item.split > 1 && isIncluded(item))
 
   // Итог чека нужен только для сверки: если расходится — предупреждаем
   const mismatchCents =
@@ -72,7 +74,7 @@ export function ReceiptReviewSheet() {
   const mismatch = mismatchCents > Math.max(100, Math.round((receiptTotal ?? 0) * 0.01))
 
   const singleCents = parseMoneyInput(singleAmount)
-  const canSave = hasItems ? true : singleCents !== null && singleCents > 0
+  const canSave = hasItems ? totals.includedCount > 0 : singleCents !== null && singleCents > 0
 
   function setItemSplit(index: number, split: number) {
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, split: clampSplit(split) } : item)))
@@ -84,6 +86,11 @@ export function ReceiptReviewSheet() {
 
   function setItemCategory(index: number, categoryId: string) {
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, categoryId } : item)))
+  }
+
+  /** Вычеркнуть позицию из чека: куплено другому человеку, деньги вернут переводом */
+  function setItemIncluded(index: number, included: boolean) {
+    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, included } : item)))
   }
 
   async function save() {
@@ -202,7 +209,7 @@ export function ReceiptReviewSheet() {
             disabled={!canSave || saving}
             className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
-            {hasItems ? `Сохранить ${items.length} ${plural(items.length)}` : 'Сохранить покупку'}
+            {hasItems ? `Сохранить ${totals.includedCount} ${plural(totals.includedCount)}` : 'Сохранить покупку'}
             <span className="tnum opacity-90">
               {formatMoney(hasItems ? totals.shareCents : (singleCents ?? 0))}
             </span>
@@ -256,6 +263,13 @@ export function ReceiptReviewSheet() {
                     {mismatch ? ` · расходится на ${formatMoney(mismatchCents)}` : ' · сходится'}
                   </>
                 ) : null}
+                {totals.excludedCents > 0 && ` · исключено: ${formatMoney(totals.excludedCents)}`}
+                {(totals.excludedCents > 0 || splitAny) && (
+                  <>
+                    {' '}
+                    · сохраним: <span className="tnum">{formatMoney(totals.shareCents)}</span>
+                  </>
+                )}
               </div>
 
               {/* Поделить всё сразу */}
@@ -283,24 +297,35 @@ export function ReceiptReviewSheet() {
               <ul className="mt-3 space-y-2">
                 {items.map((item, index) => {
                   const category = categoryById.get(item.categoryId ?? '')
+                  const included = isIncluded(item)
                   return (
-                    <li key={`${item.name}-${index}`} className="rounded-[var(--r-sm)] bg-base px-3 py-2.5">
+                    <li
+                      key={`${item.name}-${index}`}
+                      className={`rounded-[var(--r-sm)] bg-base px-3 py-2.5 ${included ? '' : 'opacity-55'}`}
+                    >
                       <div className="flex items-start gap-2">
-                        <span className="mt-0.5 shrink-0 text-[15px]" aria-hidden>
+                        <button
+                          type="button"
+                          onClick={() => setOpenCategory(openCategory === index ? null : index)}
+                          className="mt-0.5 grid size-11 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-[16px] active:opacity-80"
+                          aria-label={`Категория позиции: ${item.name}`}
+                          aria-expanded={openCategory === index}
+                        >
                           {category?.emoji ?? '•'}
-                        </span>
+                        </button>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[15px] leading-snug">{item.name}</p>
+                          <p className={`text-[15px] leading-snug ${included ? '' : 'line-through'}`}>{item.name}</p>
                           <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">
                             {item.qty !== 1 ? `${formatQty(item.qty)} × ${formatAmount(item.unitCents)} · ` : ''}
                             {category?.name ?? 'Без категории'}
+                            {!included && ' · не сохраняем'}
                           </p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className={`tnum text-[15px] ${item.split > 1 ? 'text-ink-faint line-through' : 'text-ink'}`}>
+                          <p className={`tnum text-[15px] ${item.split > 1 || !included ? 'text-ink-faint line-through' : 'text-ink'}`}>
                             {formatAmount(item.sumCents)} ₽
                           </p>
-                          {item.split > 1 && (
+                          {included && item.split > 1 && (
                             <p className="tnum text-[15px] text-accent">{formatAmount(shareCents(item.sumCents, item.split))} ₽</p>
                           )}
                         </div>
@@ -314,26 +339,55 @@ export function ReceiptReviewSheet() {
                             type="button"
                             onClick={() => setItemSplit(index, n)}
                             aria-pressed={item.split === n}
+                            disabled={!included}
                             aria-label={`${item.name}: поделить на ${n}`}
-                            className={`grid size-11 place-items-center rounded-full text-[15px] ${
+                            className={`grid size-11 place-items-center rounded-full text-[15px] disabled:opacity-40 ${
                               item.split === n ? 'bg-accent font-medium text-accent-ink' : 'bg-surface-2 text-ink-muted'
                             }`}
                           >
                             {n}
                           </button>
                         ))}
+
                         <button
                           type="button"
-                          onClick={() => {
-                            const next = categories.find((c) => c.id !== item.categoryId)
-                            if (next) setItemCategory(index, next.id)
-                          }}
-                          className="min-h-11 rounded-full px-3 text-[13px] text-accent"
-                          aria-label={`Сменить категорию: ${item.name}`}
+                          onClick={() => setItemIncluded(index, !included)}
+                          aria-pressed={!included}
+                          aria-label={`${included ? 'Убрать из чека' : 'Вернуть в чек'}: ${item.name}`}
+                          className={`ml-auto min-h-11 rounded-full px-3 text-[13px] ${
+                            included ? 'bg-surface-2 text-ink-muted' : 'bg-accent/12 text-accent'
+                          }`}
                         >
-                          категория
+                          {included ? 'убрать' : 'вернуть'}
                         </button>
                       </div>
+
+                      {openCategory === index && (
+                        <div className="mt-2 rounded-[var(--r-sm)] bg-surface-2 p-2">
+                          <p className="px-1 pb-1 text-[13px] text-ink-muted">Категория</p>
+                          <div className="no-scrollbar flex max-h-[132px] flex-wrap gap-1.5 overflow-y-auto">
+                            {categories.map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => {
+                                  setItemCategory(index, c.id)
+                                  setOpenCategory(null)
+                                }}
+                                aria-pressed={item.categoryId === c.id}
+                                className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] ${
+                                  item.categoryId === c.id
+                                    ? 'bg-accent font-medium text-accent-ink'
+                                    : 'bg-base text-ink'
+                                }`}
+                              >
+                                <span aria-hidden>{c.emoji}</span>
+                                <span className="whitespace-nowrap">{c.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </li>
                   )
                 })}

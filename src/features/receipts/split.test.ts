@@ -81,3 +81,31 @@ describe('totalsOf', () => {
     expect(t.shareCents).toBe(1195 + 5959)
   })
 })
+
+describe('вычеркнуть позицию из чека', () => {
+  it('исключённая позиция не попадает в записи', () => {
+    const entries = buildEntries(
+      [item({ name: 'Яйца', included: false }), item({ name: 'Хлеб', sumCents: 5959 })],
+      'Магнит',
+    )
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.title).toBe('Хлеб')
+  })
+
+  it('суммы показывают и исключённое, и то, что сохраним', () => {
+    const t = totalsOf([
+      item({ sumCents: 1000, split: 2 }),
+      item({ sumCents: 500, included: false }),
+    ])
+    expect(t.itemsCents).toBe(1500)
+    expect(t.excludedCents).toBe(500)
+    expect(t.shareCents).toBe(500)
+    expect(t.includedCount).toBe(1)
+  })
+
+  it('если исключить всё — сохранять нечего', () => {
+    const t = totalsOf([item({ included: false }), item({ included: false })])
+    expect(t.includedCount).toBe(0)
+    expect(t.shareCents).toBe(0)
+  })
+})

@@ -98,6 +98,25 @@ if (opened) {
   await review.getByRole('button', { name: 'Поделить все позиции на 1' }).click()
   await page.waitForTimeout(250)
 
+  // категория вручную: список открывается по нажатию на значок
+  await review.getByRole('button', { name: /Категория позиции/ }).first().click()
+  await page.waitForTimeout(300)
+  const pickerOpened = (await review.getByRole('button', { name: /Кафе и доставка/ }).count()) > 0
+  check('список категорий открывается', pickerOpened)
+  if (pickerOpened) {
+    await review.getByRole('button', { name: /Кафе и доставка/ }).first().click()
+    await page.waitForTimeout(300)
+    check('категория позиции применена', /Кафе и доставка/.test(await review.innerText()))
+  }
+
+  // вычеркнуть позицию (куплено другому человеку)
+  await review.getByRole('button', { name: /Убрать из чека/ }).first().click()
+  await page.waitForTimeout(300)
+  const excludedText = await review.innerText()
+  check('позицию можно вычеркнуть', /Сохранить 2 позиции/.test(excludedText), excludedText.replace(/\s+/g, ' ').slice(-70))
+  await review.getByRole('button', { name: /Вернуть в чек/ }).first().click()
+  await page.waitForTimeout(300)
+
   await review.getByRole('button', { name: /^Сохранить 3 позиции/ }).click()
   await page.waitForTimeout(1200)
 
@@ -122,7 +141,7 @@ if (opened) {
       r.onsuccess = () => res(r.result)
     })
     return {
-      entries: all.filter((e) => e.source === 'receipt').map((e) => ({ amount: e.amountCents, title: e.title })),
+      entries: all.filter((e) => e.source === 'receipt').map((e) => ({ amount: e.amountCents, title: e.title, categoryId: e.categoryId })),
       items: allItems.length,
       receipts: allReceipts.length,
     }
@@ -131,6 +150,7 @@ if (opened) {
   check('сумма записей равна итогу чека', saved.entries.reduce((s, e) => s + e.amount, 0) === 31005, String(saved.entries.reduce((s, e) => s + e.amount, 0)))
   check('позиции чека сохранены', saved.items === 3, `позиций: ${saved.items}`)
   check('чек один', saved.receipts === 1, String(saved.receipts))
+  check('выбранная вручную категория сохранилась', saved.entries.some((e) => e.categoryId === 'exp-cafe'), JSON.stringify(saved.entries.map((e) => e.categoryId)))
 }
 
 check('облако действительно вызвано', cloudCalls >= 1, `запросов: ${cloudCalls}`)
