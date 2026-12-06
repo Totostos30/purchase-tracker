@@ -1,0 +1,58 @@
+# .gitignore — Node/Vite/Android
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# Логи
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ОС
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Редакторы
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Тесты
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# Секреты и локальные настройки
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Android (генерируется Capacitor)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+
+# Крупные артефакты
+*.zip
+*.7z
