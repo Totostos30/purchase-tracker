@@ -87,37 +87,52 @@ export function normalizeText(raw: string): string {
     .map((line) => line.replace(/[ \t]+/g, ' ').trim())
     .filter((line) => line.length > 0)
     .join('\n')
+    // OCR иногда отрывает дробную часть: «623. 15» → «623.15»
+    .replace(/(\d)\s*\.\s+(\d{2})(?!\d)/g, '$1.$2')
+    .replace(/(\d)\s*,\s+(\d{2})(?!\d)/g, '$1,$2')
 }
 
 /**
- * Сумма чека. Ищем построчно, чтобы «ИТОГ» не хватал число из соседней строки
- * (дата 21.07.24 — не цена).
+ * Сумма чека. Смотрим построчно: ключевое слово может стоять в начале строки,
+ * в середине («Округление: 0.00 Итог 1165.08») или отдельной строкой над числом.
+ * Из чисел на строке берём ПЕРВОЕ после ключевого слова — иначе «БЕЗНАЛИЧНЫМИ 1165.08
+ * Сдача: 0.00» вернуло бы сдачу.
  */
 function pickTotal(text: string): number | undefined {
   const lines = text.split('\n')
+  const keyword = String.raw`(итог|подытог|под\s?ытог|к\s*оплате|сумма без скидки|безналичными|наличными)`
+  const inline = new RegExp(`${keyword}[^\\d\\n]{0,14}(${NUM})`, 'gi')
+  const standalone = /^\s*(итог|подытог|к\s*оплате|безналичными|наличными)\s*[:.]?\s*$/i
 
-  const totalLine = /^\s*(К\s*ОПЛАТЕ|ИТО?Г|ПОДЫ?ТОГ|СУММА БЕЗ СКИДКИ)/i
-  const paymentLine = /^\s*(БЕЗНАЛИЧНЫМИ|НАЛИЧНЫМИ)/i
+  let best: { value: number; priority: number; index: number } | undefined
 
-  for (const pattern of [totalLine, paymentLine]) {
-    for (let pass = 0; pass < 2; pass++) {
-      // pass 0 — сумма на той же строке, pass 1 — на следующей
-      const found: number[] = []
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i]!
-        if (!pattern.test(line)) continue
-        if (pass === 0) {
-          const sameLine = line.match(new RegExp(NUM, 'g'))
-          if (sameLine?.length) found.push(money(sameLine[sameLine.length - 1]!))
-        } else {
-          const next = lines[i + 1]
-          if (next && AMOUNT_ONLY.test(next.trim())) found.push(money(next.trim()))
-        }
-      }
-      const value = found[found.length - 1]
-      if (value && value > 0) return value
+  const consider = (value: number, priority: number, index: number) => {
+    if (!(value > 0)) return
+    if (!best || priority > best.priority || (priority === best.priority && index >= best.index)) {
+      best = { value, priority, index }
     }
   }
+
+  lines.forEach((line, index) => {
+    const priorityOf = (word: string) => {
+      const w = word.toLowerCase()
+      if (w.startsWith('итог') || w.startsWith('подытог') || w.startsWith('под ытог')) return 3
+      if (w.includes('оплате')) return 3
+      if (w.includes('без скидки')) return 2
+      return 1
+    }
+
+    for (const match of line.matchAll(inline)) {
+      consider(money(match[2]!), priorityOf(match[1]!), index)
+    }
+
+    if (standalone.test(line)) {
+      const next = lines[index + 1]?.trim()
+      if (next && AMOUNT_ONLY.test(next)) consider(money(next), 3, index)
+    }
+  })
+
+  if (best) return best.value
 
   // Совсем плохой случай: итог и оплата напечатаны в конце столбцом.
   // Тогда берём самое частое число среди последних числовых строк — это обычно ИТОГ/ОПЛАТА.
@@ -128,15 +143,15 @@ function pickTotal(text: string): number | undefined {
   if (tailAmounts.length >= 2) {
     const counts = new Map<number, number>()
     for (const value of tailAmounts) counts.set(value, (counts.get(value) ?? 0) + 1)
-    let best: number | undefined
+    let bestValue: number | undefined
     let bestCount = 1
     for (const [value, count] of counts) {
       if (count >= bestCount) {
-        best = value
+        bestValue = value
         bestCount = count
       }
     }
-    if (best && bestCount >= 2) return best
+    if (bestValue && bestCount >= 2) return bestValue
   }
 
   return undefined

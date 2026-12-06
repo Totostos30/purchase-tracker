@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { prepareImage } from '@/features/receipts/images'
+import { prepareReceipt } from '@/features/receipts/images'
 import { OcrError, recognizeTextWithOcrSpace } from '@/features/receipts/ocr'
 import { parseReceiptText } from '@/features/receipts/parse'
 import { recognizeWithTesseract, tesseractSupported } from '@/features/receipts/tesseract'
@@ -60,18 +60,18 @@ export function ReceiptScanSheet() {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
 
     try {
-      const prepared = await prepareImage(file)
-      setPreviewUrl(URL.createObjectURL(prepared.blob))
+      const prepared = await prepareReceipt(file)
+      setPreviewUrl(URL.createObjectURL(prepared.photo))
 
       setStage('qr')
-      const rawQr = await decodeQrFromImage(prepared.blob)
+      const rawQr = await decodeQrFromImage(prepared.recognition)
       const fiscal = rawQr ? parseFiscalQr(rawQr) : null
 
       if (fiscal) {
         // шит могли закрыть, пока шло распознавание — не открываем поверх
         if (!openRef.current) return
         setDraft({
-          photo: prepared.blob,
+          photo: prepared.photo,
           source: 'qr',
           fiscal: fiscal.fiscal,
           parsed: {
@@ -94,7 +94,7 @@ export function ReceiptScanSheet() {
       if (online) {
         setStage('ocr')
         try {
-          text = await recognizeTextWithOcrSpace(prepared.blob, getOcrKey())
+          text = await recognizeTextWithOcrSpace(prepared.recognition, getOcrKey())
         } catch (cloudError) {
           // лимит, сеть или отказ сервиса — пробуем локально
           if (!tesseractSupported()) throw cloudError
@@ -106,13 +106,13 @@ export function ReceiptScanSheet() {
       if (!text) {
         setStage('local')
         setProgress(0)
-        text = await recognizeWithTesseract(prepared.blob, setProgress)
+        text = await recognizeWithTesseract(prepared.recognition, setProgress)
         engine = 'local'
       }
 
       if (!openRef.current) return
       setDraft({
-        photo: prepared.blob,
+        photo: prepared.photo,
         source: 'ocr',
         engine,
         parsed: parseReceiptText(text),

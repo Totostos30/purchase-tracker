@@ -97,6 +97,33 @@ describe('QR фискального чека', () => {
   })
 })
 
+describe('сложные случаи поиска итога (регрессии с реальных фото)', () => {
+  it('не берёт сдачу вместо суммы оплаты', () => {
+    const parsed = parseReceiptText('БЕЗНАЛИЧНЫМИ 1165.08 Сдача: 0.00\nФН 7282440500175219')
+    expect(parsed.totalCents).toBe(116508)
+  })
+
+  it('находит «Итог» в середине строки', () => {
+    const parsed = parseReceiptText('Округление: 0.00 Итог 1165.08')
+    expect(parsed.totalCents).toBe(116508)
+  })
+
+  it('находит итог на следующей строке', () => {
+    const parsed = parseReceiptText('ИТОГ\n310,05\nБЕЗНАЛИЧНЫМИ\n310,05')
+    expect(parsed.totalCents).toBe(31005)
+  })
+
+  it('склеивает оторванную дробную часть числа', () => {
+    const parsed = parseReceiptText('ИТОГ 623. 15\nНАЛИЧНЫМИ 623.15')
+    expect(parsed.totalCents).toBe(62315)
+  })
+
+  it('выбирает итог, а не подытог', () => {
+    const parsed = parseReceiptText('ПОДЫТОГ 1291.99\nСКИДКА 126.91\nИТОГ 1165.08')
+    expect(parsed.totalCents).toBe(116508)
+  })
+})
+
 describe('normalizeText', () => {
   it('убирает неразрывные пробелы, вертикальные черты и пустые строки', () => {
     const out = normalizeText('Молоко\u00a01.000| 89.90\r\n\r\nХлеб   45.50')
