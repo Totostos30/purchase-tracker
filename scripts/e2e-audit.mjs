@@ -288,7 +288,9 @@ check('битый бэкап отклонён, данные целы', afterBrok
 // ─── F. Нижний ряд и «плюс» ──────────────────────────────────────────────
 // Нужны данные, иначе страница короче экрана и скроллить нечего
 await go('/settings')
-await page.getByRole('button', { name: /Загрузить демо-данные/ }).click()
+await page.evaluate(async () => {
+  await window.__seedDemo?.()
+})
 await page.waitForTimeout(1200)
 await go('/')
 await page.evaluate(() => window.scrollTo(0, 1200))
@@ -312,7 +314,9 @@ await page.waitForTimeout(400)
 // ─── H. Регрессии найденных багов ─────────────────────────────────────────
 // H1. Суммы дня не должны врать при фильтре
 await go('/settings')
-await page.getByRole('button', { name: /Очистить всё/ }).click()
+await page.evaluate(async () => {
+  await window.__clearAll?.()
+})
 await page.waitForTimeout(900)
 await go('/')
 await page.getByRole('button', { name: 'Добавить покупку' }).click()

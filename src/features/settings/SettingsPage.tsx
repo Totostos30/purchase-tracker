@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import { DevPanel } from '@/app/DevPanel'
 import { useFeatureStore } from '@/features/settings/featureStore'
 import {
   choosePhotoFolder,
@@ -12,7 +11,7 @@ import {
 } from '@/features/receipts/photoFolder'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
-import { getOcrKey, setOcrKey, showDevTools, usingDemoOcrKey } from '@/lib/settings'
+import { getOcrKey, setOcrKey, usingDemoOcrKey } from '@/lib/settings'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/toastStore'
@@ -301,7 +300,6 @@ export function SettingsPage() {
         </ul>
       </section>
 
-      {showDevTools() && <DevPanel />}
 
       <section className="mt-6 text-center">
         <p className="text-[13px] text-ink-muted">
