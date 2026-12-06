@@ -47,7 +47,7 @@ const go = async (hash) => {
 await go('/')
 const emptyText = await page.locator('main').innerText()
 check('пустая история показывает приглашение', /Пока пусто/i.test(emptyText), emptyText.replace(/\s+/g, ' ').slice(0, 60))
-check('в пустой базе есть категории', (await dbAll('categories')).length >= 16, String((await dbAll('categories')).length))
+check('в пустой базе есть категории', (await dbAll('categories')).length >= 18, String((await dbAll('categories')).length))
 
 // ─── B. Покупки: суммы, даты, защита от дублей ────────────────────────────
 async function addPurchase(amountDigits, name, dateChip) {
@@ -404,7 +404,7 @@ await page.locator('input[type=file]').setInputFiles({
 })
 await page.waitForTimeout(1200)
 const cats = await dbAll('categories')
-check('после пустого бэкапа категории на месте', cats.length >= 16, String(cats.length))
+check('после пустого бэкапа категории на месте', cats.length >= 18, String(cats.length))
 
 // ─── G. Узкий экран 320px ────────────────────────────────────────────────
 const narrow = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true })

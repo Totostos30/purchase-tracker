@@ -15,6 +15,8 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
   { id: 'exp-transport', name: 'Транспорт', icon: 'bus', color: '#3a6fa4', kind: 'expense', sort: 30 },
   { id: 'exp-home', name: 'Жильё', icon: 'house', color: '#6b5a94', kind: 'expense', sort: 40 },
   { id: 'exp-health', name: 'Здоровье', icon: 'heart-pulse', color: '#a4483f', kind: 'expense', sort: 50 },
+  { id: 'exp-care', name: 'Уход и косметика', icon: 'brush', color: '#a4578a', kind: 'expense', sort: 55 },
+  { id: 'exp-household', name: 'Бытовые средства', icon: 'spray-can', color: '#5f7d8a', kind: 'expense', sort: 57 },
   { id: 'exp-study', name: 'Учёба', icon: 'book-open', color: '#4d6b8a', kind: 'expense', sort: 60 },
   { id: 'exp-clothes', name: 'Одежда', icon: 'shirt', color: '#8a5a7a', kind: 'expense', sort: 70 },
   { id: 'exp-phone', name: 'Связь и интернет', icon: 'smartphone', color: '#4a7a7d', kind: 'expense', sort: 80 },

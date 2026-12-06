@@ -5,6 +5,7 @@ import {
   Bike,
   BookOpen,
   Briefcase,
+  Brush,
   Bus,
   Camera,
   Cat,
@@ -37,6 +38,7 @@ import {
   ShoppingCart,
   Smartphone,
   Sparkles,
+  SprayCan,
   Tag,
   Target,
   Trash2,
@@ -86,6 +88,8 @@ const ICONS = {
   'gamepad-2': Gamepad2,
   gift: Gift,
   sparkles: Sparkles,
+  brush: Brush,
+  'spray-can': SprayCan,
 
   // категории доходов
   'graduation-cap': GraduationCap,
@@ -136,6 +140,8 @@ export const CATEGORY_ICON_CHOICES: IconName[] = [
   'gamepad-2',
   'gift',
   'sparkles',
+  'brush',
+  'spray-can',
   'graduation-cap',
   'users',
   'briefcase',
