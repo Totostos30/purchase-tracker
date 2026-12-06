@@ -5,6 +5,7 @@ import { db } from '@/db/db'
 import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
 import type { Category, ReceiptItem } from '@/db/types'
 import { dominantCategory, guessCategoryId } from '@/features/receipts/dictionary'
+import { downloadPhoto, sharePhoto } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { todayISO } from '@/lib/date'
 import { newId } from '@/lib/ids'
@@ -280,13 +281,29 @@ export function ReceiptReviewSheet() {
             </p>
           )}
 
-          <button
-            type="button"
-            onClick={reset}
-            className="mt-3 min-h-11 w-full rounded-[var(--r-sm)] text-[14px] text-ink-muted"
-          >
-            Отменить распознавание
-          </button>
+          <div className="mt-3 grid gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const blob = draft.photo
+                if (!blob || blob.size === 0) return
+                const shared = await sharePhoto(blob)
+                if (!shared) downloadPhoto(blob)
+                toast.show(shared ? 'Фото отправлено в «Поделиться»' : 'Фото скачано в файлы')
+              }}
+              className="min-h-11 w-full rounded-[var(--r-sm)] bg-surface-2 text-[14px] text-ink"
+            >
+              Сохранить фото в галерею
+            </button>
+
+            <button
+              type="button"
+              onClick={reset}
+              className="min-h-11 w-full rounded-[var(--r-sm)] text-[14px] text-ink-muted"
+            >
+              Отменить распознавание
+            </button>
+          </div>
         </div>
       )}
     </Sheet>

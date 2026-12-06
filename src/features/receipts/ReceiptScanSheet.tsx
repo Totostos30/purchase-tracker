@@ -3,12 +3,19 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { prepareReceipt } from '@/features/receipts/images'
 import { OcrError, recognizeTextWithOcrSpace } from '@/features/receipts/ocr'
 import { parseReceiptText } from '@/features/receipts/parse'
+import {
+  listPhotoFolder,
+  photoFolderName,
+  savePhotoToFolder,
+  type FolderPhoto,
+} from '@/features/receipts/photoFolder'
 import { recognizeWithTesseract, tesseractSupported } from '@/features/receipts/tesseract'
 import { decodeQrFromImage, parseFiscalQr } from '@/features/receipts/qr'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { todayISO } from '@/lib/date'
 import { getOcrKey } from '@/lib/settings'
 import { Sheet } from '@/ui/Sheet'
+import { toast } from '@/ui/toastStore'
 
 type Stage = 'idle' | 'compress' | 'qr' | 'ocr' | 'local' | 'done' | 'error'
 
@@ -27,7 +34,10 @@ export function ReceiptScanSheet() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [cloudError, setCloudError] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [folderName, setFolderName] = useState<string | null>(null)
+  const [folderPhotos, setFolderPhotos] = useState<FolderPhoto[] | null>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
   const lastFile = useRef<File | null>(null)
   const openRef = useRef(open)
   openRef.current = open
@@ -37,10 +47,13 @@ export function ReceiptScanSheet() {
     if (!open) return
     setStage('idle')
     setError(null)
+    setFolderPhotos(null)
     setPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev)
       return null
     })
+    // папка для архива фото (если пользователь её выбрал)
+    void photoFolderName().then(setFolderName)
   }, [open])
 
   // Ушли со страницы — освобождаем blob-URL
@@ -53,6 +66,15 @@ export function ReceiptScanSheet() {
     }
   }, [])
 
+  async function openFolder() {
+    const photos = await listPhotoFolder()
+    if (photos.length === 0) {
+      toast.show('В папке нет фотографий')
+      return
+    }
+    setFolderPhotos(photos)
+  }
+
   async function processFile(file: File) {
     lastFile.current = file
     setError(null)
@@ -61,10 +83,20 @@ export function ReceiptScanSheet() {
 
     try {
       const prepared = await prepareReceipt(file)
-      setPreviewUrl(URL.createObjectURL(prepared.photo))
+      const previewObjectUrl = URL.createObjectURL(prepared.photo)
+      setPreviewUrl(previewObjectUrl)
+
+      // Архив фото: если в настройках выбрана папка — складываем туда оригинал
+      // (не сжатый), чтобы снимок можно было найти в проводнике/галерее
+      void savePhotoToFolder(file).then((saved) => {
+        if (saved && openRef.current) toast.show(`Фото сохранено: ${saved}`)
+      })
 
       setStage('qr')
-      const rawQr = await decodeQrFromImage(prepared.recognition)
+      // QR ищем по ИСХОДНОМУ файлу: пересжатие только вредит плотности модулей.
+      // Если не нашлось — пробуем уже подготовленную (обрезанную) копию.
+      let rawQr = await decodeQrFromImage(file)
+      if (!rawQr) rawQr = await decodeQrFromImage(prepared.recognition)
       const fiscal = rawQr ? parseFiscalQr(rawQr) : null
 
       if (fiscal) {
@@ -141,11 +173,23 @@ export function ReceiptScanSheet() {
 
   return (
     <Sheet open={open} onClose={close} title="Скан чека">
+      {/* Два разных входа: камера (capture) и выбор из галереи (без capture) */}
       <input
-        ref={inputRef}
+        ref={cameraRef}
         type="file"
         accept="image/*"
         capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) void processFile(file)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={galleryRef}
+        type="file"
+        accept="image/*"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -160,19 +204,42 @@ export function ReceiptScanSheet() {
             <img src={previewUrl} alt="Фото чека" className="max-h-[32dvh] w-full object-contain" />
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="flex w-full flex-col items-center gap-2 rounded-[var(--r-md)] bg-surface-2 px-4 py-7 active:opacity-80"
-          >
-            <span className="grid size-14 place-items-center rounded-full bg-surface text-[24px]" aria-hidden>
-              📷
-            </span>
-            <span className="text-[16px] font-medium">Сфотографировать чек</span>
-            <span className="max-w-[30ch] text-center text-[13px] text-ink-muted">
-              Сначала ищем QR-код: сумма и дата заполнятся точно и без интернета
-            </span>
-          </button>
+          <div className="rounded-[var(--r-md)] bg-surface-2 px-4 py-6">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <span className="grid size-14 place-items-center rounded-full bg-surface text-[24px]" aria-hidden>
+                📷
+              </span>
+              <span className="text-[16px] font-medium">Сфотографировать чек</span>
+              <span className="max-w-[30ch] text-[13px] text-ink-muted">
+                Сначала ищем QR-код: сумма и дата заполнятся точно и без интернета
+              </span>
+            </div>
+            <div className="mt-4 grid gap-2">
+              <button
+                type="button"
+                onClick={() => cameraRef.current?.click()}
+                className="min-h-12 rounded-[var(--r-sm)] bg-accent px-4 text-[15px] font-medium text-accent-ink active:opacity-85"
+              >
+                Открыть камеру
+              </button>
+              <button
+                type="button"
+                onClick={() => galleryRef.current?.click()}
+                className="min-h-11 rounded-[var(--r-sm)] bg-surface px-4 text-[15px] text-ink active:opacity-80"
+              >
+                Выбрать из галереи
+              </button>
+              {folderName && (
+                <button
+                  type="button"
+                  onClick={openFolder}
+                  className="min-h-11 rounded-[var(--r-sm)] bg-surface px-4 text-[15px] text-ink active:opacity-80"
+                >
+                  Из папки «{folderName}»
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         <AnimatePresence mode="wait">
@@ -211,14 +278,56 @@ export function ReceiptScanSheet() {
           )}
         </AnimatePresence>
 
+        {folderPhotos && (
+          <div className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3.5 py-3">
+            <p className="text-[13px] text-ink-muted">Фото из папки «{folderName}»</p>
+            <ul className="mt-2 max-h-[26dvh] space-y-1 overflow-y-auto">
+              {folderPhotos.map((photo) => (
+                <li key={photo.name}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFolderPhotos(null)
+                      void processFile(photo.file)
+                    }}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-[var(--r-sm)] bg-surface px-3 text-left text-[13px] active:opacity-80"
+                  >
+                    <span aria-hidden>🖼</span>
+                    <span className="truncate">{photo.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="mt-3 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="min-h-12 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink active:opacity-85"
-          >
-            {previewUrl ? 'Другое фото' : 'Выбрать фото'}
-          </button>
+          {previewUrl ? (
+            <>
+              <button
+                type="button"
+                onClick={() => cameraRef.current?.click()}
+                className="min-h-12 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink active:opacity-85"
+              >
+                Переснять
+              </button>
+              <button
+                type="button"
+                onClick={() => galleryRef.current?.click()}
+                className="min-h-11 rounded-[var(--r-md)] bg-surface-2 px-4 text-[15px]"
+              >
+                Выбрать другое из галереи
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              className="min-h-12 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink active:opacity-85"
+            >
+              Открыть камеру
+            </button>
+          )}
 
           {stage === 'error' && lastFile.current && (
             <button

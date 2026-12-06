@@ -4,92 +4,78 @@
  * Проблема: чек часто занимает 40–60% кадра (стол, рука, фон), и при сжатии
  * «по всему кадру» на символ остаётся в 2 раза меньше пикселей, чем могло бы.
  * Поэтому сначала находим область чека по контрасту с фоном, обрезаем —
- * и только потом масштабируем и кодируем. Для мелкого текста это решающе.
+ * и только потом масштабируем и кодируем.
+ *
+ * Дополнительно выравниваем наклон (deskew): по замерам из docs/OCR_RESEARCH.md
+ * Tesseract терпит ±2°, дальше качество падает, а deskew давал +7 п.п. confidence.
  */
 
 export interface PreparedImage {
   /** компактная версия для превью и хранения в IndexedDB */
   photo: Blob
-  /** версия для QR и OCR: та же область, но крупнее (до 2000 px) */
+  /** версия для OCR: та же область, но крупнее (до 2000 px) */
   recognition: Blob
   width: number
   height: number
   /** чек обрезали по контрасту с фоном */
   cropped: boolean
+  /** насколько был повёрнут текст, градусы (0 — ровно) */
+  skew: number
+}
+
+export interface PrepareOptions {
+  /** выравнивать наклон (по умолчанию да) */
+  deskew?: boolean
 }
 
 /** Длинная сторона для хранения: компактно, но читаемо при просмотре */
 const PHOTO_SIDE = 1600
 /** Длинная сторона для распознавания: из замеров Tesseract (docs/OCR_RESEARCH.md) */
 const RECOGNITION_SIDE = 2000
-/** Сторона уменьшенной копии для анализа контраста */
+/** Сторона уменьшенной копии для анализа контраста и наклона */
 const ANALYSIS_SIDE = 900
 const JPEG_QUALITY = 0.85
 
 export async function prepareImage(file: Blob, maxSide = PHOTO_SIDE): Promise<PreparedImage> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  const photo = await encode(bitmap, maxSide, null, false)
-  const recognition = await encode(bitmap, maxSide, null, false)
+  const photo = await encode(bitmap, maxSide, null, false, 0)
+  const recognition = await encode(bitmap, maxSide, null, false, 0)
   bitmap.close?.()
-  return { ...photo, photo: photo.blob, recognition: recognition.blob }
+  return { ...photo, photo: photo.blob, recognition: recognition.blob, skew: 0 }
 }
 
 /**
- * Основной путь для чеков: обрезать область чека → сжать.
+ * Основной путь для чеков: обрезать область чека, выровнять наклон → сжать.
  * Храним компактно (1600), распознаём на крупной копии (2000) — качество текста
  * не оплачивается размером базы.
  */
-export async function prepareReceipt(file: Blob): Promise<PreparedImage> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+export async function prepareReceipt(file: Blob, options: PrepareOptions = {}): Promise<PreparedImage> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image', premultiplyAlpha: 'none' })
+  const scene = analyzeScene(bitmap)
 
-  const box = detectContentBox(bitmap)
-  const photo = await encode(bitmap, PHOTO_SIDE, box, false)
-  const recognition = await encode(bitmap, RECOGNITION_SIDE, box, true)
+  const box = scene ? detectContentBox(scene) : null
+  const skew = options.deskew !== false && scene ? estimateSkew(scene, box) : 0
+
+  const angle = Math.abs(skew) >= 0.7 ? skew : 0
+  const photo = await encode(bitmap, PHOTO_SIDE, box, false, 0)
+  const recognition = await encode(bitmap, RECOGNITION_SIDE, box, true, angle)
   bitmap.close?.()
 
-  return { ...photo, photo: photo.blob, recognition: recognition.blob }
+  return { ...photo, photo: photo.blob, recognition: recognition.blob, skew }
 }
 
-async function encode(
-  bitmap: ImageBitmap,
-  maxSide: number,
-  crop: { x: number; y: number; w: number; h: number } | null,
-  allowUpscale: boolean,
-): Promise<{ blob: Blob; width: number; height: number; cropped: boolean }> {
-  const sx = crop ? crop.x : 0
-  const sy = crop ? crop.y : 0
-  const sw = crop ? crop.w : bitmap.width
-  const sh = crop ? crop.h : bitmap.height
-
-  const natural = maxSide / Math.max(sw, sh)
-  // без апскейла для хранения; для распознавания допускаем до 2× — это помогает Tesseract
-  const ratio = allowUpscale ? Math.min(2, natural) : Math.min(1, natural)
-  const width = Math.max(1, Math.round(sw * ratio))
-  const height = Math.max(1, Math.round(sh * ratio))
-
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas недоступен')
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, width, height)
-
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob((b) => resolve(b), 'image/jpeg', JPEG_QUALITY),
-  )
-  if (!blob) throw new Error('Не удалось сжать изображение')
-
-  return { blob, width, height, cropped: Boolean(crop) }
+interface Scene {
+  gray: Uint8Array
+  w: number
+  h: number
+  /** во сколько раз уменьшили исходник */
+  k: number
+  mean: number
+  threshold: number
 }
 
-/**
- * Ищем прямоугольник чека: фон берём по рамке кадра, «содержимым» считаем всё,
- * что заметно отличается от него по яркости. Работает и для светлого чека на
- * тёмном столе, и наоборот. Если контраста нет — возвращаем null (без обрезки).
- */
-function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: number; h: number } | null {
+/** Уменьшенная копия кадра в оттенках серого + статистика фона по рамке */
+function analyzeScene(bitmap: ImageBitmap): Scene | null {
   const k = Math.min(1, ANALYSIS_SIDE / Math.max(bitmap.width, bitmap.height))
   const w = Math.max(32, Math.round(bitmap.width * k))
   const h = Math.max(32, Math.round(bitmap.height * k))
@@ -113,33 +99,40 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
     gray[p] = (data[i]! * 0.299 + data[i + 1]! * 0.587 + data[i + 2]! * 0.114) | 0
   }
 
-  // фон — рамка в 6% по краям
+  // фон — рамка в 6% по краям кадра
   const bw = Math.max(2, Math.round(w * 0.06))
   const bh = Math.max(2, Math.round(h * 0.06))
   let sum = 0
   let sumSq = 0
   let count = 0
-  const addPixel = (x: number, y: number) => {
-    const v = gray[y * w + x]!
-    sum += v
-    sumSq += v * v
-    count++
-  }
   for (let y = 0; y < h; y++) {
     const edgeRow = y < bh || y >= h - bh
     for (let x = 0; x < w; x++) {
-      if (edgeRow || x < bw || x >= w - bw) addPixel(x, y)
+      if (!edgeRow && x >= bw && x < w - bw) continue
+      const v = gray[y * w + x]!
+      sum += v
+      sumSq += v * v
+      count++
     }
   }
   if (count === 0) return null
   const mean = sum / count
-  const variance = Math.max(0, sumSq / count - mean * mean)
-  const std = Math.sqrt(variance)
-  const threshold = Math.max(14, std * 2.2)
+  const std = Math.sqrt(Math.max(0, sumSq / count - mean * mean))
 
+  return { gray, w, h, k, mean, threshold: Math.max(14, std * 2.2) }
+}
+
+/**
+ * Ищем прямоугольник чека: фон известен по рамке кадра, «содержимым» считаем всё,
+ * что заметно отличается от него по яркости. Работает и для светлого чека на
+ * тёмном столе, и наоборот. Если контраста нет — возвращаем null (без обрезки).
+ */
+function detectContentBox(scene: Scene): { x: number; y: number; w: number; h: number } | null {
+  const { gray, w, h, mean, threshold } = scene
   const rows = new Uint32Array(h)
   const cols = new Uint32Array(w)
   let content = 0
+
   for (let y = 0; y < h; y++) {
     const rowOffset = y * w
     for (let x = 0; x < w; x++) {
@@ -151,7 +144,6 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
     }
   }
 
-  // если «содержимое» — это почти весь кадр, обрезать нечего
   const total = w * h
   if (content < total * 0.05 || content > total * 0.97) return null
 
@@ -176,13 +168,18 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
     Math.abs(gray[y * w + x]! - mean) > threshold
 
   /** Доля «содержимого» вдоль края рамки: если край шумный, резать нельзя */
-  const edgeDensity = (box: { x0: number; y0: number; x1: number; y1: number }, side: 'top' | 'bottom' | 'left' | 'right', band: number) => {
+  const edgeDensity = (
+    box: { x0: number; y0: number; x1: number; y1: number },
+    side: 'top' | 'bottom' | 'left' | 'right',
+    band: number,
+  ) => {
     let hits = 0
     let total = 0
     if (side === 'top' || side === 'bottom') {
       const y = side === 'top' ? box.y0 : box.y1
-      for (let dy = 0; dy < band && (side === 'top' ? y + dy <= box.y1 : y - dy >= box.y0); dy++) {
+      for (let dy = 0; dy < band; dy++) {
         const yy = side === 'top' ? y + dy : y - dy
+        if (yy < box.y0 || yy > box.y1) break
         for (let x = box.x0; x <= box.x1; x++) {
           if (isContent(x, yy)) hits++
           total++
@@ -190,8 +187,9 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
       }
     } else {
       const x = side === 'left' ? box.x0 : box.x1
-      for (let dx = 0; dx < band && (side === 'left' ? x + dx <= box.x1 : x - dx >= box.x0); dx++) {
+      for (let dx = 0; dx < band; dx++) {
         const xx = side === 'left' ? x + dx : x - dx
+        if (xx < box.x0 || xx > box.x1) break
         for (let y = box.y0; y <= box.y1; y++) {
           if (isContent(xx, y)) hits++
           total++
@@ -202,7 +200,7 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
   }
 
   const margin = Math.round(Math.max(w, h) * 0.02)
-  let box = {
+  const box = {
     x0: Math.max(0, colSpan.first - margin),
     y0: Math.max(0, rowSpan.first - margin),
     x1: Math.min(w - 1, colSpan.last + margin),
@@ -213,8 +211,9 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
   const band = Math.max(2, Math.round(Math.min(w, h) * 0.02))
   for (let attempt = 0; attempt < 2; attempt++) {
     const grow = Math.max(4, Math.round(Math.max(w, h) * 0.06))
-    const sides: ('top' | 'bottom' | 'left' | 'right')[] = ['top', 'bottom', 'left', 'right']
-    const noisy = sides.filter((side) => edgeDensity(box, side, band) > 0.04)
+    const noisy = (['top', 'bottom', 'left', 'right'] as const).filter(
+      (side) => edgeDensity(box, side, band) > 0.04,
+    )
     if (noisy.length === 0) break
     for (const side of noisy) {
       if (side === 'top') box.y0 = Math.max(0, box.y0 - grow)
@@ -228,7 +227,6 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
   const boxH = box.y1 - box.y0 + 1
   if (boxW < w * 0.2 || boxH < h * 0.2) return null
 
-  // если рамка всё ещё задевает содержимое по краю кадра — обрезать нечего
   const stillNoisy = (['top', 'bottom', 'left', 'right'] as const).some(
     (side) => edgeDensity(box, side, band) > 0.06,
   )
@@ -237,14 +235,112 @@ function detectContentBox(bitmap: ImageBitmap): { x: number; y: number; w: numbe
   // режем, только если это заметно уменьшает кадр (иначе смысла нет)
   if ((boxW * boxH) / total > 0.8) return null
 
-  // переводим в координаты исходного изображения
-  const inv = 1 / k
+  const inv = 1 / scene.k
   return {
     x: Math.round(box.x0 * inv),
     y: Math.round(box.y0 * inv),
     w: Math.round(boxW * inv),
     h: Math.round(boxH * inv),
   }
+}
+
+/**
+ * Оценка наклона текста: ищем угол, при котором строки текста дают самый
+ * «резкий» профиль (максимум суммы квадратов по строкам). Сдвиг по X — дешёвая
+ * аппроксимация поворота для малых углов.
+ */
+function estimateSkew(scene: Scene, box: { x: number; y: number; w: number; h: number } | null): number {
+  const { gray, w, h, mean, threshold } = scene
+  const x0 = box ? Math.max(0, Math.round(box.x * scene.k)) : 0
+  const y0 = box ? Math.max(0, Math.round(box.y * scene.k)) : 0
+  const x1 = box ? Math.min(w - 1, Math.round((box.x + box.w) * scene.k)) : w - 1
+  const y1 = box ? Math.min(h - 1, Math.round((box.y + box.h) * scene.k)) : h - 1
+
+  const points: { x: number; y: number }[] = []
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      if (Math.abs(gray[y * w + x]! - mean) > threshold) points.push({ x, y })
+    }
+  }
+  // для оценки достаточно ~40 тысяч «чернильных» точек
+  const stride = Math.max(1, Math.floor(points.length / 40_000))
+  const sample = stride > 1 ? points.filter((_, i) => i % stride === 0) : points
+  if (sample.length < 50) return 0
+
+  const height = y1 - y0 + 1
+  let bestAngle = 0
+  let bestScore = -1
+
+  for (let angle = -6; angle <= 6.0001; angle += 0.5) {
+    const tan = Math.tan((angle * Math.PI) / 180)
+    const rows = new Uint32Array(height)
+    for (const point of sample) {
+      const shifted = Math.round(point.y - y0 - (point.x - x0) * tan)
+      if (shifted >= 0 && shifted < height) rows[shifted]!++
+    }
+    let score = 0
+    for (let i = 0; i < rows.length; i++) score += rows[i]! * rows[i]!
+    if (score > bestScore) {
+      bestScore = score
+      bestAngle = angle
+    }
+  }
+
+  return Math.round(bestAngle * 10) / 10
+}
+
+async function encode(
+  bitmap: ImageBitmap,
+  maxSide: number,
+  crop: { x: number; y: number; w: number; h: number } | null,
+  allowUpscale: boolean,
+  angle: number,
+): Promise<{ blob: Blob; width: number; height: number; cropped: boolean }> {
+  const sx = crop ? crop.x : 0
+  const sy = crop ? crop.y : 0
+  const sw = crop ? crop.w : bitmap.width
+  const sh = crop ? crop.h : bitmap.height
+
+  const natural = maxSide / Math.max(sw, sh)
+  // без апскейла для хранения; для распознавания допускаем до 2× — это помогает Tesseract
+  const ratio = allowUpscale ? Math.min(2, natural) : Math.min(1, natural)
+
+  const rotated = Math.abs(angle) >= 0.5
+  const radians = (angle * Math.PI) / 180
+  const cos = Math.abs(Math.cos(radians))
+  const sin = Math.abs(Math.sin(radians))
+
+  const outW = rotated ? sw * cos + sh * sin : sw
+  const outH = rotated ? sw * sin + sh * cos : sh
+  const width = Math.max(1, Math.round(outW * ratio))
+  const height = Math.max(1, Math.round(outH * ratio))
+
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas недоступен')
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+
+  if (rotated) {
+    // белый фон: Tesseract лучше читает чёрное на белом, чем на прозрачном
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, width, height)
+    ctx.translate(width / 2, height / 2)
+    // наклон измерен как «текст опускается вправо на angle», значит крутим в минус
+    ctx.rotate((-angle * Math.PI) / 180)
+    ctx.drawImage(bitmap, sx, sy, sw, sh, (-sw * ratio) / 2, (-sh * ratio) / 2, sw * ratio, sh * ratio)
+  } else {
+    ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, width, height)
+  }
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/jpeg', JPEG_QUALITY),
+  )
+  if (!blob) throw new Error('Не удалось сжать изображение')
+
+  return { blob, width, height, cropped: Boolean(crop) }
 }
 
 /** Черновик превью для экрана сканирования */

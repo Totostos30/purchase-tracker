@@ -42,7 +42,7 @@ await page.waitForTimeout(500)
 const scanDialog = page.getByRole('dialog')
 check('экран сканирования открылся', (await scanDialog.getByText(/Сфотографировать чек/).count()) > 0)
 
-const input = scanDialog.locator('input[type=file]')
+const input = scanDialog.locator('input[type=file]').first()
 await input.setInputFiles('samples/receipts/paterochka-2-pikabu.jpg')
 
 // Ждём экран проверки чека

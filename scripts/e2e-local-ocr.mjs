@@ -34,7 +34,7 @@ await page.getByRole('dialog').getByRole('button', { name: /Скан чека/ }
 await page.waitForTimeout(400)
 
 const scan = page.getByRole('dialog')
-await scan.locator('input[type=file]').setInputFiles('samples/synthetic/simple-receipt.png')
+await scan.locator('input[type=file]').first().setInputFiles('samples/synthetic/simple-receipt.png')
 
 // Ждём либо экран проверки, либо сообщение об ошибке — что наступит раньше
 const review = page.getByRole('dialog', { name: /Проверьте чек|Чек по QR/ })

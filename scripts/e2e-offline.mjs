@@ -97,7 +97,7 @@ if ((await fab2.count()) > 0) {
   await page.waitForTimeout(400)
   await page.getByRole('dialog').getByRole('button', { name: /Скан чека/ }).click()
   await page.waitForTimeout(400)
-  await page.getByRole('dialog').locator('input[type=file]').setInputFiles('samples/synthetic/simple-receipt.png')
+  await page.getByRole('dialog').locator('input[type=file]').first().setInputFiles('samples/synthetic/simple-receipt.png')
 
   const offlineReview = page.getByRole('dialog', { name: /Проверьте чек|Чек по QR/ })
   await offlineReview.waitFor({ state: 'visible', timeout: 240_000 }).catch(() => {})

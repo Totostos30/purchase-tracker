@@ -1,10 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { DevPanel } from '@/app/DevPanel'
 import { useFeatureStore } from '@/features/settings/featureStore'
 import { tesseractSupported, warmUpTesseract } from '@/features/receipts/tesseract'
+import {
+  choosePhotoFolder,
+  forgetPhotoFolder,
+  photoFolderName,
+  supportsFolderPicker,
+} from '@/features/receipts/photoFolder'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
 import { getOcrKey, setOcrKey, usingDemoOcrKey } from '@/lib/settings'
@@ -30,6 +36,11 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false)
   const [warm, setWarm] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const [warmProgress, setWarmProgress] = useState(0)
+  const [photoFolder, setPhotoFolder] = useState<string | null>(null)
+
+  useEffect(() => {
+    void photoFolderName().then(setPhotoFolder)
+  }, [])
   const disabled = useFeatureStore((s) => s.disabled)
   const toggle = useFeatureStore((s) => s.toggle)
 
@@ -193,6 +204,57 @@ export function SettingsPage() {
                     : 'Скачать модель'}
             </button>
           </div>
+        </div>
+      </section>
+
+      {/* Фото чеков */}
+      <section className="mt-5">
+        <h2 className="pb-2 text-[13px] text-ink-muted">Фото чеков</h2>
+        <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
+          <p className="text-[13px] leading-[1.45] text-ink-muted">
+            {supportsFolderPicker()
+              ? photoFolder
+                ? `Снимки сохраняются в папку «${photoFolder}». Её же можно выбрать при сканировании.`
+                : 'Выберите папку — и каждое фото чека будет сохраняться туда автоматически.'
+              : 'Этот браузер не умеет писать в папку. На экране чека есть кнопка «Сохранить фото в галерею» — она открывает системное сохранение.'}
+          </p>
+          {supportsFolderPicker() && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const name = await choosePhotoFolder()
+                    setPhotoFolder(name)
+                    if (name) toast.show(`Папка «${name}» подключена`)
+                  } catch {
+                    // пользователь закрыл диалог — это не ошибка
+                  }
+                }}
+                className="min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+              >
+                {photoFolder ? 'Сменить папку' : 'Выбрать папку'}
+              </button>
+              {photoFolder && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await forgetPhotoFolder()
+                    setPhotoFolder(null)
+                    toast.show('Папка отключена')
+                  }}
+                  className="min-h-11 rounded-full px-3 text-[14px] text-ink-muted"
+                >
+                  Отключить
+                </button>
+              )}
+            </div>
+          )}
+          {!supportsFolderPicker() && (
+            <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
+              В APK-сборке снимки будут сразу попадать в галерею, в папку «Сдача».
+            </p>
+          )}
         </div>
       </section>
 
