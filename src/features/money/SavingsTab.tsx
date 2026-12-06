@@ -38,7 +38,7 @@ export function SavingsTab() {
     const map = new Map<string, number>()
     const entries: Entry[] = linked ?? []
     for (const pot of active) {
-      map.set(pot.id, Math.max(0, potBalance(entries, pot.id)))
+      map.set(pot.id, potBalance(entries, pot.id))
     }
     return map
   }, [active, linked])
@@ -126,9 +126,10 @@ function PotCard({
 }) {
   const reduced = useReducedMotion()
   const target = Math.max(0, pot.targetCents)
-  const ratio = target > 0 ? Math.min(1, balance / target) : 0
-  const percent = target > 0 ? Math.round((balance / target) * 100) : 0
+  const ratio = target > 0 ? Math.max(0, Math.min(1, balance / target)) : 0
+  const percent = target > 0 ? Math.max(0, Math.min(100, Math.round((balance / target) * 100))) : 0
   const reached = target > 0 && balance >= target
+  const negative = balance < 0
 
   return (
     <motion.li
@@ -159,7 +160,7 @@ function PotCard({
               : 'Без цели'}
           </p>
         </div>
-        <p className="tnum shrink-0 whitespace-nowrap text-[20px] leading-[26px] text-savings">
+        <p className={`tnum shrink-0 whitespace-nowrap text-[20px] leading-[26px] ${negative ? 'text-danger' : 'text-savings'}`}>
           {formatMoney(balance)}
         </p>
       </div>
@@ -188,7 +189,7 @@ function PotCard({
         <SecondaryButton
           className="flex-1"
           onClick={() => onMove(pot, 'out')}
-          disabled={balance === 0}
+          disabled={balance <= 0}
         >
           Снять
         </SecondaryButton>

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 interface SheetProps {
@@ -21,6 +21,39 @@ const SPRING = { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 } as con
  */
 export function Sheet({ open, onClose, title, size = 'auto', footer, children }: SheetProps) {
   const reduced = useReducedMotion()
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  // Фокус уходит в шит, Tab не выходит за его пределы, при закрытии — возвращается
+  useEffect(() => {
+    if (!open) return
+    const previous = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
+    panel?.focus({ preventScroll: true })
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !panel) return
+      const items = panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (items.length === 0) return
+      const first = items[0]!
+      const last = items[items.length - 1]!
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      previous?.focus?.({ preventScroll: true })
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -59,6 +92,8 @@ export function Sheet({ open, onClose, title, size = 'auto', footer, children }:
             aria-hidden
           />
           <motion.div
+            ref={panelRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={typeof title === 'string' ? title : undefined}

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Entry } from '@/db/types'
+import { toast } from '@/ui/toastStore'
 
 interface EditorState {
   open: boolean
@@ -18,7 +19,15 @@ export const useEditorStore = create<EditorState>((set) => ({
   open: false,
   entry: null,
   openCreate: () => set({ open: true, entry: null }),
-  openEdit: (entry) => set({ open: true, entry }),
+  openEdit: (entry) => {
+    // Форма покупки умеет работать только с расходами: у дохода/копилки/долга
+    // свои поля, и правка «как покупки» сломала бы отчёты
+    if (entry.kind !== 'expense') {
+      toast.show('Это операция, а не покупка — изменить её пока нельзя')
+      return
+    }
+    set({ open: true, entry })
+  },
   close: () => set({ open: false, entry: null }),
 }))
 

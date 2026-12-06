@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import magnitOcr from './__fixtures__/ocr-magnit.txt?raw'
+import { extractFiscal, normalizeText, parseReceiptText } from './parse'
+import { parseFiscalQr } from './qr'
+
+describe('разбор чека Магнита (реальный текст от OCR.space)', () => {
+  const parsed = parseReceiptText(magnitOcr)
+
+  it('находит итог чека, а не цену первой позиции', () => {
+    expect(parsed.totalCents).toBe(40900)
+  })
+
+  it('находит дату из шапки', () => {
+    expect(parsed.date).toBe('2021-09-27')
+  })
+
+  it('находит магазин', () => {
+    expect(parsed.merchant).toContain('Магнит')
+  })
+
+  it('разбирает позиции из колоночной верстки', () => {
+    const names = parsed.items.map((i) => i.name)
+    expect(names.some((n) => /Сыр Гауда/i.test(n))).toBe(true)
+    expect(names.some((n) => /Икра/i.test(n))).toBe(true)
+  })
+
+  it('считает количество и сумму позиции', () => {
+    const ikra = parsed.items.find((i) => /Икра/i.test(i.name))
+    expect(ikra?.qty).toBe(3)
+    expect(ikra?.sumCents).toBe(17997)
+  })
+
+  it('не тащит в позиции нулевую строку и служебные строки', () => {
+    expect(parsed.items.every((i) => i.sumCents > 0)).toBe(true)
+    expect(parsed.items.some((i) => /КАССИР|ИТОГ|НДС|ФН\b/i.test(i.name))).toBe(false)
+  })
+
+  it('сумма позиций близка к итогу', () => {
+    const itemsSum = parsed.items.reduce((s, i) => s + i.sumCents, 0)
+    expect(Math.abs(itemsSum - 40900)).toBeLessThan(150)
+  })
+})
+
+describe('разбор строкового чека (Пятёрочка-подобная верстка)', () => {
+  const text = `
+ПЯТЕРОЧКА 1234
+Молоко 3,2% 1.000 89.90 89.90
+Хлеб бородинский 1.000 45.50 45.50
+Скидка -10.00
+ИТОГ 125.40
+БЕЗНАЛИЧНЫМИ 125.40
+21.07.24 17:52
+ФН 7282440500175219
+ФД 153269
+ФПД 2250915181
+`
+  const parsed = parseReceiptText(text)
+
+  it('берёт сумму из ИТОГ', () => {
+    expect(parsed.totalCents).toBe(12540)
+  })
+
+  it('извлекает позиции с ценой', () => {
+    expect(parsed.items).toHaveLength(2)
+    expect(parsed.items[0]?.name).toContain('Молоко')
+    expect(parsed.items[0]?.unitCents).toBe(8990)
+    expect(parsed.items[0]?.sumCents).toBe(8990)
+  })
+
+  it('извлекает дату и фискальные реквизиты', () => {
+    expect(parsed.date).toBe('2024-07-21')
+    const fiscal = extractFiscal(text)
+    expect(fiscal.fn).toHaveLength(16)
+    expect(fiscal.fd).toBe('153269')
+  })
+})
+
+describe('QR фискального чека', () => {
+  it('разбирает реальную строку QR', () => {
+    const qr = parseFiscalQr('t=20240721T1752&s=1165.08&fn=7282440500175219&i=153269&fp=2250915181&n=1')
+    expect(qr?.date).toBe('2024-07-21')
+    expect(qr?.totalCents).toBe(116508)
+    expect(qr?.fiscal.fn).toBe('7282440500175219')
+    expect(qr?.fiscal.fd).toBe('153269')
+    expect(qr?.fiscal.kind).toBe('1')
+  })
+
+  it('не принимает посторонний QR', () => {
+    expect(parseFiscalQr('https://example.com')).toBeNull()
+    expect(parseFiscalQr('fn=123&i=1&fp=2')).toBeNull()
+  })
+
+  it('переживает лишние пробелы и порядок полей', () => {
+    const qr = parseFiscalQr(' s=99.90 & fp=12345678 & fn=1234567890123456 & i=42 & t=20250101T1010 ')
+    expect(qr?.totalCents).toBe(9990)
+    expect(qr?.date).toBe('2025-01-01')
+  })
+})
+
+describe('normalizeText', () => {
+  it('убирает неразрывные пробелы, вертикальные черты и пустые строки', () => {
+    const out = normalizeText('Молоко\u00a01.000| 89.90\r\n\r\nХлеб   45.50')
+    expect(out.split('\n')).toEqual(['Молоко 1.000 89.90', 'Хлеб 45.50'])
+  })
+})
+
+describe('пустой и мусорный текст', () => {
+  it('не падает и предупреждает', () => {
+    const parsed = parseReceiptText('')
+    expect(parsed.items).toEqual([])
+    expect(parsed.warnings.length).toBeGreaterThan(0)
+  })
+
+  it('случайные числа не превращаются в позиции', () => {
+    const parsed = parseReceiptText('1234\n5678\n90.00\n10.00')
+    expect(parsed.items).toEqual([])
+  })
+})

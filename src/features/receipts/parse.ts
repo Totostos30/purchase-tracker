@@ -1,8 +1,12 @@
 import { todayISO } from '@/lib/date'
 
 /**
- * Разбор текста чека. Опирается на замеры из docs/OCR_RESEARCH.md:
- * у Пятёрочки и Магнита позиции выглядят как «Название  1.000  129.99  129.99».
+ * Разбор текста чека. Опирается на замеры из docs/OCR_RESEARCH.md и проверено
+ * на реальном OCR-тексте Магнита (фикстура __fixtures__/ocr-magnit.txt).
+ *
+ * Две верстки, которые встречаются на практике:
+ *  1) «строковая»: Название 1.000 129.99 129.99 — одна строка;
+ *  2) «колоночная»: название строкой, ниже цена, цена со скидкой, количество, сумма.
  */
 
 const NUM = String.raw`\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2}`
@@ -10,12 +14,6 @@ const money = (s: string): number =>
   Math.round(
     Number.parseFloat(s.replace(/[ \u00a0]/g, '').replace(',', '.').replace(/\*/g, '')) * 100,
   )
-
-const TOTAL_KOPLATE = /К\s*ОПЛАТЕ[^\d]{0,12}(\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2})/i
-const TOTAL_ITOG = /(?:^|\n)\s*ИТО?Г[^\d]{0,20}(\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2})/i
-const TOTAL_POD = /(?:ПОДЫ?ТОГ|СУММА БЕЗ СКИДКИ)[^\d]{0,12}(\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2})/i
-const CASH = /НАЛИЧНЫМИ[^\d]{0,12}(\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2})/i
-const CARD = /БЕЗНАЛИЧНЫМИ[^\d]{0,12}(\d{1,6}(?:[ \u00a0]\d{3})*[.,]\d{2})/i
 
 const DATE_RE = /(\d{2})[.\-/](\d{2})[.\-/](\d{2,4})(?:[ ,T]+(\d{1,2}:\d{2}))?/
 const FN_RE = /ФН[:\s]*([0-9OoОоlI|]{16})/i
@@ -25,8 +23,40 @@ const FP_RE = /ФП[Д]?[:\s]*([0-9OoОоlI|]{8,12})/i
 const ITEM_TAIL =
   /^(?<name>.*?[А-Яа-яЁёA-Za-z].*?)\s+(?<nums>(?:\d{1,6}[.,]\d{2}\*?\s*)+(?:\d{1,3}[.,]\d{1,3}\s*(?:шт|кг|г|л|мл|уп|пач)?\.?\s*)?)$/i
 
+/** Строка целиком из одного денежного числа: «229.99», «179,97» */
+const AMOUNT_ONLY = new RegExp(`^${NUM}\\*?$`)
+/** Строка целиком из количества: «1.000», «0,620» */
+const QTY_ONLY = /^\d{1,3}[.,]\d{3}$/
+/** Строка с буквами (кандидат в название) */
+const HAS_WORD = /[А-Яа-яЁёA-Za-z]{3}/
+
+/** Служебные строки: не позиции, не магазин, не итог */
 const SKIP_WORDS =
-  /ИТОГ|ПОДЫ?ТОГ|СКИДК|НДС|НАЛИЧНЫМИ|БЕЗНАЛИЧНЫМИ|КАССИР|ИНН|ККТ|ФН[:\s]|ФД[:\s]|ФП|БАЛАНС|БОНУС|ЭЛЕКТРОНН|СУММА|СДАЧ|ВОЗВРАТ|ПРИХОД|РАСХОД|ОПЛАТ|№|Х-ОТЧЕТ|ТЕЛ\.|САЙТ|WWW|ПРОГРАММ/i
+  /ИТОГ|ПОДЫ?ТОГ|СКИДК|НДС|НАЛИЧНЫМИ|БЕЗНАЛИЧНЫМИ|КАССИР|ИНН|ККТ|ФН[:\s]|ФД[:\s]|ФП|БАЛАНС|БОНУС|ЭЛЕКТРОНН|СУММ|СДАЧ|ВОЗВРАТ|ПРИХОД|РАСХОД|ОПЛАТ|№|Х-ОТЧЕТ|ТЕЛ\.|САЙТ|WWW|ПРОГРАММ|ЦЕНА|КОЛ\s*ВО|НАИМЕНОВ|КОЛИЧ|ОКРУГ|ПОЛУЧЕНО|НАЧИСЛЕНО|КАРТА|МЕСТО РАСЧЕТОВ|АКЦИОНЕРН|КАССА|СПАСИБО|ГОРЯЧАЯ|ЛИНИЯ|ТАНДЕР|ЧЕК/i
+
+/** Шапки таблиц и служебные подписи — не магазин */
+const HEADER_RE =
+  /^(ЦЕНА|КОЛ|ИТОГ|СУММ|СКИДК|НАИМЕН|КОЛИЧ|СТОИМ|НДС|АКЦИ|ТОВАР|ПРИХОД|РАСХОД|КАСС|КАССИР|ИНН|ККТ|ФН|ФД|ФПД|САЙТ|ТЕЛ|МЕСТО|АКЦИОНЕРН|ПОЛУЧЕНО|НАЧИСЛЕНО|БАЛАНС|ОКРУГ|СПАСИБО|ГОРЯЧАЯ|ЧЕК|ПОКУПК)/i
+
+const KNOWN_STORES = [
+  'Пятёрочка',
+  'Пятерочка',
+  'Магнит',
+  'ВкусВилл',
+  'Вкусвилл',
+  'Лента',
+  'Ашан',
+  'Дикси',
+  'Перекрёсток',
+  'Перекресток',
+  'Самокат',
+  'Окей',
+  'O’Key',
+  'Монетка',
+  'Верный',
+  'Fix Price',
+  'Красное и Белое',
+]
 
 export interface ParsedItem {
   name: string
@@ -59,24 +89,90 @@ export function normalizeText(raw: string): string {
     .join('\n')
 }
 
-/** Сумма позиции: последний денежный токен в строке */
+/**
+ * Сумма чека. Ищем построчно, чтобы «ИТОГ» не хватал число из соседней строки
+ * (дата 21.07.24 — не цена).
+ */
 function pickTotal(text: string): number | undefined {
-  for (const re of [TOTAL_KOPLATE, TOTAL_ITOG, TOTAL_POD]) {
-    const m = text.match(re)
-    if (m?.[1]) {
-      const cents = money(m[1])
-      if (cents > 0) return cents
+  const lines = text.split('\n')
+
+  const totalLine = /^\s*(К\s*ОПЛАТЕ|ИТО?Г|ПОДЫ?ТОГ|СУММА БЕЗ СКИДКИ)/i
+  const paymentLine = /^\s*(БЕЗНАЛИЧНЫМИ|НАЛИЧНЫМИ)/i
+
+  for (const pattern of [totalLine, paymentLine]) {
+    for (let pass = 0; pass < 2; pass++) {
+      // pass 0 — сумма на той же строке, pass 1 — на следующей
+      const found: number[] = []
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]!
+        if (!pattern.test(line)) continue
+        if (pass === 0) {
+          const sameLine = line.match(new RegExp(NUM, 'g'))
+          if (sameLine?.length) found.push(money(sameLine[sameLine.length - 1]!))
+        } else {
+          const next = lines[i + 1]
+          if (next && AMOUNT_ONLY.test(next.trim())) found.push(money(next.trim()))
+        }
+      }
+      const value = found[found.length - 1]
+      if (value && value > 0) return value
     }
   }
-  const card = text.match(CARD)?.[1]
-  const cash = text.match(CASH)?.[1]
-  if (card) return money(card)
-  if (cash) return money(cash)
+
+  // Совсем плохой случай: итог и оплата напечатаны в конце столбцом.
+  // Тогда берём самое частое число среди последних числовых строк — это обычно ИТОГ/ОПЛАТА.
+  const tailAmounts = lines
+    .filter((l) => AMOUNT_ONLY.test(l.trim()))
+    .slice(-8)
+    .map((l) => money(l.trim()))
+  if (tailAmounts.length >= 2) {
+    const counts = new Map<number, number>()
+    for (const value of tailAmounts) counts.set(value, (counts.get(value) ?? 0) + 1)
+    let best: number | undefined
+    let bestCount = 1
+    for (const [value, count] of counts) {
+      if (count >= bestCount) {
+        best = value
+        bestCount = count
+      }
+    }
+    if (best && bestCount >= 2) return best
+  }
+
   return undefined
 }
 
-/** Позиции: склейка висячих строк и проверка price × qty ≈ sum */
-function parseItems(lines: string[]): ParsedItem[] {
+/** Магазин: известные сети, затем «Магазин X», затем первая человеческая строка */
+function detectMerchant(lines: string[]): string | undefined {
+  const joined = lines.join('\n').toLowerCase()
+  for (const store of KNOWN_STORES) {
+    if (joined.includes(store.toLowerCase())) return store
+  }
+
+  for (const line of lines) {
+    // название после слова «Магазин» должно начинаться с заглавной буквы,
+    // иначе «Магазин у дома» превратится в «у дома»
+    const viaWord = line.match(/Магазин\s+([А-ЯЁA-Z][А-Яа-яЁёA-Za-z0-9\s«»"'.-]{1,30})/)
+    if (viaWord?.[1]) {
+      const name = viaWord[1].replace(/\s+/g, ' ').trim()
+      if (name.length >= 2) return name
+    }
+  }
+
+  return lines.find(
+    (line) =>
+      line.length >= 3 &&
+      line.length <= 40 &&
+      !/\d{2,}/.test(line) &&
+      !SKIP_WORDS.test(line) &&
+      !HEADER_RE.test(line) &&
+      HAS_WORD.test(line) &&
+      !/ООО|АО\b|ИП\b/.test(line),
+  )
+}
+
+/** Разбор позиций в «строковой» верстке */
+export function parseLineItems(lines: string[]): ParsedItem[] {
   const items: ParsedItem[] = []
   let pending: string | null = null
 
@@ -88,7 +184,7 @@ function parseItems(lines: string[]): ParsedItem[] {
     const m = text.match(ITEM_TAIL)
     if (!m?.groups) {
       // строка без чисел — возможно, название перенеслось
-      if (!/\d/.test(text) && text.length > 2) pending = text
+      if (!/\d/.test(text) && text.length > 2 && !HEADER_RE.test(text)) pending = text
       return
     }
     const name = (m.groups.name ?? '').replace(/[*\s]+$/g, '').trim()
@@ -99,7 +195,6 @@ function parseItems(lines: string[]): ParsedItem[] {
     const sum = values[values.length - 1] ?? 0
     if (sum <= 0) return
 
-    // qty: число с единицей измерения или три знака после точки
     const qtyMatch = text.match(/(\d{1,3})[.,](\d{3})\s*(?:шт|кг|г|л|мл|уп|пач)?\.?\s*$/i)
     let qty = 1
     let confidence = 0.6
@@ -108,17 +203,14 @@ function parseItems(lines: string[]): ParsedItem[] {
       if (qty > 50) qty = 1
     }
 
-    // price: подбираем пару (a × qty ≈ b), берём наибольшее b
     let unit = Math.round(sum / (qty || 1))
     let matched = false
     for (const a of values) {
       for (const b of values) {
         if (a === b) continue
-        if (Math.abs(a * qty - b) <= Math.max(2, b * 0.01)) {
-          if (b >= sum - 1 && a > 0) {
-            unit = a
-            matched = true
-          }
+        if (Math.abs(a * qty - b) <= Math.max(2, b * 0.01) && b >= sum - 1 && a > 0) {
+          unit = a
+          matched = true
         }
       }
     }
@@ -128,7 +220,6 @@ function parseItems(lines: string[]): ParsedItem[] {
       confidence = Math.max(confidence, 0.8)
     }
 
-    // мусорные «названия»
     const cyrillic = (name.match(/[А-Яа-яЁё]/g) ?? []).length
     const latin = (name.match(/[A-Za-z]/g) ?? []).length
     if (name.length < 4 || cyrillic + latin < 3) return
@@ -137,16 +228,134 @@ function parseItems(lines: string[]): ParsedItem[] {
     const prev = items[items.length - 1]
     if (prev && prev.name === name && prev.sumCents === sum) return
 
-    items.push({ name, qty: qty > 0 ? qty : 1, unitCents: Math.max(0, Math.round(unit)), sumCents: sum, confidence })
+    items.push({
+      name,
+      qty: qty > 0 ? qty : 1,
+      unitCents: Math.max(0, Math.round(unit)),
+      sumCents: sum,
+      confidence,
+    })
   }
+
+  for (const line of lines) flush(line)
+  if (pending) flush(pending)
+  return items
+}
+
+/**
+ * Разбор «колоночной» верстки: название (иногда в две строки), затем
+ * цена, цена со скидкой, количество и сумма — каждое на своей строке.
+ */
+export function parseColumnItems(lines: string[]): ParsedItem[] {
+  const items: ParsedItem[] = []
+  const used = new Set<number>()
 
   for (let i = 0; i < lines.length; i++) {
+    if (used.has(i)) continue
     const line = lines[i]!
-    flush(line)
+    if (!HAS_WORD.test(line)) continue
+    if (SKIP_WORDS.test(line) || HEADER_RE.test(line)) continue
+    if (AMOUNT_ONLY.test(line)) continue
+
+    // название может расползтись на 2–3 строки без чисел
+    let name = line
+    let k = i + 1
+    while (k < lines.length) {
+      const next = lines[k]!
+      if (!HAS_WORD.test(next) || AMOUNT_ONLY.test(next) || QTY_ONLY.test(next)) break
+      if (SKIP_WORDS.test(next) || HEADER_RE.test(next)) break
+      // строка, начинающаяся с числа, — уже не название (а «220г» внутри названия можно)
+      if (/^\s*\d/.test(next)) break
+      name = `${name} ${next}`
+      used.add(k)
+      k++
+    }
+
+    const values: number[] = []
+    let qty = 1
+    let last = i
+    for (let j = k; j < Math.min(k + 6, lines.length); j++) {
+      const l = lines[j]!.trim()
+      if (!l) continue
+      if (AMOUNT_ONLY.test(l)) {
+        values.push(money(l))
+        last = j
+      } else if (QTY_ONLY.test(l)) {
+        const q = Number.parseFloat(l.replace(',', '.'))
+        if (q > 0 && q <= 50) qty = q
+        last = j
+      } else {
+        break
+      }
+    }
+
+    if (values.length < 2) continue
+    const sum = values[values.length - 1] ?? 0
+    if (sum <= 0) continue
+
+    for (let m = k; m <= last; m++) used.add(m)
+    const cleanName = name.replace(/[*\s]+$/g, '').trim()
+    if (cleanName.length < 4) continue
+
+    items.push({
+      name: cleanName,
+      qty,
+      unitCents: Math.max(0, Math.round(sum / (qty || 1))),
+      sumCents: sum,
+      confidence: 0.8,
+    })
   }
-  if (pending) flush(pending)
 
   return items
+}
+
+/**
+ * Третий тип верстки, который отдаёт OCR-движок: сначала блок названий,
+ * затем блок «1.000 × 89,90», затем блок сумм. Сопоставляем по порядку.
+ */
+export function parseQtyPriceItems(lines: string[]): ParsedItem[] {
+  const qtyPriceRe = /^(\d{1,3}[.,]\d{1,3})\s*[×x*]\s*(\d{1,6}[.,]\d{2})$/
+  const pairs: { qty: number; unitCents: number }[] = []
+  let lastPairIndex = -1
+
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i]!.trim().match(qtyPriceRe)
+    if (!m) continue
+    const qty = Number.parseFloat(m[1]!.replace(',', '.'))
+    if (!(qty > 0)) continue
+    pairs.push({ qty, unitCents: money(m[2]!) })
+    lastPairIndex = i
+  }
+  if (pairs.length === 0) return []
+
+  // суммы идут сразу после блока «qty × price»
+  const sums: number[] = []
+  for (let i = lastPairIndex + 1; i < lines.length && sums.length < pairs.length; i++) {
+    const l = lines[i]!.trim()
+    if (AMOUNT_ONLY.test(l)) sums.push(money(l))
+  }
+
+  // названия — блоком выше, без чисел и служебных строк
+  const names = lines
+    .filter(
+      (l) =>
+        HAS_WORD.test(l) &&
+        !SKIP_WORDS.test(l) &&
+        !HEADER_RE.test(l) &&
+        !AMOUNT_ONLY.test(l) &&
+        !QTY_ONLY.test(l) &&
+        !qtyPriceRe.test(l.trim()) &&
+        l.length <= 48,
+    )
+    .slice(-pairs.length)
+
+  return pairs.map((pair, i) => ({
+    name: names[i] ?? `Позиция ${i + 1}`,
+    qty: pair.qty,
+    unitCents: pair.unitCents,
+    sumCents: sums[i] ?? Math.round(pair.qty * pair.unitCents),
+    confidence: names[i] ? 0.8 : 0.5,
+  }))
 }
 
 export function parseReceiptText(rawText: string): ParsedReceipt {
@@ -164,19 +373,19 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
     if (!Number.isNaN(Date.parse(iso))) date = iso
   }
 
-  // Название магазина: первая «человеческая» строка без цифр и служебных слов
-  const merchant = lines.find(
-    (line) =>
-      line.length >= 3 &&
-      line.length <= 40 &&
-      !/\d{2,}/.test(line) &&
-      !SKIP_WORDS.test(line) &&
-      /[А-Яа-яЁёA-Za-z]{3}/.test(line) &&
-      !/ООО|АО|ИП\b/.test(line),
-  )
+  const merchant = detectMerchant(lines)
 
-  const items = parseItems(lines)
-  const itemsSum = items.reduce((sum, item) => sum + item.sumCents, 0)
+  // Три типа верстки — берём ту, что ближе к итогу чека
+  const candidates = [parseLineItems(lines), parseColumnItems(lines), parseQtyPriceItems(lines)]
+  const sumOf = (list: ParsedItem[]) => list.reduce((s, item) => s + item.sumCents, 0)
+  const target = totalCents ?? 0
+  const scored = candidates
+    .filter((list) => list.length > 0)
+    .map((list) => ({ list, diff: target ? Math.abs(sumOf(list) - target) : -list.length }))
+    .sort((a, b) => a.diff - b.diff)
+  const items = scored[0]?.list ?? []
+
+  const itemsSum = sumOf(items)
 
   if (items.length === 0) warnings.push('Позиции не распознаны — проверьте сумму и введите вручную.')
   if (totalCents && items.length > 0 && Math.abs(itemsSum - totalCents) > 300) {
@@ -197,7 +406,8 @@ export function parseReceiptText(rawText: string): ParsedReceipt {
 
 /** Фискальные реквизиты из текста — пригодятся, если QR не читается */
 export function extractFiscal(text: string): { fn?: string; fd?: string; fp?: string } {
-  const normalizeDigits = (s: string) => s.replace(/[OoОоlI|]/g, (c) => (/[OoОо]/.test(c) ? '0' : '1'))
+  const normalizeDigits = (s: string) =>
+    s.replace(/[OoОоlI|]/g, (c) => (/[OoОо]/.test(c) ? '0' : '1'))
   const fn = text.match(FN_RE)?.[1]
   const fd = text.match(FD_RE)?.[1]
   const fp = text.match(FP_RE)?.[1]

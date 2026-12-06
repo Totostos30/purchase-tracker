@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/db'
 import { addMonths, endOfMonth, monthLabel, startOfMonth, todayISO } from '@/lib/date'
@@ -65,12 +65,15 @@ export function useHistoryData() {
       })
   }, [entries])
 
+  // Стабильная ссылка: иначе IntersectionObserver пересоздаётся на каждый рендер
+  const loadMore = useCallback(() => setMonthsBack((n) => Math.min(n + 1, MAX_MONTHS)), [])
+
   return {
     months,
     categories: categories ?? [],
     loading: entries === undefined,
     canLoadMore: monthsBack < MAX_MONTHS,
-    loadMore: () => setMonthsBack((n) => Math.min(n + 1, MAX_MONTHS)),
+    loadMore,
     range,
   }
 }

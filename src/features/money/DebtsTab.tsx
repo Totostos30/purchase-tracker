@@ -39,12 +39,11 @@ export function DebtsTab() {
     [],
   )
 
-  /** Только открытые долги с ненулевым остатком */
+  /** Долг считается открытым, пока есть остаток — статус в базе лишь кэш */
   const rows = useMemo<LoanRow[]>(() => {
     const list: LoanRow[] = []
     const entries: Entry[] = payments ?? []
     for (const loan of loans ?? []) {
-      if (loan.status !== 'open') continue
       const state = loanState(loan, entries, today)
       if (state.outstandingCents <= 0) continue
       list.push({ loan, state })

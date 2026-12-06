@@ -4,6 +4,14 @@
  */
 
 const ruNumber = new Intl.NumberFormat('ru-RU', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
+
+/** Целые рубли — без копеек, остальные — всегда два знака: 45,50 а не 45,5 */
+const ruWhole = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 })
+const ruKopecks = new Intl.NumberFormat('ru-RU', {
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
 
@@ -11,7 +19,7 @@ const ruNumber = new Intl.NumberFormat('ru-RU', {
 export function formatMoney(cents: number, opts: { sign?: boolean; compact?: boolean } = {}): string {
   const value = cents / 100
   const abs = Math.abs(cents)
-  const body = opts.compact && abs >= 100_000_00 ? compactRuble(value) : ruNumber.format(value)
+  const body = opts.compact && abs >= 100_000_00 ? compactRuble(value) : formatAmount(cents)
   const sign = opts.sign && cents > 0 ? '+' : ''
   return `${sign}${body}\u00a0₽`
 }
@@ -24,7 +32,7 @@ function compactRuble(value: number): string {
 
 /** 123456 → "1 234,56" без знака валюты (для таблиц и графиков) */
 export function formatAmount(cents: number): string {
-  return ruNumber.format(cents / 100)
+  return cents % 100 === 0 ? ruWhole.format(cents / 100) : ruKopecks.format(cents / 100)
 }
 
 /**

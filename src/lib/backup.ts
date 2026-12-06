@@ -1,9 +1,14 @@
 import { db } from '@/db/db'
+import { seedCategories } from '@/db/seed'
+import { fromISODate, todayISO } from '@/lib/date'
 import type { Category, Entry, Group, Loan, Pot, Receipt, ReceiptItem } from '@/db/types'
 
 /**
  * Бэкап без сервера: один JSON-файл со всеми таблицами, кроме фото чеков
  * (они тяжёлые и легко восстанавливаются из чека заново).
+ *
+ * Импорт проверяет данные, а не верит файлу на слово: битый бэкап не должен
+ * оставить базу без категорий или с записями без даты.
  */
 
 export const EXPORT_VERSION = 1
@@ -53,7 +58,102 @@ export function downloadBackup(backup: BackupFile): void {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-export async function restoreBackup(file: File): Promise<{ entries: number }> {
+/* ----------------------------- валидация ------------------------------ */
+
+const ENTRY_KINDS = new Set([
+  'expense',
+  'income',
+  'save_in',
+  'save_out',
+  'loan_out',
+  'loan_out_back',
+  'loan_in',
+  'loan_in_repaid',
+])
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const isISODate = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(fromISODate(value).getTime())
+
+function arrayOf<T>(value: unknown, check: (item: unknown) => item is T): T[] {
+  return Array.isArray(value) ? value.filter(check) : []
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+function asCents(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
+}
+
+function isEntry(value: unknown): value is Entry {
+  if (!isRecord(value)) return false
+  if (!asString(value.id)) return false
+  if (!ENTRY_KINDS.has(String(value.kind))) return false
+  if (!asCents(value.amountCents)) return false
+  if (!isISODate(value.date)) return false
+  return true
+}
+
+function normalizeEntry(entry: Entry): Entry {
+  const created = typeof entry.createdAt === 'number' && Number.isFinite(entry.createdAt)
+    ? entry.createdAt
+    : fromISODate(entry.date).getTime()
+  return {
+    ...entry,
+    createdAt: created,
+    updatedAt: typeof entry.updatedAt === 'number' ? entry.updatedAt : created,
+    source: entry.source ?? 'import',
+  }
+}
+
+function isCategory(value: unknown): value is Category {
+  if (!isRecord(value)) return false
+  if (!asString(value.id) || !asString(value.name)) return false
+  if (value.kind !== 'expense' && value.kind !== 'income') return false
+  return typeof value.sort === 'number'
+}
+
+function isGroup(value: unknown): value is Group {
+  return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.title))
+}
+
+function isPot(value: unknown): value is Pot {
+  return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.title))
+}
+
+function isLoan(value: unknown): value is Loan {
+  return (
+    isRecord(value) &&
+    Boolean(asString(value.id)) &&
+    Boolean(asString(value.person)) &&
+    (value.direction === 'given' || value.direction === 'taken') &&
+    typeof value.principalCents === 'number'
+  )
+}
+
+function isReceipt(value: unknown): value is Receipt {
+  return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.entryId))
+}
+
+function isReceiptItem(value: unknown): value is ReceiptItem {
+  return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.entryId))
+}
+
+export interface RestoreResult {
+  entries: number
+  categories: number
+  skipped: number
+}
+
+/**
+ * Восстанавливает бэкап. Возвращает статистику и не оставляет базу пустой:
+ * если в файле нет категорий — подставляются встроенные.
+ */
+export async function restoreBackup(file: File): Promise<RestoreResult> {
   const text = await file.text()
   let parsed: unknown
   try {
@@ -62,12 +162,34 @@ export async function restoreBackup(file: File): Promise<{ entries: number }> {
     throw new Error('Файл не похож на бэкап: это не JSON.')
   }
 
-  const backup = parsed as Partial<BackupFile>
-  if (backup.app !== 'purchase-tracker' || !backup.tables) {
+  if (!isRecord(parsed) || parsed.app !== 'purchase-tracker' || !isRecord(parsed.tables)) {
     throw new Error('Это бэкап другого приложения или другая версия.')
   }
 
-  const { tables } = backup
+  const version = typeof parsed.version === 'number' ? parsed.version : 0
+  if (version > EXPORT_VERSION) {
+    throw new Error('Бэкап сделан более новой версией приложения — обновите приложение.')
+  }
+
+  const tables = parsed.tables
+  const rawEntries = Array.isArray(tables.entries) ? tables.entries : []
+  const entries = arrayOf(tables.entries, isEntry).map(normalizeEntry)
+  const skipped = rawEntries.length - entries.length
+
+  let categories = arrayOf(tables.categories, isCategory).map<Category>((c) => ({
+    ...c,
+    archived: c.archived === 1 ? 1 : 0,
+    emoji: typeof c.emoji === 'string' ? c.emoji : '•',
+    color: typeof c.color === 'string' ? c.color : '#777f78',
+  }))
+  if (categories.length === 0) categories = seedCategories()
+
+  const groups = arrayOf(tables.groups, isGroup)
+  const pots = arrayOf(tables.pots, isPot)
+  const loans = arrayOf(tables.loans, isLoan)
+  const receipts = arrayOf(tables.receipts, isReceipt)
+  const receiptItems = arrayOf(tables.receiptItems, isReceiptItem)
+
   await db.transaction(
     'rw',
     [db.entries, db.categories, db.groups, db.pots, db.loans, db.receipts, db.receiptItems],
@@ -82,16 +204,33 @@ export async function restoreBackup(file: File): Promise<{ entries: number }> {
         db.receiptItems.clear(),
       ])
       await Promise.all([
-        db.entries.bulkPut(tables.entries ?? []),
-        db.categories.bulkPut(tables.categories ?? []),
-        db.groups.bulkPut(tables.groups ?? []),
-        db.pots.bulkPut(tables.pots ?? []),
-        db.loans.bulkPut(tables.loans ?? []),
-        db.receipts.bulkPut(tables.receipts ?? []),
-        db.receiptItems.bulkPut(tables.receiptItems ?? []),
+        db.entries.bulkPut(entries),
+        db.categories.bulkPut(categories),
+        db.groups.bulkPut(groups),
+        db.pots.bulkPut(pots),
+        db.loans.bulkPut(loans),
+        db.receipts.bulkPut(receipts),
+        db.receiptItems.bulkPut(receiptItems),
       ])
     },
   )
 
-  return { entries: tables.entries?.length ?? 0 }
+  return { entries: entries.length, categories: categories.length, skipped }
 }
+
+/** Подпись для подтверждения: что именно сейчас лежит в базе */
+export async function describeCurrentData(): Promise<string> {
+  const [entries, groups, pots, loans] = await Promise.all([
+    db.entries.count(),
+    db.groups.count(),
+    db.pots.count(),
+    db.loans.count(),
+  ])
+  const parts: string[] = [`${entries} записей`]
+  if (groups) parts.push(`${groups} групп`)
+  if (pots) parts.push(`${pots} копилок`)
+  if (loans) parts.push(`${loans} долгов`)
+  return parts.join(', ')
+}
+
+export { todayISO }

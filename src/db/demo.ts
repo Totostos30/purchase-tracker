@@ -1,6 +1,6 @@
 import { db } from '@/db/db'
 import { newId } from '@/lib/ids'
-import { addDays, todayISO, type ISODate } from '@/lib/date'
+import { addDays, fromISODate, todayISO, type ISODate } from '@/lib/date'
 import type { Entry, EntryKind, Group, Loan, Pot } from '@/db/types'
 
 /**
@@ -94,7 +94,7 @@ export async function seedDemoData(): Promise<void> {
   // ─── Покупки за 62 дня ────────────────────────────────────────────────
   for (let back = 61; back >= 0; back--) {
     const date = addDays(today, -back)
-    const dayOfWeek = new Date(date).getDay()
+    const dayOfWeek = fromISODate(date).getDay()
     const isWeekend = dayOfWeek === 0 || dayOfWeek === 6
 
     const purchasesToday = isWeekend ? 2 + Math.floor(rand() * 3) : 1 + Math.floor(rand() * 3)

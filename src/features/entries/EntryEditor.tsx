@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
@@ -68,6 +68,8 @@ export function EntryEditor() {
   const [place, setPlace] = useState('')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
+  /** Синхронная защита от двойного сохранения (Enter + тап, автоповтор) */
+  const savingRef = useRef(false)
 
   // Свежие значения при каждом открытии шита
   useEffect(() => {
@@ -106,10 +108,19 @@ export function EntryEditor() {
     })
   }
 
-  // Физическая клавиатура: удобно проверять на компьютере и на планшете
+  // Физическая клавиатура: удобно проверять на компьютере и на планшете.
+  // В полях ввода клавиатуру не перехватываем — иначе текст заметки уходит в сумму.
   useEffect(() => {
     if (!open) return
+    const isEditable = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null
+      if (!el) return false
+      const tag = el.tagName
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
+    }
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditable(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key >= '0' && e.key <= '9') {
         press(e.key)
         e.preventDefault()
@@ -129,15 +140,26 @@ export function EntryEditor() {
   }, [open, amount, categoryId, date, place, note])
 
   async function save() {
-    if (!valid || saving) return
+    if (!valid || saving || savingRef.current) return
+    // Чужие записи (доход, копилка, долг) этой формой не редактируем:
+    // иначе расходная категория попадёт в доход и сломает отчёты.
+    if (entry && entry.kind !== 'expense') {
+      toast.show('Эту операцию нельзя изменить как покупку')
+      close()
+      return
+    }
+
+    savingRef.current = true
     setSaving(true)
     try {
+      const safeDate = date > todayISO() ? todayISO() : date
+      if (safeDate !== date) toast.show('Дата в будущем — поставили сегодняшнюю')
       const id = entry?.id
       if (id) {
         await updateEntry(id, {
           amountCents: cents,
           categoryId,
-          date,
+          date: safeDate,
           ...(place ? { place } : {}),
           ...(note ? { note } : {}),
         })
@@ -147,7 +169,7 @@ export function EntryEditor() {
           kind: 'expense',
           amountCents: cents,
           categoryId,
-          date,
+          date: safeDate,
           ...(place ? { place } : {}),
           ...(note ? { note } : {}),
           source: 'manual',
@@ -161,6 +183,7 @@ export function EntryEditor() {
       }
       close()
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }

@@ -5,6 +5,7 @@ import { CATEGORY_COLORS } from '@/features/categories/palette'
 import { useSelectionStore } from '@/features/groups/selectionStore'
 import { dayMonth } from '@/lib/date'
 import { formatMoney } from '@/lib/money'
+import { countLabel } from '@/lib/plural'
 import { navigate } from '@/lib/router'
 import type { Entry } from '@/db/types'
 import { Sheet } from '@/ui/Sheet'
@@ -83,7 +84,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
         </motion.span>
         <div className="min-w-0">
           <p className="truncate text-[14px] text-ink-muted">
-            {entries.length} {entries.length === 1 ? 'покупка' : 'покупок'} на сумму
+            {countLabel(entries.length, 'покупка', 'покупки', 'покупок')} на сумму
           </p>
           <p className="tnum text-[18px]">{formatMoney(total)}</p>
         </div>

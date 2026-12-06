@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { prepareImage } from '@/features/receipts/images'
 import { OcrError, recognizeTextWithOcrSpace } from '@/features/receipts/ocr'
@@ -26,6 +26,29 @@ export function ReceiptScanSheet() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const lastFile = useRef<File | null>(null)
+  const openRef = useRef(open)
+  openRef.current = open
+
+  // Каждое открытие — с чистого листа: не тащим старую ошибку и старое фото
+  useEffect(() => {
+    if (!open) return
+    setStage('idle')
+    setError(null)
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev)
+      return null
+    })
+  }, [open])
+
+  // Ушли со страницы — освобождаем blob-URL
+  useEffect(() => {
+    return () => {
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return null
+      })
+    }
+  }, [])
 
   async function processFile(file: File) {
     lastFile.current = file
@@ -42,6 +65,8 @@ export function ReceiptScanSheet() {
       const fiscal = rawQr ? parseFiscalQr(rawQr) : null
 
       if (fiscal) {
+        // шит могли закрыть, пока шло распознавание — не открываем поверх
+        if (!openRef.current) return
         setDraft({
           photo: prepared.blob,
           source: 'qr',
@@ -60,6 +85,7 @@ export function ReceiptScanSheet() {
 
       setStage('ocr')
       const text = await recognizeTextWithOcrSpace(prepared.blob, getOcrKey())
+      if (!openRef.current) return
       setDraft({ photo: prepared.blob, source: 'ocr', parsed: parseReceiptText(text) })
       setStage('done')
     } catch (e) {

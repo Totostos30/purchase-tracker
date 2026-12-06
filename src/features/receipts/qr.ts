@@ -21,7 +21,13 @@ export function parseFiscalQr(raw: string): FiscalQr | null {
   if (!/fn=/i.test(raw)) return null
   let params: URLSearchParams
   try {
-    params = new URLSearchParams(raw.trim())
+    // QR иногда декодируется с пробелами вокруг пар — чистим перед разбором
+    const cleaned = raw
+      .trim()
+      .split('&')
+      .map((part) => part.trim())
+      .join('&')
+    params = new URLSearchParams(cleaned)
   } catch {
     return null
   }
@@ -53,11 +59,27 @@ export function parseFiscalQr(raw: string): FiscalQr | null {
  * Ищем QR: сначала нативный BarcodeDetector (Android WebView, быстро),
  * затем zxing-wasm (работает и в iOS, и на мятых фото).
  */
+let wasmPrepared = false
+
+/** wasm лежит в public/wasm — без сети и без CDN (важно для офлайна) */
+async function prepareWasm(): Promise<void> {
+  if (wasmPrepared) return
+  const { prepareZXingModule } = await import('zxing-wasm/reader')
+  const url = new URL('wasm/zxing_reader.wasm', document.baseURI).href
+  await prepareZXingModule({
+    overrides: {
+      locateFile: (path: string) => (path.endsWith('.wasm') ? url : path),
+    },
+  })
+  wasmPrepared = true
+}
+
 export async function decodeQrFromImage(blob: Blob): Promise<string | null> {
   const native = await decodeNative(blob)
   if (native) return native
 
   try {
+    await prepareWasm()
     const { readBarcodes } = await import('zxing-wasm/reader')
     const results = await readBarcodes(blob, {
       formats: ['QRCode'],

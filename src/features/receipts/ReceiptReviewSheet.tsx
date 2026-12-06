@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import { addEntry, updateEntry } from '@/db/repo'
+import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
 import type { Category, ReceiptItem } from '@/db/types'
 import { dominantCategory, guessCategoryId } from '@/features/receipts/dictionary'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
@@ -16,6 +16,12 @@ import { toast } from '@/ui/toastStore'
  * Экран проверки распознанного чека: правим сумму, дату и категорию,
  * смотрим позиции и сохраняем как обычную покупку.
  */
+const qtyFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
+
+/** Количество в чеке — это не деньги: 0,35 кг, а не 0,0035 */
+function formatQty(qty: number): string {
+  return qtyFormat.format(qty)
+}
 export function ReceiptReviewSheet() {
   const reduced = useReducedMotion()
   const draft = useReceiptStore((s) => s.draft)
@@ -32,6 +38,9 @@ export function ReceiptReviewSheet() {
   const [place, setPlace] = useState('')
   const [categoryId, setCategoryId] = useState('exp-food')
   const [saving, setSaving] = useState(false)
+  /** Синхронная защита от второго тапа, пока идёт запись */
+  const savingRef = useRef(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!draft) return
@@ -52,14 +61,19 @@ export function ReceiptReviewSheet() {
   )
 
   async function save() {
-    if (!draft || !valid || saving) return
+    if (!draft || !valid || saving || savingRef.current) return
+    savingRef.current = true
     setSaving(true)
+    setError(null)
+    const safeDate = date > todayISO() ? todayISO() : date
+    let entryId: string | null = null
+
     try {
       const source = draft.source === 'qr' ? 'qr' : draft.source === 'ocr' ? 'receipt' : 'manual'
-      const entryId = await addEntry({
+      entryId = await addEntry({
         kind: 'expense',
         amountCents: cents,
-        date,
+        date: safeDate,
         categoryId,
         ...(place ? { place } : {}),
         source,
@@ -87,11 +101,12 @@ export function ReceiptReviewSheet() {
       await updateEntry(entryId, { receiptId })
 
       if (draft.parsed.items.length > 0) {
+        const entryIdForItems = entryId
         const rows: ReceiptItem[] = draft.parsed.items.map((item) => {
           const guessed = guessCategoryId(item.name)
           return {
             id: newId(),
-            entryId,
+            entryId: entryIdForItems,
             name: item.name,
             qty: item.qty,
             unitCents: item.unitCents,
@@ -104,7 +119,20 @@ export function ReceiptReviewSheet() {
 
       reset()
       toast.show('Чек сохранён как покупка')
+    } catch (e) {
+      // Не оставляем «получек»: если что-то упало после создания покупки — откатываем
+      if (entryId) {
+        await deleteEntry(entryId).catch(() => {})
+        await db.receipts.where('entryId').equals(entryId).delete().catch(() => {})
+        await db.receiptItems.where('entryId').equals(entryId).delete().catch(() => {})
+      }
+      setError(
+        e instanceof DOMException && e.name === 'QuotaExceededError'
+          ? 'На телефоне кончилось место для фото. Удалите старые чеки или сохраните без фото.'
+          : 'Не удалось сохранить чек. Попробуйте ещё раз.',
+      )
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -214,7 +242,7 @@ export function ReceiptReviewSheet() {
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[14px]">{item.name}</span>
                       <span className="tnum shrink-0 text-[13px] text-ink-muted">
-                        {item.qty !== 1 ? `${formatAmount(Math.round(item.qty * 1000) / 1000)} × ` : ''}
+                        {item.qty !== 1 ? `${formatQty(item.qty)} × ` : ''}
                         {formatAmount(item.unitCents)}
                       </span>
                       <span className="tnum shrink-0 text-[14px]">{formatAmount(item.sumCents)} ₽</span>
@@ -238,6 +266,12 @@ export function ReceiptReviewSheet() {
           {draft.fiscal && (
             <p className="mt-3 text-[13px] text-ink-faint">
               ФН {draft.fiscal.fn.slice(0, 4)}…{draft.fiscal.fn.slice(-4)} · ФД {draft.fiscal.fd}
+            </p>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-3 rounded-[var(--r-sm)] bg-danger/10 px-3 py-2 text-[13px] leading-[1.45] text-danger">
+              {error}
             </p>
           )}
 

@@ -9,6 +9,7 @@ import { EntryRow } from '@/features/history/EntryRow'
 import { dayMonth, monthKey } from '@/lib/date'
 import { groupByDay } from '@/lib/ledger'
 import { formatMoney } from '@/lib/money'
+import { countLabel } from '@/lib/plural'
 import { navigate } from '@/lib/router'
 import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
@@ -20,7 +21,11 @@ interface GroupPageProps {
 
 export function GroupPage({ id }: GroupPageProps) {
   const reduced = useReducedMotion()
-  const group = useLiveQuery(() => (id ? db.groups.get(id) : undefined), [id])
+  const group = useLiveQuery(async () => {
+    if (!id) return null
+    const found = await db.groups.get(id)
+    return found ?? null
+  }, [id])
   const entries = useLiveQuery(
     () => (id ? db.entries.where('groupId').equals(id).toArray() : Promise.resolve([] as Entry[])),
     [id],
@@ -100,7 +105,8 @@ export function GroupPage({ id }: GroupPageProps) {
             <div className="min-w-0 flex-1">
               <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.01em]">{group.title}</h2>
               <p className="mt-0.5 text-[13px] text-ink-muted">
-                {entries.length} покупок{period ? ` · ${period}` : ''}
+                {countLabel(entries.length, 'покупка', 'покупки', 'покупок')}
+                {period ? ` · ${period}` : ''}
               </p>
             </div>
           </div>

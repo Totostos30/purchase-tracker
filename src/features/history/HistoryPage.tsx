@@ -45,20 +45,27 @@ export function HistoryPage() {
       .filter((c): c is Category => Boolean(c))
   }, [months, byId])
 
-  /** Применяем фильтр к дням и пересчитываем суммы месяца */
+  /** Применяем фильтр к дням и пересчитываем суммы дня и месяца */
   const view = useMemo(() => {
     return months.map((month) => {
       if (!filter) return month
       const days = month.days
-        .map((day) => ({ ...day, entries: day.entries.filter((e) => e.categoryId === filter) }))
+        .map((day) => {
+          const entries = day.entries.filter((e) => e.categoryId === filter)
+          let spent = 0
+          let income = 0
+          for (const e of entries) {
+            if (e.kind === 'expense') spent += e.amountCents
+            else if (e.kind === 'income') income += e.amountCents
+          }
+          return { ...day, entries, spentCents: spent, incomeCents: income }
+        })
         .filter((day) => day.entries.length > 0)
       let spent = 0
       let income = 0
       for (const day of days) {
-        for (const e of day.entries) {
-          if (e.kind === 'expense') spent += e.amountCents
-          else if (e.kind === 'income') income += e.amountCents
-        }
+        spent += day.spentCents
+        income += day.incomeCents
       }
       return { ...month, days, spentCents: spent, incomeCents: income }
     })
@@ -108,7 +115,9 @@ export function HistoryPage() {
         </p>
       )}
 
-      {view.map((month) => (
+      {view
+        .filter((month) => month.days.length > 0)
+        .map((month) => (
         <section key={month.key} aria-label={month.label}>
           {/* Липкая плашка месяца */}
           <div

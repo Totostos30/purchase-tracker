@@ -3,17 +3,18 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { dayMonth } from '@/lib/date'
 import { formatMoney } from '@/lib/money'
+import { countLabel } from '@/lib/plural'
 import { navigate } from '@/lib/router'
 import { Icon } from '@/ui/Icon'
 
 /** Список групп: сколько покупок и на какую сумму внутри */
 export function GroupsPage() {
   const reduced = useReducedMotion()
-  const groups = useLiveQuery(() => db.groups.toArray(), [], [])
-  const entries = useLiveQuery(() => db.entries.toArray(), [], [])
+  const groups = useLiveQuery(() => db.groups.toArray())
+  const entries = useLiveQuery(() => db.entries.toArray())
 
   const stats = new Map<string, { count: number; total: number; first?: string }>()
-  for (const e of entries) {
+  for (const e of entries ?? []) {
     if (!e.groupId) continue
     const row = stats.get(e.groupId) ?? { count: 0, total: 0 }
     row.count += 1
@@ -22,7 +23,18 @@ export function GroupsPage() {
     stats.set(e.groupId, row)
   }
 
-  const sorted = [...groups].sort((a, b) => b.createdAt - a.createdAt)
+  const sorted = [...(groups ?? [])].sort((a, b) => b.createdAt - a.createdAt)
+
+  // Пока не пришли данные — скелетон, а не «групп пока нет»
+  if (groups === undefined) {
+    return (
+      <div className="gutter space-y-2 pt-1" aria-hidden>
+        {[68, 68, 68].map((h, i) => (
+          <div key={i} className="animate-pulse rounded-[var(--r-md)] bg-surface-2" style={{ height: h }} />
+        ))}
+      </div>
+    )
+  }
 
   if (sorted.length === 0) {
     return (
@@ -75,7 +87,7 @@ export function GroupsPage() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[16px]">{group.title}</span>
                 <span className="block text-[13px] text-ink-muted">
-                  {row ? `${row.count} покупок · ${row.first ? dayMonth(row.first) : ''}` : 'пока пусто'}
+                  {row ? `${countLabel(row.count, 'покупка', 'покупки', 'покупок')} · ${row.first ? dayMonth(row.first) : ''}` : 'пока пусто'}
                 </span>
               </span>
               <span className="tnum shrink-0 text-[16px]">{row ? formatMoney(row.total) : ''}</span>

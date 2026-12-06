@@ -20,8 +20,9 @@ export function AddFab({ hidden, open, onPress }: AddFabProps) {
     <motion.button
       type="button"
       onClick={onPress}
-      aria-label={open ? 'Закрыть форму' : 'Добавить покупку'}
-      aria-expanded={open}
+      aria-label="Добавить покупку"
+      aria-hidden={open || undefined}
+      tabIndex={open ? -1 : 0}
       className="fixed left-1/2 grid size-[54px] place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-fab)] active:scale-95"
       style={{
         zIndex: 'var(--z-fab)',

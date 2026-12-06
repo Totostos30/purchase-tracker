@@ -68,10 +68,16 @@ export function dayMonth(iso: ISODate): string {
 }
 
 /** 'декабрь 2026' */
+/** Названия месяцев в именительном падеже: «декабрь 2026» */
+const MONTHS_NOM = [
+  'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+  'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
+]
+
 export function monthLabel(iso: ISODate): string {
   const d = fromISODate(iso)
-  const name = MONTHS[d.getMonth()] ?? ''
-  return `${name.replace(/а$/, 'ь').replace(/я$/, 'ь')} ${d.getFullYear()}`
+  const name = MONTHS_NOM[d.getMonth()] ?? ''
+  return `${name} ${d.getFullYear()}`
 }
 
 /** Заголовок дня: «Сегодня», «Вчера», иначе «среда, 4 декабря» */

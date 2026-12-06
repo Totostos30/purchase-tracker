@@ -10,7 +10,8 @@ import { toast } from '@/ui/toastStore'
 
 export function CategoriesPage() {
   const reduced = useReducedMotion()
-  const categories = useLiveQuery(() => db.categories.toArray(), [], [])
+  const categoriesQuery = useLiveQuery(() => db.categories.toArray())
+  const categories = categoriesQuery ?? []
   const counts = useLiveQuery(async () => {
     const entries = await db.entries.toArray()
     const map = new Map<string, number>()
@@ -28,6 +29,7 @@ export function CategoriesPage() {
 
   const active = categories.filter((c) => c.archived === 0).sort((a, b) => a.sort - b.sort)
   const archived = categories.filter((c) => c.archived === 1).sort((a, b) => a.sort - b.sort)
+  const loading = categoriesQuery === undefined
 
   function openNew(kind: CategoryKind) {
     setEditing(null)
@@ -45,6 +47,16 @@ export function CategoriesPage() {
     { kind: 'expense', title: 'Расходы' },
     { kind: 'income', title: 'Доходы' },
   ]
+
+  if (loading) {
+    return (
+      <div className="space-y-2 px-4 pt-1" aria-hidden>
+        {[28, 64, 64, 64, 64].map((h, i) => (
+          <div key={i} className="animate-pulse rounded-[var(--r-sm)] bg-surface-2" style={{ height: h }} />
+        ))}
+      </div>
+    )
+  }
 
   return (
     <div className="px-4">

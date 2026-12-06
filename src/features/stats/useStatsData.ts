@@ -44,15 +44,19 @@ export function useStatsData(period: PeriodId): StatsData {
             .toArray()
         : []
 
-    return { entries, receiptItems }
+    return { entries, receiptItems, rangeKey: `${range.prevStart}..${range.end}` }
   }, [range.start, range.end, range.prevStart, range.prevEnd])
 
   const categories = useLiveQuery(() => db.categories.toArray(), [])
 
+  // useLiveQuery отдаёт прошлый результат, пока новый запрос не завершился:
+  // сравниваем «к какому периоду относятся данные» и не показываем чужие цифры
+  const ready = Boolean(live && live.rangeKey === `${range.prevStart}..${range.end}`)
+
   return {
-    entries: live?.entries,
-    receiptItems: live?.receiptItems,
+    entries: ready ? live?.entries : undefined,
+    receiptItems: ready ? live?.receiptItems : undefined,
     categories,
-    loading: live === undefined || categories === undefined,
+    loading: !ready || categories === undefined,
   }
 }
