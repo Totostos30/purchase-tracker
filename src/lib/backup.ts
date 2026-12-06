@@ -1,5 +1,6 @@
 import { db } from '@/db/db'
 import { seedCategories } from '@/db/seed'
+import { migrateIcon } from '@/db/migrate'
 import { fromISODate, todayISO } from '@/lib/date'
 import type { Category, Entry, Group, Loan, Pot, Receipt, ReceiptItem } from '@/db/types'
 
@@ -176,16 +177,19 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
   const entries = arrayOf(tables.entries, isEntry).map(normalizeEntry)
   const skipped = rawEntries.length - entries.length
 
-  let categories = arrayOf(tables.categories, isCategory).map<Category>((c) => ({
-    ...c,
-    archived: c.archived === 1 ? 1 : 0,
-    emoji: typeof c.emoji === 'string' ? c.emoji : '•',
-    color: typeof c.color === 'string' ? c.color : '#777f78',
-  }))
+  let categories = arrayOf(tables.categories, isCategory).map<Category>((c) => {
+    const migrated = migrateIcon(c as Category & { emoji?: string }, 'tag')
+    return {
+      ...migrated,
+      archived: c.archived === 1 ? 1 : 0,
+      icon: typeof migrated.icon === 'string' && migrated.icon.length > 0 ? migrated.icon : 'tag',
+      color: typeof c.color === 'string' ? c.color : '#777f78',
+    }
+  })
   if (categories.length === 0) categories = seedCategories()
 
-  const groups = arrayOf(tables.groups, isGroup)
-  const pots = arrayOf(tables.pots, isPot)
+  const groups = arrayOf(tables.groups, isGroup).map((group) => migrateIcon(group as Group & { emoji?: string }, 'receipt') as Group)
+  const pots = arrayOf(tables.pots, isPot).map((pot) => migrateIcon(pot as Pot & { emoji?: string }, 'target') as Pot)
   const loans = arrayOf(tables.loans, isLoan)
   const receipts = arrayOf(tables.receipts, isReceipt)
   const receiptItems = arrayOf(tables.receiptItems, isReceiptItem)

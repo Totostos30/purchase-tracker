@@ -12,6 +12,7 @@ import {
 } from '@/features/money/parts'
 import { addDays, dayMonth, todayISO } from '@/lib/date'
 import { formatAmount, parseMoneyInput } from '@/lib/money'
+import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
@@ -113,7 +114,7 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
                     setCategoryId((prev) => (prev === category.id ? null : category.id))
                   }
                 >
-                  <span aria-hidden>{category.emoji}</span>
+                  <Icon name={(category.icon ?? 'tag') as IconName} size={15} />
                   {category.name}
                 </Chip>
               ))}

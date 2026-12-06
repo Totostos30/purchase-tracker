@@ -1,5 +1,6 @@
 import { longDate, plural, type Stats } from '@/features/stats/aggregate'
 import { money, quantity } from '@/features/stats/format'
+import { Icon, type IconName } from '@/ui/Icon'
 
 interface TopBlocksProps {
   stats: Stats
@@ -61,7 +62,7 @@ export function TopBlocks({ stats }: TopBlocksProps) {
               <li key={slice.categoryId} className="border-b border-line/60 py-2.5 last:border-0">
                 <div className="flex items-baseline gap-2">
                   <span className="min-w-0 flex-1 truncate text-[14px] text-ink">
-                    <span aria-hidden>{slice.emoji} </span>
+                    <Icon name={slice.icon as IconName} size={14} className="mr-1 inline align-[-2px]" />
                     {slice.name}
                   </span>
                   <span className="tnum shrink-0 whitespace-nowrap text-[14px] text-ink">

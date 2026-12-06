@@ -10,7 +10,7 @@ import { buildEntries, clampSplit, isIncluded, MAX_SPLIT, shareCents, totalsOf, 
 import { todayISO } from '@/lib/date'
 import { newId } from '@/lib/ids'
 import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
@@ -305,7 +305,7 @@ export function ReceiptReviewSheet() {
                           aria-label={`Категория позиции: ${item.name}`}
                           aria-expanded={openCategory === index}
                         >
-                          {category?.emoji ?? '•'}
+                          <Icon name={(category?.icon ?? 'tag') as IconName} size={19} />
                         </button>
                         <div className="min-w-0 flex-1">
                           <p className={`text-[15px] leading-snug ${included ? '' : 'line-through'}`}>{item.name}</p>
@@ -375,7 +375,7 @@ export function ReceiptReviewSheet() {
                                     : 'bg-base text-ink'
                                 }`}
                               >
-                                <span aria-hidden>{c.emoji}</span>
+                                <Icon name={c.icon as IconName} size={15} />
                                 <span className="whitespace-nowrap">{c.name}</span>
                               </button>
                             ))}

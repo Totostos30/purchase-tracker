@@ -129,7 +129,7 @@ export async function seedDemoData(): Promise<void> {
   const pot: Pot = {
     id: 'demo-pot-laptop',
     title: 'На ноутбук',
-    emoji: '💻',
+    icon: 'laptop',
     color: '#3a6fa4',
     targetCents: 60_000_00,
     sort: 10,
@@ -175,7 +175,7 @@ export async function seedDemoData(): Promise<void> {
   const group: Group = {
     id: 'demo-group-cooking',
     title: 'Готовка еды',
-    emoji: '🍲',
+    icon: 'cooking-pot',
     color: '#3f7d58',
     note: 'Продукты на три дня основных приёмов пищи',
     createdAt: Date.now(),

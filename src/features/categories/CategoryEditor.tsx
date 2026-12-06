@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { addCategory, archiveCategory, updateCategory } from '@/db/repo'
 import type { Category, CategoryKind } from '@/db/types'
-import { CATEGORY_COLORS, CATEGORY_EMOJI } from '@/features/categories/palette'
+import { CATEGORY_COLORS } from '@/features/categories/palette'
+import { CATEGORY_ICON_CHOICES, Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 
 interface CategoryEditorProps {
@@ -19,7 +20,7 @@ const NAME_LIMIT = 24
 export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }: CategoryEditorProps) {
   const reduced = useReducedMotion()
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState<string>(CATEGORY_EMOJI[0])
+  const [icon, setIcon] = useState<IconName>(CATEGORY_ICON_CHOICES[0]!)
   const [color, setColor] = useState<string>(CATEGORY_COLORS[0])
   const [kind, setKind] = useState<CategoryKind>(defaultKind)
   const [saving, setSaving] = useState(false)
@@ -28,7 +29,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
   useEffect(() => {
     if (!open) return
     setName(category?.name ?? '')
-    setEmoji(category?.emoji ?? CATEGORY_EMOJI[0])
+    setIcon((category?.icon as IconName) ?? CATEGORY_ICON_CHOICES[0]!)
     setColor(category?.color ?? CATEGORY_COLORS[0])
     setKind(category?.kind ?? defaultKind)
     setSaving(false)
@@ -42,10 +43,10 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
     setSaving(true)
     try {
       if (isNew) {
-        await addCategory({ name, emoji, color, kind })
+        await addCategory({ name, icon, color, kind })
         onSaved('Категория добавлена')
       } else {
-        await updateCategory(category.id, { name: name.trim(), emoji, color })
+        await updateCategory(category.id, { name: name.trim(), icon, color })
         onSaved('Категория сохранена')
       }
       onClose()
@@ -67,13 +68,13 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         {/* Превью: как категория будет выглядеть в списке */}
         <div className="flex items-center gap-3 rounded-[var(--r-md)] bg-surface-2 px-4 py-3">
           <motion.span
-            className="grid size-11 shrink-0 place-items-center rounded-[12px] text-[20px]"
+            className="grid size-11 shrink-0 place-items-center rounded-[12px]"
             style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
             animate={reduced ? undefined : { scale: [1, 1.12, 1] }}
             transition={{ duration: 0.28 }}
-            key={`${emoji}${color}`}
+            key={`${icon}${color}`}
           >
-            {emoji}
+            <Icon name={icon} size={22} />
           </motion.span>
           <div className="min-w-0">
             <p className="truncate text-[16px] font-medium">{name.trim() || 'Без названия'}</p>
@@ -124,20 +125,20 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         )}
 
         <div className="mt-4">
-          <span className="text-[13px] font-medium text-ink-muted">Эмодзи</span>
-          <div className="mt-1.5 grid grid-cols-9 gap-1">
-            {CATEGORY_EMOJI.map((e) => (
+          <span className="text-[13px] font-medium text-ink-muted">Иконка</span>
+          <div className="mt-1.5 grid grid-cols-7 gap-1">
+            {CATEGORY_ICON_CHOICES.map((choice) => (
               <button
-                key={e}
+                key={choice}
                 type="button"
-                onClick={() => setEmoji(e)}
-                aria-label={`Эмодзи ${e}`}
-                aria-pressed={emoji === e}
-                className={`grid aspect-square place-items-center rounded-[10px] text-[19px] transition-colors ${
-                  emoji === e ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2'
+                onClick={() => setIcon(choice)}
+                aria-label={`Иконка ${choice}`}
+                aria-pressed={icon === choice}
+                className={`grid aspect-square place-items-center rounded-[10px] transition-colors ${
+                  icon === choice ? 'bg-accent/15 text-accent ring-1 ring-accent' : 'bg-surface-2 text-ink'
                 }`}
               >
-                {e}
+                <Icon name={choice} size={20} />
               </button>
             ))}
           </div>
@@ -156,11 +157,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
                 className="grid size-9 place-items-center rounded-full"
                 style={{ background: c }}
               >
-                {color === c && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                )}
+                {color === c && <Icon name="check" size={16} className="text-white" strokeWidth={2.4} />}
               </button>
             ))}
           </div>

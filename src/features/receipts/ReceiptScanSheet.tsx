@@ -11,6 +11,7 @@ import {
 } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { getOcrKey } from '@/lib/settings'
+import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
@@ -225,7 +226,7 @@ export function ReceiptScanSheet() {
             onClick={() => cameraRef.current?.click()}
             className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
-            <span aria-hidden>📷</span>
+            <Icon name="camera" size={20} />
             Открыть камеру
           </button>
 

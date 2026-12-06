@@ -116,7 +116,7 @@ export function SettingsPage() {
               className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2 disabled:opacity-50"
             >
               <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                ⬇️
+                <Icon name="download" size={17} />
               </span>
               <span className="flex-1">
                 <span className="block text-[16px]">Экспорт в файл</span>
@@ -127,7 +127,7 @@ export function SettingsPage() {
           <li>
             <label className="flex cursor-pointer items-center gap-3 px-3.5 py-3.5 active:bg-surface-2">
               <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                ⬆️
+                <Icon name="upload" size={17} />
               </span>
               <span className="flex-1">
                 <span className="block text-[16px]">Импорт из файла</span>
@@ -278,7 +278,7 @@ export function SettingsPage() {
               className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
             >
               <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                🏷️
+                <Icon name="tag" size={17} />
               </span>
               <span className="flex-1 text-[16px]">Категории</span>
               <Icon name="chevron-right" size={16} className="text-ink-faint" />
@@ -291,7 +291,7 @@ export function SettingsPage() {
               className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
             >
               <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                🗂️
+                <Icon name="receipt" size={17} />
               </span>
               <span className="flex-1 text-[16px]">Группы покупок</span>
               <Icon name="chevron-right" size={16} className="text-ink-faint" />

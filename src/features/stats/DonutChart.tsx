@@ -4,7 +4,7 @@ import type { Entry } from '@/db/types'
 import type { CategorySlice } from '@/lib/ledger'
 import { shortDate } from '@/features/stats/aggregate'
 import { money } from '@/features/stats/format'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 
 interface DonutChartProps {
   slices: CategorySlice[]
@@ -175,7 +175,7 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
                   aria-hidden
                 />
                 <span className="w-5 shrink-0 text-center text-[14px]" aria-hidden>
-                  {slice.emoji}
+                  <Icon name={slice.icon as IconName} size={15} />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{slice.name}</span>
                 <span className="tnum shrink-0 whitespace-nowrap text-[14px] text-ink">

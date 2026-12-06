@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { ensureIcons } from '@/db/ensureIcons'
 import { motion, useReducedMotion } from 'motion/react'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
@@ -46,6 +47,11 @@ export default function App() {
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [path])
+
+  // Старые эмодзи → иконки Lucide: правит только непереведённые записи
+  useEffect(() => {
+    void ensureIcons()
+  }, [])
 
 
   const page = resolvePage(path, route)

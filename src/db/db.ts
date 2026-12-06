@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { DB_NAME, SCHEMA_V1 } from '@/db/schema'
+import { migrateIcon } from '@/db/migrate'
 import { seedCategories } from '@/db/seed'
 import type {
   Category,
@@ -33,6 +34,24 @@ export class PurchaseDB extends Dexie {
     this.on('populate', (tx) => {
       tx.table<Category>('categories').bulkAdd(seedCategories())
     })
+
+    // v2: эмодзи заменены на иконки Lucide (категории, копилки, группы)
+    this.version(2)
+      .stores(SCHEMA_V1)
+      .upgrade(async (tx) => {
+        const migrateTable = async (table: string, fallback: string) => {
+          await tx
+            .table<{ icon?: string; emoji?: string }>(table)
+            .toCollection()
+            .modify((row) => {
+              row.icon = migrateIcon(row, fallback).icon
+              delete row.emoji
+            })
+        }
+        await migrateTable('categories', 'tag')
+        await migrateTable('pots', 'target')
+        await migrateTable('groups', 'receipt')
+      })
   }
 }
 

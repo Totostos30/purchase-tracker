@@ -18,12 +18,12 @@ function entry(over: Partial<Entry> & Pick<Entry, 'kind' | 'amountCents'>): Entr
 }
 
 const categories: Category[] = [
-  { id: 'exp-food', name: 'Продукты', emoji: '🛒', color: '#3f7d58', kind: 'expense', sort: 10, archived: 0 },
-  { id: 'exp-cafe', name: 'Кафе', emoji: '☕', color: '#a4713a', kind: 'expense', sort: 20, archived: 0 },
+  { id: 'exp-food', name: 'Продукты', icon: 'shopping-cart', color: '#3f7d58', kind: 'expense', sort: 10, archived: 0 },
+  { id: 'exp-cafe', name: 'Кафе', icon: 'coffee', color: '#a4713a', kind: 'expense', sort: 20, archived: 0 },
 ]
 
 const groups: Group[] = [
-  { id: 'g1', title: 'Готовка еды', emoji: '🍲', color: '#3f7d58', createdAt: 1, updatedAt: 1 },
+  { id: 'g1', title: 'Готовка еды', icon: 'cooking-pot', color: '#3f7d58', createdAt: 1, updatedAt: 1 },
 ]
 
 const entries: Entry[] = [

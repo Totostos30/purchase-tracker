@@ -8,10 +8,24 @@ import { formatMoney } from '@/lib/money'
 import { countLabel } from '@/lib/plural'
 import { navigate } from '@/lib/router'
 import type { Entry } from '@/db/types'
+import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
-const EMOJI = ['🍲', '🛒', '🎉', '🧺', '🚌', '🏠', '💊', '📚', '🎁', '🎬', '💻', '🍕'] as const
+const GROUP_ICONS = [
+  'cooking-pot',
+  'shopping-cart',
+  'party-popper',
+  'receipt',
+  'bus',
+  'house',
+  'heart-pulse',
+  'book-open',
+  'gift',
+  'clapperboard',
+  'laptop',
+  'pizza',
+] as const
 
 interface GroupCreateSheetProps {
   open: boolean
@@ -34,7 +48,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
   const reduced = useReducedMotion()
   const clear = useSelectionStore((s) => s.clear)
   const [title, setTitle] = useState('')
-  const [emoji, setEmoji] = useState<string>(EMOJI[0])
+  const [icon, setIcon] = useState<IconName>(GROUP_ICONS[0]!)
   const [color, setColor] = useState<string>(CATEGORY_COLORS[0])
   const [saving, setSaving] = useState(false)
 
@@ -44,7 +58,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
   useEffect(() => {
     if (!open) return
     setTitle(suggestion)
-    setEmoji(EMOJI[0])
+    setIcon(GROUP_ICONS[0]!)
     setSaving(false)
   }, [open, suggestion])
 
@@ -55,7 +69,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
     try {
       const id = await createGroup({
         title: name,
-        emoji,
+        icon,
         color,
         entryIds: entries.map((e) => e.id),
       })
@@ -74,13 +88,13 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
     <Sheet open={open} onClose={onClose} title="Новая группа">
       <div className="flex items-center gap-3 rounded-[var(--r-md)] bg-surface-2 px-4 py-3">
         <motion.span
-          className="grid size-11 place-items-center rounded-[12px] text-[21px]"
+          className="grid size-11 place-items-center rounded-[12px]"
           style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
           animate={reduced ? undefined : { scale: [1, 1.1, 1] }}
           transition={{ duration: 0.26 }}
-          key={`${emoji}${color}`}
+          key={`${icon}${color}`}
         >
-          {emoji}
+          <Icon name={icon} size={22} />
         </motion.span>
         <div className="min-w-0">
           <p className="truncate text-[14px] text-ink-muted">
@@ -104,18 +118,18 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
       <div className="mt-4">
         <span className="text-[13px] text-ink-muted">Значок</span>
         <div className="mt-1.5 grid grid-cols-6 gap-1.5">
-          {EMOJI.map((e) => (
+          {GROUP_ICONS.map((choice) => (
             <button
-              key={e}
+              key={choice}
               type="button"
-              onClick={() => setEmoji(e)}
-              aria-label={`Значок ${e}`}
-              aria-pressed={emoji === e}
-              className={`grid aspect-square place-items-center rounded-[10px] text-[20px] ${
-                emoji === e ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2'
+              onClick={() => setIcon(choice)}
+              aria-label={`Значок ${choice}`}
+              aria-pressed={icon === choice}
+              className={`grid aspect-square place-items-center rounded-[10px] ${
+                icon === choice ? 'bg-accent/15 text-accent ring-1 ring-accent' : 'bg-surface-2 text-ink'
               }`}
             >
-              {e}
+              <Icon name={choice} size={20} />
             </button>
           ))}
         </div>

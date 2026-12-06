@@ -124,7 +124,7 @@ export function allCategories() {
 
 export async function addCategory(input: {
   name: string
-  emoji: string
+  icon: string
   color: string
   kind: CategoryKind
 }): Promise<string> {
@@ -132,7 +132,7 @@ export async function addCategory(input: {
   const category: Category = {
     id: newId(),
     name: input.name.trim(),
-    emoji: input.emoji,
+    icon: input.icon,
     color: input.color,
     kind: input.kind,
     sort,
@@ -169,14 +169,14 @@ async function nextSort(table: 'categories' | 'pots', kind?: CategoryKind): Prom
 
 export async function createGroup(input: {
   title: string
-  emoji?: string
+  icon?: string
   color?: string
   note?: string
   entryIds?: string[]
 }): Promise<string> {
   const now = Date.now()
   const group: Group = { id: newId(), title: input.title.trim(), createdAt: now, updatedAt: now }
-  if (input.emoji) group.emoji = input.emoji
+  if (input.icon) group.icon = input.icon
   if (input.color) group.color = input.color
   if (input.note) group.note = input.note
 
@@ -218,7 +218,7 @@ export async function groupEntries(groupId: string): Promise<Entry[]> {
 
 export async function createPot(input: {
   title: string
-  emoji: string
+  icon: string
   color: string
   targetCents?: number
 }): Promise<string> {
@@ -226,7 +226,7 @@ export async function createPot(input: {
   const pot: Pot = {
     id: newId(),
     title: input.title.trim(),
-    emoji: input.emoji,
+    icon: input.icon,
     color: input.color,
     targetCents: input.targetCents ?? 0,
     sort: await nextSort('pots'),

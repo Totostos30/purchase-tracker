@@ -15,7 +15,7 @@ import {
 } from '@/features/money/parts'
 import { addDays, dayMonth, monthLabel, todayISO } from '@/lib/date'
 import { formatMoney } from '@/lib/money'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 
 /** Окно списка доходов: два месяца, чтобы помесячная группировка была осмысленной */
 const WINDOW_DAYS = 60
@@ -230,7 +230,7 @@ function IncomeRow({
         style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
         aria-hidden
       >
-        {category?.emoji ?? '💰'}
+        <Icon name={(category?.icon ?? 'money') as IconName} size={16} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px] leading-6">{title}</span>

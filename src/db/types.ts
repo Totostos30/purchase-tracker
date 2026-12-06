@@ -44,7 +44,8 @@ export type CategoryKind = 'expense' | 'income'
 export interface Category {
   id: string
   name: string
-  emoji: string
+  /** имя иконки Lucide (см. `src/ui/Icon.tsx`) */
+  icon: string
   /** hex, используется для чипа и графика */
   color: string
   kind: CategoryKind
@@ -58,7 +59,8 @@ export interface Category {
 export interface Group {
   id: string
   title: string
-  emoji?: string
+  /** имя иконки Lucide */
+  icon?: string
   color?: string
   note?: string
   createdAt: number
@@ -68,7 +70,8 @@ export interface Group {
 export interface Pot {
   id: string
   title: string
-  emoji: string
+  /** имя иконки Lucide */
+  icon: string
   color: string
   /** цель в копейках, 0 — без цели */
   targetCents: number

@@ -30,9 +30,9 @@ function entry(partial: Partial<Entry> & Pick<Entry, 'kind' | 'amountCents'>): E
 }
 
 const categories: Category[] = [
-  { id: 'exp-food', name: 'Продукты', emoji: '🛒', color: '#3f7d58', kind: 'expense', sort: 10, archived: 0 },
-  { id: 'exp-cafe', name: 'Кафе', emoji: '☕', color: '#a4713a', kind: 'expense', sort: 20, archived: 0 },
-  { id: 'exp-transport', name: 'Транспорт', emoji: '🚌', color: '#3a6fa4', kind: 'expense', sort: 30, archived: 0 },
+  { id: 'exp-food', name: 'Продукты', icon: 'shopping-cart', color: '#3f7d58', kind: 'expense', sort: 10, archived: 0 },
+  { id: 'exp-cafe', name: 'Кафе', icon: 'coffee', color: '#a4713a', kind: 'expense', sort: 20, archived: 0 },
+  { id: 'exp-transport', name: 'Транспорт', icon: 'bus', color: '#3a6fa4', kind: 'expense', sort: 30, archived: 0 },
 ]
 
 describe('periodRange / periodLabel', () => {

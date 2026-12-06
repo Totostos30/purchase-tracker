@@ -9,7 +9,7 @@ import { useHistoryData } from '@/features/history/useHistoryData'
 import { dayHeading, dayMonth } from '@/lib/date'
 import { formatAmount } from '@/lib/money'
 import { navigate } from '@/lib/router'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 
 /** Высота липкой плашки месяца — на неё опирается липкий заголовок дня */
 const MONTH_BAR = 34
@@ -125,7 +125,7 @@ export function HistoryPage() {
             active={filter === c.id}
             onClick={() => setFilter((prev) => (prev === c.id ? null : c.id))}
           >
-            <span aria-hidden>{c.emoji}</span> {c.name}
+            <Icon name={c.icon as IconName} size={14} /> {c.name}
           </Chip>
         ))}
       </div>
@@ -276,7 +276,7 @@ function EmptyHistory() {
     >
       <div className="rounded-[var(--r-lg)] bg-surface px-5 py-7 text-center">
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-[24px]" aria-hidden>
-          🧾
+          <Icon name="receipt" size={24} />
         </span>
         <h2 className="mt-4 text-[17px] font-semibold">Пока пусто</h2>
         <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] leading-[1.5] text-ink-muted">
@@ -320,9 +320,7 @@ function GroupBlock({
           onClick={() => group && navigate(`/group?id=${group.id}`)}
           className="flex w-full items-center gap-2 bg-surface-2 px-3 py-2 text-left active:opacity-80"
         >
-          <span aria-hidden className="text-[15px]">
-            {group?.emoji ?? '🗂'}
-          </span>
+          <Icon name={(group?.icon ?? 'receipt') as IconName} size={17} className="shrink-0 text-ink-muted" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-medium">{title}</span>
             <span className="block text-[13px] text-ink-muted">

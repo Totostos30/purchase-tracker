@@ -15,7 +15,7 @@ import {
 } from '@/features/money/parts'
 import { potBalance } from '@/lib/ledger'
 import { formatAmount, formatMoney } from '@/lib/money'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 
 export function SavingsTab() {
   const [editOpen, setEditOpen] = useState(false)
@@ -126,7 +126,7 @@ export function SavingsTab() {
           <ul className="space-y-1.5">
             {archived.map((pot) => (
               <li key={pot.id} className="flex items-center gap-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2">
-                <span aria-hidden className="text-[15px]">{pot.emoji}</span>
+                <Icon name={pot.icon as IconName} size={16} className="shrink-0 text-ink-muted" />
                 <span className="min-w-0 flex-1 truncate text-[14px] text-ink-muted">{pot.title}</span>
                 <SecondaryButton onClick={() => openEdit(pot)}>Изменить</SecondaryButton>
               </li>
@@ -183,7 +183,7 @@ function PotCard({
           style={{ background: `color-mix(in oklab, ${pot.color} 16%, transparent)` }}
           aria-hidden
         >
-          {pot.emoji}
+          <Icon name={pot.icon as IconName} size={20} />
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[17px] font-semibold leading-6">{pot.title}</h3>

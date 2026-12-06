@@ -12,13 +12,27 @@ import {
 } from '@/features/money/parts'
 import { todayISO } from '@/lib/date'
 import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
+import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
 /* --------------------------- Создание и правка -------------------------- */
 
 /** Эмодзи копилок: только «цели», без товаров и еды */
-const POT_EMOJI = ['🎯', '✈️', '💻', '🎓', '🚲', '🎧', '🏠', '🎁', '📱', '🎨', '🐱', '🌴'] as const
+const POT_ICONS = [
+  'target',
+  'plane',
+  'laptop',
+  'graduation-cap',
+  'bike',
+  'headphones',
+  'house',
+  'gift',
+  'smartphone',
+  'palette',
+  'cat',
+  'palmtree',
+] as const
 const POT_COLORS = ['#3a6fa4', '#2f7d5a', '#6b5a94', '#a4713a', '#4a7a7d', '#8a5a7a'] as const
 
 /**
@@ -36,7 +50,7 @@ export function PotSheet({
 }) {
   const isEdit = pot !== null
   const [title, setTitle] = useState('')
-  const [emoji, setEmoji] = useState<string>(POT_EMOJI[0])
+  const [icon, setIcon] = useState<IconName>(POT_ICONS[0]!)
   const [color, setColor] = useState<string>(POT_COLORS[0])
   const [target, setTarget] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +59,7 @@ export function PotSheet({
   useEffect(() => {
     if (!open) return
     setTitle(pot?.title ?? '')
-    setEmoji(pot?.emoji ?? POT_EMOJI[0])
+    setIcon((pot?.icon as IconName) ?? POT_ICONS[0]!)
     setColor(pot?.color ?? POT_COLORS[0])
     setTarget(pot?.targetCents ? String(pot.targetCents / 100).replace('.', ',') : '')
     setError(null)
@@ -74,10 +88,10 @@ export function PotSheet({
     setSaving(true)
     try {
       if (pot) {
-        await updatePot(pot.id, { title: name, emoji, color, targetCents })
+        await updatePot(pot.id, { title: name, icon, color, targetCents })
         toast.show(`Копилка «${name}» обновлена`)
       } else {
-        await createPot({ title: name, emoji, color, targetCents })
+        await createPot({ title: name, icon, color, targetCents })
         toast.show(`Копилка «${name}» создана`)
       }
       onClose()
@@ -137,20 +151,20 @@ export function PotSheet({
         </label>
 
         <div className="mt-4">
-          <span className={LABEL_CLASS}>Эмодзи</span>
+          <span className={LABEL_CLASS}>Иконка</span>
           <div className="mt-1.5 grid grid-cols-6 gap-1">
-            {POT_EMOJI.map((value) => (
+            {POT_ICONS.map((choice) => (
               <button
-                key={value}
+                key={choice}
                 type="button"
-                onClick={() => setEmoji(value)}
-                aria-label={`Эмодзи ${value}`}
-                aria-pressed={emoji === value}
-                className={`grid aspect-square place-items-center rounded-[10px] text-[19px] transition-colors ${
-                  emoji === value ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2'
+                onClick={() => setIcon(choice)}
+                aria-label={`Иконка ${choice}`}
+                aria-pressed={icon === choice}
+                className={`grid aspect-square place-items-center rounded-[10px] transition-colors ${
+                  icon === choice ? 'bg-accent/15 text-accent ring-1 ring-accent' : 'bg-surface-2 text-ink'
                 }`}
               >
-                {value}
+                <Icon name={choice} size={20} />
               </button>
             ))}
           </div>
@@ -171,7 +185,7 @@ export function PotSheet({
                 }`}
                 style={{ background: value }}
               >
-                {color === value && <span className="text-[15px] text-white">✓</span>}
+                {color === value && <Icon name="check" size={16} className="text-white" strokeWidth={2.4} />}
               </button>
             ))}
           </div>
@@ -299,7 +313,8 @@ export function PotTransferSheet({
       <div className="pb-2">
         {pot ? (
           <p className="text-[13px] leading-[18px] text-ink-muted">
-            {pot.emoji} {pot.title} · сейчас в копилке {formatMoney(balance)}
+            <Icon name={pot.icon as IconName} size={14} className="mr-1 inline align-[-2px]" />
+            {pot.title} · сейчас в копилке {formatMoney(balance)}
           </p>
         ) : null}
 

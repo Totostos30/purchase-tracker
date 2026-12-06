@@ -5,7 +5,7 @@ import { db } from '@/db/db'
 import { unarchiveCategory } from '@/db/repo'
 import type { Category, CategoryKind } from '@/db/types'
 import { CategoryEditor } from '@/features/categories/CategoryEditor'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 import { toast } from '@/ui/toastStore'
 
 export function CategoriesPage() {
@@ -95,7 +95,7 @@ export function CategoriesPage() {
                         style={{ background: `color-mix(in oklab, ${c.color} 16%, transparent)` }}
                         aria-hidden
                       >
-                        {c.emoji}
+                        <Icon name={c.icon as IconName} size={20} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[16px]">{c.name}</span>
@@ -139,7 +139,7 @@ export function CategoriesPage() {
                   <li key={c.id} className="border-b border-line/70 last:border-0">
                     <div className="flex items-center gap-3 px-3.5 py-2.5">
                       <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-[16px] opacity-60" aria-hidden>
-                        {c.emoji}
+                        <Icon name={c.icon as IconName} size={20} />
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[14px] text-ink-muted">{c.name}</span>
                       <button

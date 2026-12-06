@@ -5,7 +5,7 @@ import { dayMonth } from '@/lib/date'
 import { formatMoney } from '@/lib/money'
 import { countLabel } from '@/lib/plural'
 import { navigate } from '@/lib/router'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 
 /** Список групп: сколько покупок и на какую сумму внутри */
 export function GroupsPage() {
@@ -40,8 +40,8 @@ export function GroupsPage() {
     return (
       <div className="gutter pt-10">
         <div className="rounded-[var(--r-lg)] bg-surface px-5 py-7 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-[24px]" aria-hidden>
-            🗂
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-ink-faint" aria-hidden>
+            <Icon name="receipt" size={24} />
           </span>
           <h2 className="mt-4 text-[17px] font-semibold">Групп пока нет</h2>
           <p className="mx-auto mt-1.5 max-w-[32ch] text-[14px] leading-[1.5] text-ink-muted">
@@ -82,7 +82,7 @@ export function GroupsPage() {
                 style={{ background: `color-mix(in oklab, ${group.color ?? '#0d5f5c'} 16%, transparent)` }}
                 aria-hidden
               >
-                {group.emoji ?? '🗂'}
+                <Icon name={(group.icon ?? 'receipt') as IconName} size={20} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[16px]">{group.title}</span>

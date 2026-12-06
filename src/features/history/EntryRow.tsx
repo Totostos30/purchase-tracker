@@ -45,7 +45,7 @@ export function EntryRow({ entry, category, onPress }: EntryRowProps) {
 
   const title = entry.title ?? entry.place ?? (isExpense ? 'Покупка' : (extra ? 'Операция' : 'Запись'))
   const subtitleParts: string[] = []
-  if (category && isExpense) subtitleParts.push(`${category.emoji} ${category.name}`)
+  if (category && isExpense) subtitleParts.push(category.name)
   // у покупок из чека в заголовке позиция, поэтому магазин показываем вторым уровнем
   if (entry.title && entry.place) subtitleParts.push(entry.place)
   if (entry.note) subtitleParts.push(entry.note)

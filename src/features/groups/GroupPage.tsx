@@ -11,7 +11,7 @@ import { groupByDay } from '@/lib/ledger'
 import { formatMoney } from '@/lib/money'
 import { countLabel } from '@/lib/plural'
 import { navigate } from '@/lib/router'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
@@ -100,7 +100,7 @@ export function GroupPage({ id }: GroupPageProps) {
               style={{ background: `color-mix(in oklab, ${group.color ?? '#0d5f5c'} 16%, transparent)` }}
               aria-hidden
             >
-              {group.emoji ?? '🗂'}
+              <Icon name={(group.icon ?? 'receipt') as IconName} size={20} />
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.01em]">{group.title}</h2>
@@ -120,7 +120,7 @@ export function GroupPage({ id }: GroupPageProps) {
                   key={row.key}
                   className="flex items-center gap-1.5 rounded-full bg-base px-2.5 py-1 text-[13px] text-ink-muted"
                 >
-                  <span aria-hidden>{row.category?.emoji ?? '•'}</span>
+                  <Icon name={(row.category?.icon ?? 'tag') as IconName} size={13} />
                   <span className="max-w-[120px] truncate">{row.category?.name ?? 'Без категории'}</span>
                   <span className="tnum text-ink">{formatMoney(row.sum, { compact: true })}</span>
                 </span>

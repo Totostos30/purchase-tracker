@@ -23,9 +23,9 @@ function entry(partial: Partial<Entry> & Pick<Entry, 'kind' | 'amountCents'>): E
 }
 
 const categories: Category[] = [
-  { id: 'exp-food', name: 'Продукты', emoji: '🛒', color: '#3f7d58', kind: 'expense', sort: 10, archived: 0 },
-  { id: 'exp-cafe', name: 'Кафе', emoji: '☕', color: '#a4713a', kind: 'expense', sort: 20, archived: 0 },
-  { id: 'inc-scholarship', name: 'Стипендия', emoji: '🎓', color: '#2f7d5a', kind: 'income', sort: 10, archived: 0 },
+  { id: 'exp-food', name: 'Продукты', icon: 'shopping-cart', color: '#3f7d58', kind: 'expense', sort: 10, archived: 0 },
+  { id: 'exp-cafe', name: 'Кафе', icon: 'coffee', color: '#a4713a', kind: 'expense', sort: 20, archived: 0 },
+  { id: 'inc-scholarship', name: 'Стипендия', icon: 'graduation-cap', color: '#2f7d5a', kind: 'income', sort: 10, archived: 0 },
 ]
 
 describe('cashDelta', () => {

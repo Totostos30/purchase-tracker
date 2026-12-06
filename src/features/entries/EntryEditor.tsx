@@ -7,7 +7,7 @@ import { useEditorStore } from '@/features/entries/editorStore'
 import { receiptFlow } from '@/features/receipts/receiptStore'
 import { addDays, todayISO } from '@/lib/date'
 import { formatMoney, parseMoneyInput } from '@/lib/money'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
@@ -214,7 +214,7 @@ export function EntryEditor() {
                   />
                 )}
                 <span className="relative" aria-hidden>
-                  {c.emoji}
+                  <Icon name={c.icon as IconName} size={15} />
                 </span>
                 <span className="relative">{c.name}</span>
               </button>

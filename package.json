@@ -21,13 +21,15 @@
     "e2e:offline": "node scripts/e2e-offline.mjs",
     "samples:receipt": "node scripts/make-synthetic-receipt.mjs",
     "phone:ports": "adb reverse tcp:4173 tcp:4173 && adb reverse tcp:5179 tcp:5179",
-    "e2e:scan": "node scripts/e2e-scan-states.mjs"
+    "e2e:scan": "node scripts/e2e-scan-states.mjs",
+    "e2e:icons": "node scripts/e2e-icons.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
+    "lucide-react": "^1.88.0",
     "motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -40,6 +42,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

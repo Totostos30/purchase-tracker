@@ -122,7 +122,7 @@ export function groupByDay(entries: readonly Entry[]): DayBucket[] {
 export interface CategorySlice {
   categoryId: string
   name: string
-  emoji: string
+  icon: string
   color: string
   totalCents: number
   count: number
@@ -156,7 +156,7 @@ export function byCategory(
       return {
         categoryId,
         name: cat?.name ?? 'Без категории',
-        emoji: cat?.emoji ?? '•',
+        icon: cat?.icon ?? 'tag',
         color: cat?.color ?? '#8a8f88',
         totalCents: row.total,
         count: row.count,
