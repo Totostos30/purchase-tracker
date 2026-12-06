@@ -12,6 +12,8 @@ export default defineConfig({
   },
   server: {
     host: true,
-    port: 5173,
+    // 5173 часто занят другими проектами/IDE — держим свой явный порт
+    port: 5179,
+    strictPort: true,
   },
 })

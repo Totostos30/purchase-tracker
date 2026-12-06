@@ -3,9 +3,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { AddFab } from '@/app/AddFab'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
-import { FEATURES, featureById } from '@/features/registry'
+import { CategoriesPage } from '@/features/categories/CategoriesPage'
+import { FEATURES, featureById, navItems } from '@/features/registry'
 import { navigate, routePath, useRoute } from '@/lib/router'
+import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
+import { Toaster } from '@/ui/Toaster'
 
 /** Порог скролла, раньше которого интерфейс не прячется */
 const HIDE_AFTER_PX = 56
@@ -51,12 +54,10 @@ export default function App() {
   const reduced = useReducedMotion()
   const [addOpen, setAddOpen] = useState(false)
 
-  // Новая страница — всегда с начала
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [path])
 
-  // «Назад» в браузере / системная кнопка закрывает шит, а не уводит со страницы
   useEffect(() => {
     if (!addOpen) return
     const onPop = () => setAddOpen(false)
@@ -64,19 +65,36 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [addOpen])
 
-  const page = renderPage(path)
+  const page = resolvePage(path)
   const title = page?.title ?? 'Страница не найдена'
+  const isTopLevel = navItems.some((f) => f.route === path)
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[520px] flex-col">
       <header
-        className="px-5 pb-4"
-        style={{ paddingTop: 'calc(var(--safe-top) + 18px)' }}
+        className="px-5 pb-3"
+        style={{ paddingTop: 'calc(var(--safe-top) + 16px)' }}
       >
-        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-faint">
-          {new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
-        </p>
-        <h1 className="mt-0.5 text-[15px] font-medium text-ink-muted">{title}</h1>
+        {isTopLevel ? (
+          <>
+            <p className="text-[11.5px] font-medium tracking-[0.04em] text-ink-muted">
+              {new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
+            </p>
+            <h1 className="mt-0.5 text-[15px] font-medium text-ink-muted">{title}</h1>
+          </>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.history.back()}
+              aria-label="Назад"
+              className="-ml-2 -mt-1 grid size-11 place-items-center rounded-full text-ink active:bg-surface-2"
+            >
+              <Icon name="chevron-right" size={20} className="rotate-180" />
+            </button>
+            <h1 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h1>
+          </div>
+        )}
       </header>
 
       <main
@@ -103,12 +121,9 @@ export default function App() {
 
       <TabBar currentPath={path} hidden={hidden} />
       <AddFab hidden={hidden} open={addOpen} onPress={() => setAddOpen((v) => !v)} />
+      <Toaster />
 
-      <Sheet
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title="Новая покупка"
-      >
+      <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Новая покупка">
         <StubPage
           title="Форма появится на шаге 2"
           intro="Здесь будет сумма с кастомной клавиатурой, категория, дата и место. Плюс быстрые шаблоны вроде «Обед 350»."
@@ -118,7 +133,7 @@ export default function App() {
   )
 }
 
-function renderPage(path: string): { title: string; element: ReactNode } | null {
+function resolvePage(path: string): { title: string; element: ReactNode } | null {
   switch (path) {
     case '/':
       return {
@@ -135,6 +150,10 @@ function renderPage(path: string): { title: string; element: ReactNode } | null 
           />
         ),
       }
+
+    case '/categories':
+      return { title: featureById('categories').title, element: <CategoriesPage /> }
+
     case '/money':
       return {
         title: featureById('money').title,
@@ -150,6 +169,7 @@ function renderPage(path: string): { title: string; element: ReactNode } | null 
           />
         ),
       }
+
     case '/stats':
       return {
         title: featureById('stats').title,
@@ -166,6 +186,7 @@ function renderPage(path: string): { title: string; element: ReactNode } | null 
           />
         ),
       }
+
     case '/settings':
       return {
         title: featureById('settings').title,
@@ -173,24 +194,30 @@ function renderPage(path: string): { title: string; element: ReactNode } | null 
           <StubPage
             title="Настройки"
             intro="Темы, экспорт и импорт данных, отключение ненужных разделов."
-            items={[
-              'Светлая / тёмная / системная тема',
-              'Экспорт и импорт JSON — бэкап без сервера',
-              'Включение и выключение функций из реестра',
-            ]}
-          />
+          >
+            <ul className="mt-6 overflow-hidden rounded-[var(--r-md)] bg-surface">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigate('/categories')}
+                  className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
+                >
+                  <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
+                    🏷️
+                  </span>
+                  <span className="flex-1 text-[15px]">Категории</span>
+                  <Icon name="chevron-right" size={16} className="text-ink-faint" />
+                </button>
+              </li>
+            </ul>
+          </StubPage>
         ),
       }
+
     default: {
       const meta = FEATURES.find((f) => f.route === path)
       if (!meta) return null
-      return {
-        title: meta.title,
-        element: <StubPage title={meta.title} intro="Раздел в разработке." />,
-      }
+      return { title: meta.title, element: <StubPage title={meta.title} intro="Раздел в разработке." /> }
     }
   }
 }
-
-// Навигация доступна из любого места: navigate('/stats')
-export { navigate }

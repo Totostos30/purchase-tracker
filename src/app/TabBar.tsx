@@ -44,8 +44,8 @@ export function TabBar({ currentPath, hidden }: TabBarProps) {
           />
         </span>
         <span
-          className={`text-[10.5px] leading-none tracking-[0.01em] ${
-            active ? 'text-ink' : 'text-ink-faint'
+          className={`text-[11.5px] leading-none tracking-[0.01em] ${
+            active ? 'text-ink' : 'text-ink-muted'
           }`}
         >
           {f.nav!.label}
