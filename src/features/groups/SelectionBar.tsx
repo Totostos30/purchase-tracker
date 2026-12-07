@@ -53,7 +53,7 @@ export function SelectionBar() {
               <button
                 type="button"
                 onClick={() => setSheetOpen(true)}
-                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-[14px] font-medium text-accent-ink active:opacity-85"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-[14px] font-medium text-accent-ink active:opacity-85 transition-transform duration-100 active:scale-[.97]"
               >
                 В группу
               </button>

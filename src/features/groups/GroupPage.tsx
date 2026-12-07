@@ -195,7 +195,7 @@ export function GroupPage({ id }: GroupPageProps) {
             setRenameOpen(false)
             toast.show('Название обновлено')
           }}
-          className="mt-4 w-full rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink"
+          className="mt-4 w-full rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink transition-transform duration-100 active:scale-[.97]"
         >
           Сохранить
         </button>

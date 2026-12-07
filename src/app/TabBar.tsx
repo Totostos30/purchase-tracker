@@ -38,7 +38,7 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
           {active && (
             <motion.span
               layoutId="tab-halo"
-              className="absolute -inset-x-2.5 -inset-y-1.5 rounded-full bg-accent/12"
+              className="absolute -inset-x-2.5 -inset-y-1.5 rounded-full bg-accent/12 transition-transform duration-100 active:scale-[.97]"
               transition={reduced ? { duration: 0 } : SPRING}
             />
           )}

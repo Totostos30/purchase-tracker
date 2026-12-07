@@ -251,7 +251,7 @@ function Chip({
       {active && (
         <motion.span
           layoutId="filter-chip"
-          className="absolute inset-0 rounded-full bg-accent"
+          className="absolute inset-0 rounded-full bg-accent transition-transform duration-100 active:scale-[.97]"
           transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
         />
       )}

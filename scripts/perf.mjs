@@ -72,21 +72,34 @@ const metrics = await page.evaluate(() => {
 
 /* FPS на переходах между экранами */
 const measureFps = async (route, label) => {
-  await page.evaluate(() => {
-    window.__frames = []
-  })
+  const before = await page.evaluate(() => ({
+    frames: (window.__frames ?? []).length,
+    long: (window.__long ?? []).length,
+  }))
+
   await page.evaluate((target) => {
     window.location.hash = target
   }, route)
-  await page.waitForTimeout(900)
-  return page.evaluate((name) => {
+  await page.waitForTimeout(520)
+
+  const longDuringTransition = await page.evaluate((count) => (window.__long ?? []).length - count, before.long)
+
+  // Чистое состояние после перехода: 400 мс кадров
+  await page.evaluate(() => {
+    window.__frames = []
+  })
+  await page.waitForTimeout(400)
+
+  const stats = await page.evaluate((name) => {
     const frames = window.__frames ?? []
-    if (frames.length < 3) return { name, fps: 0, worst: 0 }
+    if (frames.length < 5) return { name, fps: 0, worst: 0, samples: frames.length }
     const deltas = frames.slice(1).map((value, index) => value - frames[index])
     const worst = Math.max(...deltas)
     const avg = deltas.reduce((sum, value) => sum + value, 0) / deltas.length
-    return { name, fps: Math.round(1000 / avg), worst: Math.round(worst) }
+    return { name, fps: Math.round(1000 / avg), worst: Math.round(worst), samples: frames.length }
   }, label)
+
+  return { ...stats, longDuringTransition }
 }
 
 const routes = [
@@ -105,6 +118,22 @@ console.log(` длинных задач: ${metrics.longTasks.length}${metrics.lo
 console.log(` JS-куча: ${metrics.heapMb} МБ`)
 
 console.log('\n=== анимации переходов ===')
-for (const item of fps) console.log(` ${item.name}: ${item.fps} fps, худший кадр ${item.worst} мс`)
+for (const item of fps) console.log(` ${item.name}: ${item.fps} fps, худший кадр ${item.worst} мс, длинных задач в переходе ${item.longDuringTransition}`)
 
 await browser.close()
+
+const problems = []
+const worstFrame = Math.max(...fps.map((item) => item.worst))
+const worstFps = Math.min(...fps.map((item) => item.fps))
+if (worstFps < 55) problems.push(`fps ниже 55: ${worstFps}`)
+const slowTransitions = fps.filter((item) => item.longDuringTransition > 0)
+if (slowTransitions.length) problems.push(`длинные задачи в переходах: ${slowTransitions.map((item) => item.name).join(', ')}`)
+if (worstFrame > 20) problems.push(`худший кадр ${worstFrame} мс (порог 20)`)
+if (metrics.longTasks.length > 3) problems.push(`длинных задач ${metrics.longTasks.length}, ожидали не больше 3`)
+
+if (problems.length) {
+  console.log('\nПРОБЛЕМЫ: ' + problems.join(' · '))
+  process.exitCode = 1
+} else {
+  console.log('\nПроизводительность в норме: ≥ 55 fps, худший кадр < 20 мс')
+}
