@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import 'fake-indexeddb/auto'
+import { db, PurchaseDB } from '@/db/db'
+import { buildBackup, restoreBackup, EXPORT_VERSION } from '@/lib/backup'
+import type { Category, Entry, Group, Loan, Pot, ProductAlias, Receipt, ReceiptItem } from '@/db/types'
+
+/** Хранилище в памяти для localStorage (в node его нет) */
+class MemoryStorage implements Storage {
+  private data = new Map<string, string>()
+  get length(): number {
+    return this.data.size
+  }
+  clear(): void {
+    this.data.clear()
+  }
+  getItem(key: string): string | null {
+    return this.data.get(key) ?? null
+  }
+  key(index: number): string | null {
+    return [...this.data.keys()][index] ?? null
+  }
+  removeItem(key: string): void {
+    this.data.delete(key)
+  }
+  setItem(key: string, value: string): void {
+    this.data.set(key, value)
+  }
+}
+
+const entry = (id: string, overrides: Partial<Entry> = {}): Entry =>
+  ({
+    id,
+    kind: 'expense',
+    amountCents: 12_345,
+    date: '2026-12-01',
+    createdAt: 1_800_000_000_000,
+    updatedAt: 1_800_000_000_000,
+    source: 'manual',
+    ...overrides,
+  }) as Entry
+
+const category = (id: string): Category => ({
+  id,
+  name: 'Продукты',
+  kind: 'expense',
+  icon: 'cart',
+  color: '#2f7d5a',
+  sort: 1,
+  archived: 0,
+})
+
+const alias = (name: string, categoryId: string): ProductAlias => ({ name, categoryId, hits: 1, updatedAt: 1 })
+const group = (id: string): Group => ({ id, title: 'Закупка', icon: 'receipt', color: '#777f78', createdAt: 1, updatedAt: 1 })
+const pot = (id: string): Pot => ({ id, title: 'Велосипед', icon: 'target', color: '#2f7d5a', targetCents: 2_500_000, sort: 1, archived: 0, createdAt: 1, updatedAt: 1 })
+const loan = (id: string): Loan =>
+  ({ id, person: 'Аня', direction: 'given', principalCents: 50_000, dueDate: '2026-12-20', status: 'open', createdAt: 1 }) as Loan
+const receipt = (id: string, entryId: string): Receipt =>
+  ({ id, entryId, totalCents: 12_345, createdAt: 1 }) as Receipt
+const receiptItem = (id: string, entryId: string): ReceiptItem =>
+  ({ id, entryId, name: 'Молоко', qty: 1, sumCents: 8999 }) as ReceiptItem
+
+async function fillAll() {
+  await db.entries.bulkPut([entry('e1'), entry('e2', { kind: 'income', amountCents: 500_000 })])
+  await db.categories.bulkPut([category('c1'), category('c2')])
+  await db.groups.put(group('g1'))
+  await db.pots.put(pot('p1'))
+  await db.loans.put(loan('l1'))
+  await db.receipts.put(receipt('r1', 'e1'))
+  await db.receiptItems.put(receiptItem('i1', 'e1'))
+  await db.productAliases.bulkPut([alias('МОЛОКО', 'c1'), alias('ХЛЕБ', 'c2')])
+}
+
+async function clearAll() {
+  await Promise.all([
+    db.entries.clear(),
+    db.categories.clear(),
+    db.groups.clear(),
+    db.pots.clear(),
+    db.loans.clear(),
+    db.receipts.clear(),
+    db.receiptItems.clear(),
+    db.productAliases.clear(),
+    db.photos.clear(),
+  ])
+}
+
+function makeFile(content: string, name = 'backup.json'): File {
+  return new File([content], name, { type: 'application/json' })
+}
+
+describe('экспорт и импорт данных', () => {
+  beforeEach(async () => {
+    Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true, writable: true })
+    await clearAll()
+  })
+
+  it('в бэкап попадают все таблицы и настройки', async () => {
+    await fillAll()
+    await db.photos.put({ id: 'ph1', blob: new Blob(['x']), width: 10, height: 10, createdAt: 1 })
+    localStorage.setItem('pt.theme', 'dark')
+    localStorage.setItem('pt.disabledSections', JSON.stringify(['stats']))
+    localStorage.setItem(
+      'pt.provider',
+      JSON.stringify({ id: 'anymodel', type: 'openai', baseUrl: 'https://x/v1', apiKey: 'sk-1', model: { id: 'm', contextTokens: 1, maxInputTokens: 1, maxOutputTokens: 1 }, createdAt: 1 }),
+    )
+
+    const backup = await buildBackup()
+
+    expect(backup.version).toBe(EXPORT_VERSION)
+    expect(backup.tables.entries).toHaveLength(2)
+    expect(backup.tables.categories).toHaveLength(2)
+    expect(backup.tables.groups).toHaveLength(1)
+    expect(backup.tables.pots).toHaveLength(1)
+    expect(backup.tables.loans).toHaveLength(1)
+    expect(backup.tables.receipts).toHaveLength(1)
+    expect(backup.tables.receiptItems).toHaveLength(1)
+    expect(backup.tables.productAliases).toHaveLength(2)
+    expect(backup.prefs.theme).toBe('dark')
+    expect(backup.prefs.disabledSections).toEqual(['stats'])
+    expect(backup.prefs.provider?.apiKey).toBe('sk-1')
+    // фото не входят, но их количество видно
+    expect(backup.stats.photosSkipped).toBe(1)
+  })
+
+  it('экспорт → очистка → импорт возвращает всё', async () => {
+    await fillAll()
+    localStorage.setItem('pt.theme', 'dark')
+    const backup = await buildBackup()
+
+    await clearAll()
+    localStorage.clear()
+    expect(await db.entries.count()).toBe(0)
+
+    const file = makeFile(JSON.stringify(backup))
+    const result = await restoreBackup(file)
+
+    expect(result.entries).toBe(2)
+    expect(result.productAliases).toBe(2)
+    expect(result.themeRestored).toBe(true)
+    expect(await db.entries.count()).toBe(2)
+    expect(await db.categories.count()).toBe(2)
+    expect(await db.groups.count()).toBe(1)
+    expect(await db.pots.count()).toBe(1)
+    expect(await db.loans.count()).toBe(1)
+    expect(await db.receipts.count()).toBe(1)
+    expect(await db.receiptItems.count()).toBe(1)
+    expect((await db.productAliases.get('МОЛОКО'))?.categoryId).toBe('c1')
+    expect(localStorage.getItem('pt.theme')).toBe('dark')
+  })
+
+  it('провайдер переезжает вместе с бэкапом', async () => {
+    localStorage.setItem(
+      'pt.provider',
+      JSON.stringify({ id: 'p', type: 'anthropic', baseUrl: 'https://a/v1', apiKey: 'sk-a', model: { id: 'cl', contextTokens: 2, maxInputTokens: 3, maxOutputTokens: 4 }, createdAt: 5 }),
+    )
+    const backup = await buildBackup()
+
+    localStorage.clear()
+    const result = await restoreBackup(makeFile(JSON.stringify(backup)))
+
+    expect(result.providerRestored).toBe(true)
+    const restored = JSON.parse(localStorage.getItem('pt.provider') ?? '{}')
+    expect(restored.apiKey).toBe('sk-a')
+    expect(restored.type).toBe('anthropic')
+  })
+
+  it('старый бэкап версии 1 тоже импортируется', async () => {
+    const legacy = {
+      app: 'purchase-tracker',
+      version: 1,
+      exportedAt: '2026-12-01T00:00:00.000Z',
+      tables: {
+        entries: [entry('old-1')],
+        categories: [category('c1')],
+        groups: [],
+        pots: [],
+        loans: [],
+        receipts: [],
+        receiptItems: [],
+      },
+    }
+
+    const result = await restoreBackup(makeFile(JSON.stringify(legacy)))
+    expect(result.entries).toBe(1)
+    expect(result.productAliases).toBe(0)
+    expect(await db.entries.count()).toBe(1)
+  })
+
+  it('битые записи отбрасываются, а база не остаётся пустой', async () => {
+    const broken = {
+      app: 'purchase-tracker',
+      version: 2,
+      tables: { entries: [{ id: 'x' }, entry('ok-1')], categories: [], productAliases: [{ name: 'x' }] },
+    }
+
+    const result = await restoreBackup(makeFile(JSON.stringify(broken)))
+    expect(result.entries).toBe(1)
+    expect(result.skipped).toBe(1)
+    expect(result.categories).toBeGreaterThan(0) // подставились встроенные
+    expect(result.productAliases).toBe(0)
+  })
+
+  it('данные переживают переоткрытие базы (новая сессия)', async () => {
+    await fillAll()
+
+    // Имитация закрытия приложения: новое подключение к той же базе
+    const reopened = new PurchaseDB()
+    await reopened.open()
+    expect(await reopened.entries.count()).toBe(2)
+    expect(await reopened.productAliases.count()).toBe(2)
+    reopened.close()
+  })
+})

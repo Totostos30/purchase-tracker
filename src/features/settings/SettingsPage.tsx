@@ -44,7 +44,13 @@ export function SettingsPage() {
     try {
       const backup = await buildBackup()
       downloadBackup(backup)
-      toast.show(`Бэкап сохранён: ${backup.tables.entries.length} записей`)
+      const stats = backup.stats
+      const parts = [`${stats.entries} записей`, `${stats.categories} категорий`]
+      if (stats.groups) parts.push(`${stats.groups} групп`)
+      if (stats.pots) parts.push(`${stats.pots} копилок`)
+      if (stats.loans) parts.push(`${stats.loans} долгов`)
+      if (stats.productAliases) parts.push(`${stats.productAliases} алиасов`)
+      toast.show(`Бэкап сохранён: ${parts.join(', ')}${stats.photosSkipped ? ` · фото не входят (${stats.photosSkipped})` : ''}`)
     } finally {
       setBusy(false)
     }
@@ -54,7 +60,11 @@ export function SettingsPage() {
     setBusy(true)
     try {
       const result = await restoreBackup(file)
-      toast.show(`Импортировано записей: ${result.entries}`)
+      toast.show(
+        `Импортировано: ${result.entries} записей, ${result.categories} категорий` +
+          (result.productAliases ? `, ${result.productAliases} алиасов` : '') +
+          (result.providerRestored ? ' · провайдер восстановлен' : ''),
+      )
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Не удалось импортировать бэкап')
     } finally {
@@ -136,8 +146,9 @@ export function SettingsPage() {
           </li>
         </ul>
         <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
-          Всё хранится только в этом браузере. Бэкап — единственный способ перенести данные на другое
-          устройство.
+          Всё хранится только на этом устройстве. Бэкап — единственный способ перенести данные.
+          В JSON попадают записи, категории, группы, копилки, долги, чеки, позиции, алиасы товаров
+          и настройки (тема и провайдер). Фото чеков в бэкап не входят — они лежат в «Документах».
         </p>
       </section>
 

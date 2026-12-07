@@ -2,17 +2,42 @@ import { db } from '@/db/db'
 import { seedCategories } from '@/db/seed'
 import { migrateIcon } from '@/db/migrate'
 import { fromISODate, todayISO } from '@/lib/date'
-import type { Category, Entry, Group, Loan, Pot, Receipt, ReceiptItem } from '@/db/types'
+import type { Category, Entry, Group, Loan, Pot, ProductAlias, Receipt, ReceiptItem } from '@/db/types'
+import type { Provider } from '@/lib/providers'
 
 /**
- * Бэкап без сервера: один JSON-файл со всеми таблицами, кроме фото чеков
- * (они тяжёлые и легко восстанавливаются из чека заново).
+ * Бэкап без сервера: один JSON-файл со всеми таблицами и настройками.
+ *
+ * Не попадают только фото чеков (тяжёлые бинарники) и служебные строки
+ * настроек с handle папки — они не сериализуются в JSON. Всё остальное:
+ * записи, категории, группы, копилки, долги, чеки, позиции чеков, алиасы
+ * товаров, тема, провайдер распознавания и скрытые разделы.
  *
  * Импорт проверяет данные, а не верит файлу на слово: битый бэкап не должен
  * оставить базу без категорий или с записями без даты.
  */
 
-export const EXPORT_VERSION = 1
+export const EXPORT_VERSION = 2
+
+/** Настройки, которые живут в localStorage и тоже должны переезжать */
+export interface BackupPrefs {
+  theme?: string
+  disabledSections?: string[]
+  provider?: Provider | null
+}
+
+export interface BackupStats {
+  entries: number
+  categories: number
+  groups: number
+  pots: number
+  loans: number
+  receipts: number
+  receiptItems: number
+  productAliases: number
+  /** Фото чеков не входят в бэкап — показываем, сколько их было */
+  photosSkipped: number
+}
 
 export interface BackupFile {
   app: 'purchase-tracker'
@@ -26,26 +51,118 @@ export interface BackupFile {
     loans: Loan[]
     receipts: Receipt[]
     receiptItems: ReceiptItem[]
+    productAliases: ProductAlias[]
   }
+  prefs: BackupPrefs
+  stats: BackupStats
 }
 
 export async function buildBackup(): Promise<BackupFile> {
-  const [entries, categories, groups, pots, loans, receipts, receiptItems] = await Promise.all([
-    db.entries.toArray(),
-    db.categories.toArray(),
-    db.groups.toArray(),
-    db.pots.toArray(),
-    db.loans.toArray(),
-    db.receipts.toArray(),
-    db.receiptItems.toArray(),
-  ])
+  const [entries, categories, groups, pots, loans, receipts, receiptItems, productAliases, photosCount] =
+    await Promise.all([
+      db.entries.toArray(),
+      db.categories.toArray(),
+      db.groups.toArray(),
+      db.pots.toArray(),
+      db.loans.toArray(),
+      db.receipts.toArray(),
+      db.receiptItems.toArray(),
+      db.productAliases.toArray(),
+      db.photos.count(),
+    ])
+
+  const tables = { entries, categories, groups, pots, loans, receipts, receiptItems, productAliases }
 
   return {
     app: 'purchase-tracker',
     version: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
-    tables: { entries, categories, groups, pots, loans, receipts, receiptItems },
+    tables,
+    prefs: readPrefs(),
+    stats: {
+      entries: entries.length,
+      categories: categories.length,
+      groups: groups.length,
+      pots: pots.length,
+      loans: loans.length,
+      receipts: receipts.length,
+      receiptItems: receiptItems.length,
+      productAliases: productAliases.length,
+      photosSkipped: photosCount,
+    },
   }
+}
+
+/** Настройки из localStorage: тема, скрытые разделы, провайдер распознавания */
+function readPrefs(): BackupPrefs {
+  const prefs: BackupPrefs = {}
+
+  try {
+    const theme = localStorage.getItem('pt.theme')
+    if (theme && /^(system|light|dark)$/.test(theme)) prefs.theme = theme
+  } catch {
+    // приватный режим — просто пропускаем
+  }
+
+  try {
+    const raw = localStorage.getItem('pt.disabledSections')
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw)
+      if (Array.isArray(parsed)) prefs.disabledSections = parsed.filter((item): item is string => typeof item === 'string')
+    }
+  } catch {
+    /* битое значение игнорируем */
+  }
+
+  try {
+    const raw = localStorage.getItem('pt.provider')
+    if (raw) {
+      const parsed = JSON.parse(raw) as Provider
+      if (parsed && typeof parsed.id === 'string' && typeof parsed.baseUrl === 'string') prefs.provider = parsed
+    }
+  } catch {
+    /* битое значение игнорируем */
+  }
+
+  return prefs
+}
+
+const PROVIDER_KEY = 'pt.provider'
+
+/** Применяем настройки из бэкапа (только то, что реально сериализуется) */
+function writePrefs(prefs: unknown): { provider: boolean; theme: boolean } {
+  const result = { provider: false, theme: false }
+  if (!isRecord(prefs)) return result
+
+  try {
+    if (typeof prefs.theme === 'string' && /^(system|light|dark)$/.test(prefs.theme)) {
+      localStorage.setItem('pt.theme', prefs.theme)
+      result.theme = true
+    }
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    if (Array.isArray(prefs.disabledSections)) {
+      const sections = prefs.disabledSections.filter((item): item is string => typeof item === 'string')
+      localStorage.setItem('pt.disabledSections', JSON.stringify(sections))
+    }
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    const provider = prefs.provider
+    if (isRecord(provider) && typeof provider.id === 'string' && typeof provider.baseUrl === 'string') {
+      localStorage.setItem(PROVIDER_KEY, JSON.stringify(provider))
+      result.provider = true
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return result
 }
 
 export function downloadBackup(backup: BackupFile): void {
@@ -140,6 +257,10 @@ function isReceipt(value: unknown): value is Receipt {
   return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.entryId))
 }
 
+function isProductAlias(value: unknown): value is ProductAlias {
+  return isRecord(value) && Boolean(asString(value.name)) && Boolean(asString(value.categoryId))
+}
+
 function isReceiptItem(value: unknown): value is ReceiptItem {
   return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.entryId))
 }
@@ -148,6 +269,9 @@ export interface RestoreResult {
   entries: number
   categories: number
   skipped: number
+  productAliases: number
+  providerRestored: boolean
+  themeRestored: boolean
 }
 
 /**
@@ -193,10 +317,14 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
   const loans = arrayOf(tables.loans, isLoan)
   const receipts = arrayOf(tables.receipts, isReceipt)
   const receiptItems = arrayOf(tables.receiptItems, isReceiptItem)
+  // Алиасы товаров: name — ключ таблицы, categoryId обязателен
+  const productAliases = arrayOf(tables.productAliases, isProductAlias)
+
+  const prefs = writePrefs(isRecord(parsed) ? (parsed as { prefs?: unknown }).prefs : undefined)
 
   await db.transaction(
     'rw',
-    [db.entries, db.categories, db.groups, db.pots, db.loans, db.receipts, db.receiptItems],
+    [db.entries, db.categories, db.groups, db.pots, db.loans, db.receipts, db.receiptItems, db.productAliases],
     async () => {
       await Promise.all([
         db.entries.clear(),
@@ -206,6 +334,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.loans.clear(),
         db.receipts.clear(),
         db.receiptItems.clear(),
+        db.productAliases.clear(),
       ])
       await Promise.all([
         db.entries.bulkPut(entries),
@@ -215,11 +344,19 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.loans.bulkPut(loans),
         db.receipts.bulkPut(receipts),
         db.receiptItems.bulkPut(receiptItems),
+        db.productAliases.bulkPut(productAliases),
       ])
     },
   )
 
-  return { entries: entries.length, categories: categories.length, skipped }
+  return {
+    entries: entries.length,
+    categories: categories.length,
+    skipped,
+    productAliases: productAliases.length,
+    providerRestored: prefs.provider,
+    themeRestored: prefs.theme,
+  }
 }
 
 /** Подпись для подтверждения: что именно сейчас лежит в базе */

@@ -71,6 +71,25 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        /*
+         * Вендоры отдельными чанками: их содержимое меняется редко, поэтому
+         * после обновления приложения телефон докачивает только наш код,
+         * а React/Dexie/motion остаются в кэше.
+         */
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react'
+          if (id.includes('motion') || id.includes('framer')) return 'vendor-motion'
+          if (id.includes('dexie')) return 'vendor-dexie'
+          if (id.includes('lucide')) return 'vendor-icons'
+          return 'vendor'
+        },
+      },
+    },
+  },
   server: {
     host: true,
     // 5173 часто занят другими проектами/IDE — держим свой явный порт
