@@ -1,0 +1,28 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Показать сборки
+        run: ls -lh dist-apk || true
+
+      - name: Создать релиз и приложить APK
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-apk/*.apk
+          generate_release_notes: true
+          body: |
+            Сборка «Сдачи» для Android.
+
+            Установка: скачайте APK и откройте на телефоне. Новая версия ставится
+            поверх старой, данные сохраняются (тот же ключ подписи, больший versionCode).
