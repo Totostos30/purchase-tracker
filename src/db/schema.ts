@@ -13,6 +13,8 @@ export const SCHEMA_V1 = {
   productAliases: 'name, categoryId',
   photos: 'id, createdAt',
   settings: 'key',
+  regulars: 'id, active, createdAt',
+  aiCache: 'hash, createdAt',
 } as const
 
 export const DB_NAME = 'purchase-tracker'

@@ -3,6 +3,7 @@ import { DB_NAME, SCHEMA_V1 } from '@/db/schema'
 import { migrateIcon } from '@/db/migrate'
 import { seedCategories } from '@/db/seed'
 import type {
+  AiCacheRow,
   Category,
   Entry,
   Group,
@@ -12,6 +13,7 @@ import type {
   ProductAlias,
   Receipt,
   ReceiptItem,
+  Regular,
   SettingRow,
 } from '@/db/types'
 
@@ -26,6 +28,8 @@ export class PurchaseDB extends Dexie {
   productAliases!: Table<ProductAlias, string>
   photos!: Table<Photo, string>
   settings!: Table<SettingRow, string>
+  regulars!: Table<Regular, string>
+  aiCache!: Table<AiCacheRow, string>
 
   constructor(name = DB_NAME) {
     super(name)
@@ -52,6 +56,13 @@ export class PurchaseDB extends Dexie {
         await migrateTable('pots', 'target')
         await migrateTable('groups', 'receipt')
       })
+
+    // v3: регулярные расходы и кэш распознавания чеков
+    this.version(3).stores({
+      ...SCHEMA_V1,
+      regulars: 'id, active, createdAt',
+      aiCache: 'hash, createdAt',
+    })
   }
 }
 

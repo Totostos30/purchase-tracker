@@ -1,18 +1,14 @@
 import { useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { todayISO } from '@/lib/date'
-import {
-  buildStats,
-  periodLabel,
-  periodRange,
-  type PeriodId,
-} from '@/features/stats/aggregate'
+import { periodLabel, periodRange, type PeriodId } from '@/features/stats/aggregate'
 import { BarsChart } from '@/features/stats/BarsChart'
 import { DonutChart } from '@/features/stats/DonutChart'
 import { KpiBlock } from '@/features/stats/KpiBlock'
 import { PeriodSwitch } from '@/features/stats/PeriodSwitch'
 import { TopBlocks } from '@/features/stats/TopBlocks'
 import { useStatsData } from '@/features/stats/useStatsData'
+import { useStats } from '@/features/stats/useStats'
 
 /**
  * Экран «Статистика»: период, сравнение с прошлым шагом, KPI, донат расходов,
@@ -26,16 +22,22 @@ export function StatsPage() {
 
   const label = useMemo(() => periodLabel(period, periodRange(period, today)), [period, today])
 
-  const stats = useMemo(() => {
-    if (!entries) return null
-    return buildStats({
-      period,
-      today,
-      entries,
-      categories: categories ?? [],
-      receiptItems: receiptItems ?? [],
-    })
-  }, [entries, receiptItems, categories, groups, period, today])
+  const statsInput = useMemo(
+    () =>
+      entries
+        ? {
+            period,
+            today,
+            entries,
+            categories: categories ?? [],
+            receiptItems: receiptItems ?? [],
+            ...(groups ? { groups } : {}),
+          }
+        : null,
+    [entries, receiptItems, categories, groups, period, today],
+  )
+
+  const stats = useStats(statsInput, loading)
 
   return (
     <div className="px-4 pb-4">

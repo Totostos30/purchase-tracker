@@ -2,7 +2,17 @@ import { db } from '@/db/db'
 import { seedCategories } from '@/db/seed'
 import { migrateIcon } from '@/db/migrate'
 import { fromISODate, todayISO } from '@/lib/date'
-import type { Category, Entry, Group, Loan, Pot, ProductAlias, Receipt, ReceiptItem } from '@/db/types'
+import type {
+  Category,
+  Entry,
+  Group,
+  Loan,
+  Pot,
+  ProductAlias,
+  Receipt,
+  ReceiptItem,
+  Regular,
+} from '@/db/types'
 import type { Provider } from '@/lib/providers'
 
 /**
@@ -35,6 +45,7 @@ export interface BackupStats {
   receipts: number
   receiptItems: number
   productAliases: number
+  regulars: number
   /** Фото чеков не входят в бэкап — показываем, сколько их было */
   photosSkipped: number
 }
@@ -52,13 +63,14 @@ export interface BackupFile {
     receipts: Receipt[]
     receiptItems: ReceiptItem[]
     productAliases: ProductAlias[]
+    regulars: Regular[]
   }
   prefs: BackupPrefs
   stats: BackupStats
 }
 
 export async function buildBackup(): Promise<BackupFile> {
-  const [entries, categories, groups, pots, loans, receipts, receiptItems, productAliases, photosCount] =
+  const [entries, categories, groups, pots, loans, receipts, receiptItems, productAliases, regulars, photosCount] =
     await Promise.all([
       db.entries.toArray(),
       db.categories.toArray(),
@@ -68,10 +80,11 @@ export async function buildBackup(): Promise<BackupFile> {
       db.receipts.toArray(),
       db.receiptItems.toArray(),
       db.productAliases.toArray(),
+      db.regulars.toArray(),
       db.photos.count(),
     ])
 
-  const tables = { entries, categories, groups, pots, loans, receipts, receiptItems, productAliases }
+  const tables = { entries, categories, groups, pots, loans, receipts, receiptItems, productAliases, regulars }
 
   return {
     app: 'purchase-tracker',
@@ -88,6 +101,7 @@ export async function buildBackup(): Promise<BackupFile> {
       receipts: receipts.length,
       receiptItems: receiptItems.length,
       productAliases: productAliases.length,
+      regulars: regulars.length,
       photosSkipped: photosCount,
     },
   }
@@ -261,6 +275,16 @@ function isProductAlias(value: unknown): value is ProductAlias {
   return isRecord(value) && Boolean(asString(value.name)) && Boolean(asString(value.categoryId))
 }
 
+function isRegular(value: unknown): value is Regular {
+  return (
+    isRecord(value) &&
+    Boolean(asString(value.id)) &&
+    Boolean(asString(value.title)) &&
+    typeof value.amountCents === 'number' &&
+    (value.period === 'week' || value.period === 'month')
+  )
+}
+
 function isReceiptItem(value: unknown): value is ReceiptItem {
   return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.entryId))
 }
@@ -270,6 +294,7 @@ export interface RestoreResult {
   categories: number
   skipped: number
   productAliases: number
+  regulars: number
   providerRestored: boolean
   themeRestored: boolean
 }
@@ -319,12 +344,23 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
   const receiptItems = arrayOf(tables.receiptItems, isReceiptItem)
   // Алиасы товаров: name — ключ таблицы, categoryId обязателен
   const productAliases = arrayOf(tables.productAliases, isProductAlias)
+  const regulars = arrayOf(tables.regulars, isRegular)
 
   const prefs = writePrefs(isRecord(parsed) ? (parsed as { prefs?: unknown }).prefs : undefined)
 
   await db.transaction(
     'rw',
-    [db.entries, db.categories, db.groups, db.pots, db.loans, db.receipts, db.receiptItems, db.productAliases],
+    [
+      db.entries,
+      db.categories,
+      db.groups,
+      db.pots,
+      db.loans,
+      db.receipts,
+      db.receiptItems,
+      db.productAliases,
+      db.regulars,
+    ],
     async () => {
       await Promise.all([
         db.entries.clear(),
@@ -335,6 +371,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.receipts.clear(),
         db.receiptItems.clear(),
         db.productAliases.clear(),
+        db.regulars.clear(),
       ])
       await Promise.all([
         db.entries.bulkPut(entries),
@@ -345,6 +382,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.receipts.bulkPut(receipts),
         db.receiptItems.bulkPut(receiptItems),
         db.productAliases.bulkPut(productAliases),
+        db.regulars.bulkPut(regulars),
       ])
     },
   )
@@ -354,6 +392,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
     categories: categories.length,
     skipped,
     productAliases: productAliases.length,
+    regulars: regulars.length,
     providerRestored: prefs.provider,
     themeRestored: prefs.theme,
   }

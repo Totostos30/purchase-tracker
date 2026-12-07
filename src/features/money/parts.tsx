@@ -13,12 +13,13 @@ export const SPRING_PROGRESS = { type: 'spring', stiffness: 220, damping: 30 } a
 /** --ease-enter: вход списка и карточек */
 export const EASE_ENTER: [number, number, number, number] = [0.22, 1, 0.36, 1]
 
-export type MoneyTab = 'incomes' | 'savings' | 'debts'
+export type MoneyTab = 'incomes' | 'savings' | 'debts' | 'regulars'
 
 export const MONEY_TABS: readonly { id: MoneyTab; label: string }[] = [
   { id: 'incomes', label: 'Доходы' },
   { id: 'savings', label: 'Накопления' },
   { id: 'debts', label: 'Долги' },
+  { id: 'regulars', label: 'Регулярные' },
 ]
 
 /** Поле ввода: 52px, 16px — иначе WebView зумит при фокусе */

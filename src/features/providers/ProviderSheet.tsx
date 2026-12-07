@@ -288,7 +288,7 @@ export function ProviderSheet({ open, onClose, provider, onSaved, onRemoved }: P
         </p>
 
         {error && (
-          <p className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-danger">
+          <p className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-danger pt-fade-in">
             {error}
           </p>
         )}

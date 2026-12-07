@@ -59,6 +59,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
+        // Вендоры кладём в кэш при первом использовании, а не при установке
+        globIgnores: ['**/assets/vendor-*.js'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/vendor-.*\.js$/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'vendor-chunks' },
+          },
+        ],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

@@ -3,6 +3,7 @@ import { parseReceiptText } from '@/features/receipts/parse'
 import { AI_BASE_URL, AI_MODEL_HINT } from '@/config/ai'
 import { getAiKey, getAiModel, setAiModel } from '@/lib/settings'
 import { activeProvider } from '@/lib/providers'
+import { db } from '@/db/db'
 import { todayISO } from '@/lib/date'
 
 /**
@@ -54,6 +55,15 @@ function authHeaders(key: string, type: 'openai' | 'anthropic' = 'openai'): Reco
   if (type === 'anthropic') headers['anthropic-version'] = '2023-06-01'
   return headers
 }
+
+/** SHA-256 содержимого фото: ключ кэша распознавания */
+async function hashPhoto(photo: Blob): Promise<string> {
+  const buffer = await photo.arrayBuffer()
+  const digest = await crypto.subtle.digest('SHA-256', buffer)
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 /** Blob → data URL, чтобы отдать картинку модели */
 export async function blobToDataUrl(blob: Blob): Promise<string> {
@@ -239,6 +249,23 @@ export async function recognizeReceiptWithAi(photo: Blob): Promise<ParsedReceipt
   const baseUrl = provider?.baseUrl ?? AI_BASE_URL
   const endpointType = activeProvider()?.type ?? 'openai'
   const model = provider?.model || (await resolveModel(key))
+
+  // Повторный скан того же фото не тратит запрос: сначала смотрим кэш
+  let cacheKey = ''
+  try {
+    cacheKey = await hashPhoto(photo)
+    const cached = await db.aiCache.get(cacheKey)
+    if (cached && Date.now() - cached.createdAt < CACHE_TTL_MS) {
+      try {
+        return JSON.parse(cached.payload) as ParsedReceipt
+      } catch {
+        await db.aiCache.delete(cacheKey)
+      }
+    }
+  } catch {
+    // crypto или IndexedDB недоступны — просто идём в сеть
+  }
+
   const dataUrl = await blobToDataUrl(photo)
 
   const controller = new AbortController()
@@ -295,6 +322,16 @@ export async function recognizeReceiptWithAi(photo: Blob): Promise<ParsedReceipt
         'На фото не удалось разобрать чек. Сфотографируйте его целиком при хорошем свете.',
       )
     }
+
+    // Кэшируем удачный ответ: повторный скан того же снимка бесплатный
+    if (cacheKey) {
+      try {
+        await db.aiCache.put({ hash: cacheKey, payload: JSON.stringify(parsed), createdAt: Date.now() })
+      } catch {
+        // кэш не критичен
+      }
+    }
+
     return parsed
   } catch (error) {
     if (error instanceof AiError) throw error

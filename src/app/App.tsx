@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
-import { ensureIcons } from '@/db/ensureIcons'
-import { ensureSeedCategories } from '@/db/ensureSeedCategories'
+import { ensureData } from '@/db/ensureData'
+import { postDueRegulars } from '@/features/regulars/regulars'
+import { toast } from '@/ui/toastStore'
 import { motion, useReducedMotion } from 'motion/react'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
@@ -49,10 +50,23 @@ export default function App() {
     window.scrollTo({ top: 0 })
   }, [path])
 
-  // Старые эмодзи → иконки Lucide и новые встроенные категории
+  // Старые эмодзи → иконки Lucide, новые категории и регулярные платежи
   useEffect(() => {
-    void ensureSeedCategories()
-    void ensureIcons()
+    let cancelled = false
+    void (async () => {
+      await ensureData()
+      const posted = await postDueRegulars()
+      if (cancelled || posted.length === 0) return
+      const total = posted.reduce((sum, item) => sum + item.amountCents, 0)
+      toast.show(
+        posted.length === 1
+          ? `Регулярный платёж: ${posted[0]?.title ?? ''}`
+          : `Добавлено регулярных: ${posted.length} на ${(total / 100).toLocaleString('ru-RU')} ₽`,
+      )
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const page = resolvePage(path, route)

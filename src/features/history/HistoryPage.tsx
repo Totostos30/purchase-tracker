@@ -19,6 +19,8 @@ export function HistoryPage() {
   const { months, categories, loading, canLoadMore, loadMore } = useHistoryData()
   const [filter, setFilter] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
   const [empty, setEmpty] = useState(false)
   const sentinel = useRef<HTMLDivElement>(null)
 
@@ -36,6 +38,29 @@ export function HistoryPage() {
     const timer = setTimeout(() => setFlashId(null), 500)
     return () => clearTimeout(timer)
   }, [months])
+
+  // Поиск с задержкой: не дёргаем базу на каждую букву
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchTerm(searchQuery.trim().toLowerCase()), 200)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  const searchResults = useLiveQuery(
+    async () => {
+      if (!searchTerm) return [] as Entry[]
+      const entries = await db.entries.toArray()
+      return entries
+        .filter((entry) => {
+          const title = (entry.title ?? '').toLowerCase()
+          const amount = (entry.amountCents / 100).toFixed(2)
+          return title.includes(searchTerm) || amount.includes(searchTerm)
+        })
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+        .slice(0, 60)
+    },
+    [searchTerm],
+    [] as Entry[],
+  )
 
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
 
@@ -134,6 +159,17 @@ export function HistoryPage() {
 
   return (
     <div className="pb-2">
+      {/* Поиск */}
+      <div className="px-4 pb-2">
+        <input
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder="Поиск: название или сумма"
+          aria-label="Поиск по истории"
+          className="min-h-11 w-full rounded-[var(--r-pill)] border border-line bg-surface px-3.5 text-[14px] outline-none placeholder:text-ink-faint focus:border-accent"
+        />
+      </div>
+
       {/* Фильтры */}
       <div className="no-scrollbar -mx-0 flex gap-2 overflow-x-auto px-4 pb-3" role="tablist" aria-label="Фильтр по категориям">
         <Chip active={filter === null} onClick={() => setFilter(null)}>
@@ -159,6 +195,27 @@ export function HistoryPage() {
         </p>
       )}
 
+      {searchTerm !== '' ? (
+        <div className="px-4 pb-4">
+          <p className="pb-2 text-[13px] text-ink-muted">
+            {searchResults.length === 0
+              ? `По запросу «${searchTerm}» ничего не найдено`
+              : `Найдено: ${searchResults.length}`}
+          </p>
+          <ul className="overflow-hidden rounded-[var(--r-md)] bg-surface">
+            {searchResults.map((entry) => (
+              <EntryRow
+                key={entry.id}
+                entry={entry}
+                category={byId.get(entry.categoryId ?? '')}
+                onPress={(item) => editor.openEdit(item)}
+                flash={flashId === entry.id}
+              />
+            ))}
+          </ul>
+          {/* Результаты поиска подставляются вместо ленты */}
+        </div>
+      ) : (
       <div key={filter ?? 'all'} className="pt-fade-in">
       {view
         .filter((month) => month.days.length > 0)
@@ -233,6 +290,7 @@ export function HistoryPage() {
         </section>
       ))}
       </div>
+      )}
 
       <div ref={sentinel} className="h-10" aria-hidden />
       {!canLoadMore && !loading && (

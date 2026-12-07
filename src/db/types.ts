@@ -141,3 +141,31 @@ export interface SettingRow {
   key: string
   value: unknown
 }
+
+/** Регулярный расход: подписка, проездной, квартплата */
+export interface Regular {
+  id: string
+  title: string
+  amountCents: number
+  categoryId?: string
+  /** как часто списывается */
+  period: 'week' | 'month'
+  /** день месяца 1–28 для месячных */
+  dayOfMonth?: number
+  /** день недели 0–6 для недельных (0 — воскресенье) */
+  weekday?: number
+  /** 'YYYY-MM-DD' последнего списания: чтобы не было дублей */
+  lastChargedISO?: string
+  active: 0 | 1
+  createdAt: number
+  updatedAt: number
+}
+
+/** Кэш ответа модели по хэшу фото: повторный скан не тратит запрос */
+export interface AiCacheRow {
+  /** sha-256 содержимого фото */
+  hash: string
+  /** готовый JSON распознавания */
+  payload: string
+  createdAt: number
+}
