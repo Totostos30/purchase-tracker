@@ -30,12 +30,12 @@ function markSvg(size, { color = ACCENT, stroke = 2.2 } = {}) {
 }
 
 /** Плитка приложения: скруглённый квадрат с маркой, padding — доля от размера */
-function appIconSvg(size, { tile = BASE, mark = ACCENT, radius = 22, padding = 0.14 } = {}) {
+function appIconSvg(size, { tile = BASE, mark = ACCENT, radius = 22, padding = 0.1, zoom = 1.22 } = {}) {
   const inner = size * (1 - padding * 2)
   const offset = (size - inner) / 2
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
     <rect width="${size}" height="${size}" rx="${Math.round((size * radius) / 100)}" fill="${tile}"/>
-    <g transform="translate(${offset} ${offset}) scale(${inner / 24}) translate(${DX} ${DY})"
+    <g transform="translate(${offset} ${offset}) scale(${inner / 24}) translate(12 12) scale(${zoom}) translate(-12 -12) translate(${DX} ${DY})"
        fill="none" stroke="${mark}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="${RECEIPT}"/>
       <path d="${CHECK}"/>
@@ -45,7 +45,26 @@ function appIconSvg(size, { tile = BASE, mark = ACCENT, radius = 22, padding = 0
 
 /** Иконка для виджета: плитка на всю клетку, марка крупнее */
 function widgetIconSvg(size) {
-  return appIconSvg(size, { padding: 0.19 })
+  // Плитка как у иконки + плюс в правом нижнем углу
+  const inner = size * (1 - 0.19 * 2)
+  const offset = (size - inner) / 2
+  const corner = size * 0.76
+  const arm = size * 0.09
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+    <rect width="${size}" height="${size}" rx="${Math.round((size * 22) / 100)}" fill="${BASE}"/>
+    <g transform="translate(${offset} ${offset}) scale(${inner / 24}) translate(${DX} ${DY})"
+       fill="none" stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${RECEIPT}"/>
+      <path d="${CHECK}"/>
+    </g>
+    <g stroke-linecap="round">
+      <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
+            stroke="${BASE}" stroke-width="${arm * 0.95}" fill="none"/>
+      <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
+            stroke="${ACCENT}" stroke-width="${arm * 0.52}" fill="none"/>
+    </g>
+  </svg>`
 }
 
 /** Сплэш: тёмный фон на весь экран и марка в центре */
@@ -83,7 +102,7 @@ for (const [density, size] of Object.entries(DENSITIES)) {
 
   // Адаптивная иконка: холст 108dp, марка в безопасной зоне 66% (72dp)
   const adaptive = Math.round((size / 48) * 108)
-  const markOnly = Math.round(adaptive * 0.62)
+  const markOnly = Math.round(adaptive * 0.56)
   const fg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${adaptive} ${adaptive}" width="${adaptive}" height="${adaptive}">
     <g transform="translate(${(adaptive - markOnly) / 2} ${(adaptive - markOnly) / 2}) fill="none"
        stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -136,8 +155,8 @@ for (const [folder, [width, height]] of Object.entries(SPLASHES)) {
 }
 
 /* 5. PWA-иконки и favicon */
-await render(appIconSvg(192, { padding: 0.16 }), 'public/icon-192.png', 192, 192)
-await render(appIconSvg(512, { padding: 0.16 }), 'public/icon-512.png', 512, 512)
+await render(appIconSvg(192, { padding: 0.12 }), 'public/icon-192.png', 192, 192)
+await render(appIconSvg(512, { padding: 0.12 }), 'public/icon-512.png', 512, 512)
 // Маскируемая иконка: безопасная зона 80%
 await render(appIconSvg(512, { padding: 0.3 }), 'public/icon-maskable-512.png', 512, 512)
 

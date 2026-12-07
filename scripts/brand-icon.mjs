@@ -35,13 +35,13 @@ const MARK_BOX = { left: 5, top: 3.5, right: 19, bottom: 17.6 }
 const MARK_DX = (24 - (MARK_BOX.right - MARK_BOX.left)) / 2 - MARK_BOX.left
 const MARK_DY = (24 - (MARK_BOX.bottom - MARK_BOX.top)) / 2 - MARK_BOX.top
 
-function appIcon({ size = 512, tile = BASE, mark = ACCENT, radius = 22, padding = 0.2 } = {}) {
+function appIcon({ size = 512, tile = BASE, mark = ACCENT, radius = 22, padding = 0.1, zoom = 1.22 } = {}) {
   const box = 512
   const inner = Math.round(box * (1 - padding * 2))
   const offset = (box - inner) / 2
   return `<svg viewBox="0 0 ${box} ${box}" width="${size}" height="${size}">
     <rect width="${box}" height="${box}" rx="${Math.round((box * radius) / 100)}" fill="${tile}"/>
-    <g transform="translate(${offset} ${offset}) scale(${inner / 24}) translate(${MARK_DX} ${MARK_DY})"
+    <g transform="translate(${offset} ${offset}) scale(${inner / 24}) translate(12 12) scale(${zoom}) translate(-12 -12) translate(${MARK_DX} ${MARK_DY})"
        fill="none" stroke="${mark}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="${RECEIPT}"/>
       <path d="${CHECK}"/>
