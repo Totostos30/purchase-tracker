@@ -1,0 +1,196 @@
+[
+  {
+    "repo": "iart-ai/web-animation-skills",
+    "stars": 132,
+    "skills": [
+      "skills/60fps-animation",
+      "skills/accessible-animation",
+      "skills/ascii-animation",
+      "skills/glassmorphism",
+      "skills/gsap-web",
+      "skills/lottie-animation",
+      "skills/micro-interaction",
+      "skills/page-transition-animation",
+      "skills/svg-animation"
+    ],
+    "skillCount": 9,
+    "counts": {
+      "total": 65,
+      "markdown": 31,
+      "examples": 4,
+      "code": 3,
+      "assets": 1
+    },
+    "readme": "# Web Animation Skills\n\n> Web animation skills for AI coding agents — GSAP, SVG, Lottie, micro-interactions, page transitions, and 60fps performance, installed straight into your agent.\n\n![Web Animation Skills — animated showcase](./showcase.gif)\n\n## Install\n\n```bash\nnpx skills add iart-ai/web-animation-skills\n```\n\nOr add it as a Claude Code plugin marketplace:\n\n```bash\n/plugin marketplace add iart-ai/web-animation-skills\n```\n\nthen `/plugin install web-animation-skills`.\n\nThe skills run in Claude Code, Cursor, Codex, and 40+ agents. The full agent runs at **[iart.ai](https://www.iart.ai/javascript-animation?utm_source=github&utm_medium=readme&utm_campaign=web-animation-skills&utm_content=funnel)**.\n\n## What's included\n\n| Skill | What it does |\n|---|---|\n| [gsap-web](./skills/gsap-web) | Code-driven web motion with GSAP — timelines, ScrollTrigger, SplitText, Flip, and Lenis smooth-scroll sync. |\n| [60fps-animation](./skills/60fps-animation) | Hit 60/120fps by animating only `transform`/`opacity` and killing layout thrash. |\n| [page-transition-animation](./skills/page-transition-animation) | Enter/exit page transitions in the Next.js App Router, plus the AnimatePresence exit fix. |\n| [accessible-animation](./skills/accessible-animation) | Tiered `prefers-reduced-motion` handling that degrades gracefully instead of nuking motion. |\n| [micro-interaction](./skills/micro-interaction) | Hover/press feedback, toggles, toasts, drawers, and list/layout motion with Framer Motion and CSS. |\n| [glassmorphism](./skills/glassmorphism) | Frosted-glass / Apple \"Liquid Glass\" UI — backdrop-filter panels, edge highlights, refraction, and animated specular sweeps, with reduced-transparency fallbacks. |\n| [svg-animation](./skills/svg-animation) | Stroke draw-on, path morphing, motion-along-path, and animated icons/gradients/filters. |\n| [lottie-animation](./skills/lottie-animation) | Integrate, control, theme, and export Lottie/dotLottie across web, iOS, Android, and React Native. |\n| [ascii-animation](./skills/ascii-animation) | Generative ASCII fields and image/video/3D-to-ASCII for terminals, canvas, and Three.js. |\n\n## When it activates\n\n- You ask Claude to build scroll-driven, hero, or text-reveal animations on the web\n- A CSS, hover, or scroll animation feels janky and you want smooth 60fps\n- You need animated page/route transitions in Next.js\n- You want UI micro-interactions, SVG motion, Lottie playback, or ASCII effects\n- You need animation that respects reduced-motion and WCAG\n\n## Example prompts\n\n- \"Build a pinned hero section that scrubs a timeline to scroll with GSAP.\"\n- \"My CSS animation is janky — make it run at 60fps.\"\n- \"Add page transitions in my Next.js App Router app; the exit animation never fires.\"\n- \"Make my animations respect prefers-reduced-motion without removing everything.\"\n- \"Animate this SVG logo to draw itself on.\"\n\n## Skills\n\n- gsap-web\n- 60fps-animation\n- page-transition-animation\n- accessible-animation\n- micro-interaction\n- glassmorphism\n- svg-animation\n- lottie-animation\n- ascii-animation\n\n## Topics\n\n`web-animation` `gsap` `glassmorphism` `svg-animation` `lottie` `micro-interactions` `css-animation` `page-transitions` `accessibility` `claude-skill`\n\n## More packs\n\nPart of a 19-pack open-source collection: install only what you need. Browse every pack and skill at **[iart.ai/skills](https://www.iart.ai/skills?utm_source=github&utm_medium=readme&utm_campaign=web-animation-skills&utm_content=more-packs)**, or the hub at **[github.com/iart-ai/motion-skills](https://github.com/iart-ai/motion-skills)**.\n\n[tiktok-video-skills](https://github.com/iart-ai/tiktok-video-skills) (TikTok / Reels / Shorts creators) · [text-message-video-skills](https://github.com/iart-ai/text-message-video-skills) (Text-message story creators) · [youtube-video-skills](https://github.com/iart-ai/youtube-video-skills) (Podcasters & YouTubers) · [ecommerce-video-skills](https://github.com/iart-ai/ecommerce-video-skills) (E-commerce sellers) · [ad-"
+  },
+  {
+    "repo": "emilkowalski/skills",
+    "stars": 63482,
+    "skills": [
+      "skills/animate-expo",
+      "skills/animate",
+      "skills/animation-performance",
+      "skills/animation-vocabulary",
+      "skills/apple-design",
+      "skills/ask-emil",
+      "skills/ask-sonner",
+      "skills/break-ui",
+      "skills/choreograph",
+      "skills/emil-design-eng",
+      "skills/find-animation-opportunities",
+      "skills/fix-layout-shift",
+      "skills/gestures",
+      "skills/improve-animations",
+      "skills/learn-taste",
+      "skills/mobile-native",
+      "skills/pick-ui-library",
+      "skills/prototype",
+      "skills/remove-animations",
+      "skills/review-animations",
+      "skills/write-swift"
+    ],
+    "skillCount": 21,
+    "counts": {
+      "total": 67,
+      "markdown": 34,
+      "examples": 0,
+      "code": 0,
+      "assets": 1
+    },
+    "readme": "<a href=\"https://aiforui.dev/\">\n<img width=\"360\" height=\"202\" alt=\"opengraph-image 2\" src=\"https://github.com/user-attachments/assets/84fca9a6-0b2b-4927-8f48-f3ce194a5c47\" />\n</a>\n\n# Skills For Designers and Engineers\n\n[![skills.sh](https://skills.sh/b/emilkowalski/skills)](https://skills.sh/emilkowalski/skills)\n\nFor designers and engineers to help them build better user interfaces.\n\nKnowing whether you made a right choice when it comes to animations, or design in general, is hard. These skills aim to help you get to those right decisions faster.\n\nThey are based on my years of experience working at companies like Vercel and Linear.\n\nAll the skills here are a side-effect of domain-expertise. AI doesn’t replace such expertise, it amplifies what you can get out of it and makes you way better relative to others.\n\nSo learn to code, design, or develop expertise in any other field. It’s extremely valuable.\n\nYou can stay up to date with my skills here:\n\n[Sign Up To The Newsletter](https://aiforui.dev/newsletter)\n\n## Install\n\n```bash\nnpx skills@latest add emilkowalski/skills\n```\n\nOr, in Claude Code, install it as a plugin:\n\n```\n/plugin marketplace add emilkowalski/skills\n/plugin install emil@emilkowalski\n```\n\nPlugin skills are namespaced, so you call them as `/emil:animate`, `/emil:review-animations`, and so on. Claude still picks them up on its own when your request matches.\n\nEvery skill page at [aiforui.dev/skills](https://aiforui.dev/skills) shows when to use the skill, an example of the result, and prompts to try.\n\n## Why use it?\n\nAgents don’t have great taste\n\nI have seen plenty of times that agents don’t pick the right ingredients for an animation. An `ease-in` easing for an enter animation when it’s supposed to be `ease-out` ([here’s why](https://emilkowal.ski/ui/7-practical-animation-tips#4.-choose-the-right-easing)). Or they choose a solid border instead of a semi-transparent shadow for your UIs.\n\nAll these small things compound and make your interface either amazing, or just... not that great.\n\nAs explained in [Agents with Taste](https://emilkowal.ski/ui/agents-with-taste), these skills list all the little mistakes agents can potentially make and explain how to fix them.\n\nThis is your shortcut to great interfaces. A shortcut to stand out in a sea of slop.\n\n## Reference\n\n- **[emil-design-eng](https://aiforui.dev/skills/emil-design-eng)** — The main skill that consists of mostly animation, but also some design advice.\n- **[animate](https://aiforui.dev/skills/animate)** — Builds an animation from scratch while choosing the correct curve, duration, properties, and so on.\n- **[animate-expo](https://aiforui.dev/skills/animate-expo)** — The same bar, for React Native and Expo: gestures, sheets, haptics, screen transitions, and keeping motion off the JS thread.\n- **[review-animations](https://aiforui.dev/skills/review-animations)** — Review your animations in a strict way, based on my rules.\n- **[improve-animations](https://aiforui.dev/skills/improve-animations)** — Audit all the animations in your codebase and get prioritized, self-contained plans that any agent can execute.\n- **[find-animation-opportunities](https://aiforui.dev/skills/find-animation-opportunities)** — Search your UI for places that would genuinely benefit from motion, while also telling you what not to animate.\n- **[remove-animations](https://aiforui.dev/skills/remove-animations)** — The opposite of finding opportunities: remove the animations your app doesn't need, think of motion on keyboard shortcuts, fade-ins on every section, and delay on every tooltip in a group.\n- **[choreograph](https://aiforui.dev/skills/choreograph)** — Coordinate several elements that animate together: what leads, what follows, what runs in parallel, and what shouldn't move at all.\n- **[animation-performance](https://aiforui.dev/skills/animation-performance)** — Fix animations that drop frames. It includes lots of subtle issues that most agents miss.\n- **[animation-vocabulary](https://ai"
+  },
+  {
+    "repo": "NiazMorshed2007/reanimate",
+    "stars": 3527,
+    "skills": [
+      "skills/reanimate"
+    ],
+    "skillCount": 1,
+    "counts": {
+      "total": 484,
+      "markdown": 12,
+      "examples": 323,
+      "code": 163,
+      "assets": 132
+    },
+    "readme": "<h1 align=\"center\">reanimate</h1>\n\n<p align=\"center\"><b>Reverse-engineer animations you like. Build your own on top.</b><br>A Claude Code skill that works from a live site, a screen recording, an mp4, a gif or a Lottie file.</p>\n\n<p align=\"center\">\n  <a href=\"https://code.claude.com/docs/en/skills\"><img src=\"https://img.shields.io/badge/Claude_Code-skill-171717?style=flat-square&logo=claude&logoColor=white\" alt=\"Claude Code skill\"></a>\n  <a href=\"https://agentskills.io\"><img src=\"https://img.shields.io/badge/Agent_Skills-compatible-171717?style=flat-square\" alt=\"Agent Skills compatible\"></a>\n  <a href=\"#install\"><img src=\"https://img.shields.io/badge/runs_on-Bun-171717?style=flat-square&logo=bun&logoColor=white\" alt=\"Runs on Bun\"></a>\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-MIT-171717?style=flat-square\" alt=\"MIT license\"></a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://reanimate.niazmorshed.dev/demo.mp4\"><img src=\".github/assets/demo.webp\" width=\"760\" alt=\"Moments from the demo video: /reanimate slides in; three browsers record widgets on stripe.com, resend.com and clerk.com; the copies are measured against them until the difference is gone; the 18 examples turn on a helix; the install command types itself in.\"></a>\n</p>\n<p align=\"center\"><sub>A short demo. <a href=\"https://reanimate.niazmorshed.dev/demo.mp4\">Watch the full video</a>.</sub></p>\n\nA lot of good ideas start on someone else's site. Ask an agent to rebuild one from a link or a screenshot and it makes one pass, calls it done, and misses. It can't see the motion or tell how far off it is.\n\nreanimate records the original, rebuilds it in your code, then records the copy the same way and compares the two. Each round shows what's still off, so the agent keeps going until the numbers match. You end up with a close starting point to make your own.\n\n<p align=\"center\">\n  <img src=\".github/assets/entrance.webp\" width=\"760\" alt=\"Two recordings of the same three cards fading in: stripe.com on top, the copy reanimate built below. The chat bubbles, the particle ring, the Visa card and the dotted globe appear at the same moments in both.\">\n</p>\n<p align=\"center\"><sub>Three cards from stripe.com. Top: the original. Bottom: the copy, filmed the same way.</sub></p>\n\n## Install\n\n```sh\nnpx skills add NiazMorshed2007/reanimate -g\n```\n\nThe [skills CLI](https://skills.sh) asks which agents to set up; add `-a claude-code` to skip the question. Then, in Claude Code, say what you want, where it is and where it should go:\n\n```text\n/reanimate the hero entrance on https://example.com, into components/Hero.tsx\n/reanimate this loader, 0:03 to 0:05 of ~/Downloads/loader.mov\n/reanimate the card hover in this gif, match it exactly\n/reanimate the logo marquee from https://example.com, with our logos and pause on hover\n```\n\nNeeds [Bun](https://bun.sh) 1.1 or later, on macOS or Linux (Windows is untested). The first run installs a static ffmpeg into the skill's folder and Playwright's Chromium into Playwright's usual cache, about 250 MB together. No API keys. Other agents that read `SKILL.md` can install it too, but it has only been tested with Claude Code.\n\n## How it works\n\n1. **Record.** It films the reference in a headless browser at a fixed viewport and frame rate: a video, numbered frames, every CSS and Web Animations API animation it finds, and the position of chosen elements on every frame. For canvas and WebGL it also traces the GPU calls (shaders, uniforms, draw calls, the three.js scene) on a virtual clock that makes every capture identical.\n2. **Spec.** One row per element per property: start, duration, from → to, easing, stagger. A row with a \"?\" means the frames haven't been read yet.\n3. **Build.** It writes the animation with what your project already uses: CSS, Framer Motion, GSAP, three.js.\n4. **Verify.** It films the copy the same way, compares timing, easing and pixels, and makes side-by-side sheets.\n5. **Repeat.** It fixes the biggest difference and films a"
+  },
+  {
+    "repo": "Limonchik-D/motion-workbench",
+    "stars": 0,
+    "skills": [
+      "skills/motion-compose",
+      "skills/motion-library"
+    ],
+    "skillCount": 2,
+    "counts": {
+      "total": 82,
+      "markdown": 23,
+      "examples": 0,
+      "code": 11,
+      "assets": 0
+    },
+    "readme": "# Motion Workbench\n\n[English](README.md) · [Русский](README.ru.md)\n\nTwo agent skills for animated web UI. Find a component in public registries, or build, adapt, and port an animation for the project you already have.\n\n| Skill | Use it to |\n| --- | --- |\n| [`motion-library`](skills/motion-library/SKILL.md) | Find components across shadcn-compatible registries and other supported sources. Review linked options, choose one, then integrate it or get the full code and setup steps. |\n| [`motion-compose`](skills/motion-compose/SKILL.md) | Create, refine, or port animated components. It checks the target stack, considers keyboard and reduced-motion behavior, and asks for browser evidence before reporting visual verification. It can run without MCP. |\n\n## Install\n\nCopy one or both skill directories into the skills folder your agent scans. For project-scoped installs, use `.agents/skills/` with Codex or `.claude/skills/` with Claude Code. Copy each complete directory, including its `SKILL.md` and supporting files, and open a new agent session.\n\nIf you already use the local plugin mechanism in Codex or Claude Code, the repository root contains the plugin manifests. For registry discovery, see [MCP setup](skills/motion-library/references/setup.md) and the [supported providers](skills/motion-library/references/providers.md). The temporary shadcn search helper uses Node.js, npm, and network access. Other agents can load these skills if they support `SKILL.md` and the tools required by the requested workflow.\n\n## Example prompts\n\n- **motion-library** · Find animated upload progress indicators for a React app. Show links and dependencies, then wait for my choice.\n- **motion-compose** · Build an undo action for a dense table. Keep the row stable, support the keyboard, and make the reversal immediate.\n- **motion-compose** · Port this animated heading from React to Vue. Check short and long words, line breaks on mobile, and reduced motion.\n\nThird-party source snapshots retain their original [notices](THIRD-PARTY-NOTICES.md).\n"
+  },
+  {
+    "repo": "frankxai/awesome-motion-design-agent-skills",
+    "stars": 342,
+    "skills": [
+      "skills/generative-media-director",
+      "skills/motion-director",
+      "skills/remotion-video-agent",
+      "skills/site-motion-excellence-director",
+      "skills/web-motion-auditor"
+    ],
+    "skillCount": 5,
+    "counts": {
+      "total": 144,
+      "markdown": 43,
+      "examples": 10,
+      "code": 15,
+      "assets": 5
+    },
+    "readme": "# Awesome Motion Design Agent Skills [![Awesome](https://awesome.re/badge.svg)](https://awesome.re)\n\n<!-- fleet:hero:start -->\n<p align=\"center\"><img src=\"assets/banner.png\" width=\"100%\" alt=\"Awesome Motion Design Agent Skills — Interface motion, cinematic web and programmatic video — installable in one line.\"></p>\n<!-- fleet:hero:end -->\n\n[![Stars](https://img.shields.io/github/stars/frankxai/awesome-motion-design-agent-skills?style=flat)](https://github.com/frankxai/awesome-motion-design-agent-skills) [![Last commit](https://img.shields.io/github/last-commit/frankxai/awesome-motion-design-agent-skills?style=flat)](https://github.com/frankxai/awesome-motion-design-agent-skills/commits/main) [![License: CC0](https://img.shields.io/badge/license-CC0--1.0-lightgrey?style=flat)](LICENSE)\n\n<!-- fleet:install-badges:start -->\n\n[![Install: any agent](https://img.shields.io/badge/npx%20skills%20add-any%20agent-000000?style=for-the-badge&logo=npm)](#install) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757?style=for-the-badge&logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/discover-plugins) [![Download for Claude.ai](https://img.shields.io/badge/Claude.ai%20%2F%20Cowork-download%20.zip-D97757?style=for-the-badge&logo=anthropic&logoColor=white)](https://github.com/frankxai/awesome-motion-design-agent-skills/releases)\n\n<!-- fleet:install-badges:end -->\n\n> Five installable `SKILL.md` workflows and a curated catalog of GSAP, Motion, Remotion, Rive, Lottie, and 3D tools for AI coding agents in Claude Code, Codex, Cursor, and Copilot.\n\nEvery entry links to its primary source and carries a dated pulse. Companion FrankX lists sit at the end, never in front.\n\n**Doctrine:** static hierarchy first. Animate only to clarify state or narrative. Design the reduced-motion path — don't just disable it. Verify on real devices.\n\n<!-- fleet:install:start -->\n\n## Install\n\nFive skills ship in [`skills/`](skills) as open-standard `SKILL.md` folders, verified on fresh checkouts for **Claude Code** and **Codex**.\n\n| Surface                                                                                           | Verified install command                                                                                                                                              | Target path                                    |\n| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |\n| **Claude Code** (project-local, all 5 skills)                                                     | `npx --yes skills add frankxai/awesome-motion-design-agent-skills -a claude-code -y`                                                                                  | `./.claude/skills/<name>/SKILL.md`             |\n| **Claude Code** plugin (auto-updating)                                                            | `/plugin marketplace add frankxai/awesome-motion-design-agent-skills` then `/plugin install motion-design-studio@frankx-motion`                                       | Claude Code plugin cache                       |\n| **Codex** (project-local, all 5 skills)                                                           | `npx --yes skills add frankxai/awesome-motion-design-agent-skills -a codex -y`                                                                                        | `./.agents/skills/<name>/SKILL.md`             |\n| **One skill** (`claude-code`, `codex`, `cursor`, `github-copilot`, `gemini-cli`; `-g` for global) | `npx --yes skills add frankxai/awesome-motion-design-agent-skills --skill web-motion-auditor -a claude-code -y`                                                       | `./.claude/skills/web-motion-auditor/SKILL.md` |\n| **Claude.ai · Claud"
+  },
+  {
+    "repo": "freshtechbro/claudedesignskills",
+    "stars": 1510,
+    "skills": [
+      ".claude/skills/aframe-webxr",
+      ".claude/skills/animated-component-libraries",
+      ".claude/skills/animejs",
+      ".claude/skills/babylonjs-engine",
+      ".claude/skills/barba-js",
+      ".claude/skills/blender-web-pipeline",
+      ".claude/skills/gsap-scrolltrigger",
+      ".claude/skills/lightweight-3d-effects",
+      ".claude/skills/locomotive-scroll",
+      ".claude/skills/lottie-animations",
+      ".claude/skills/modern-web-design",
+      ".claude/skills/motion-framer",
+      ".claude/skills/pixijs-2d",
+      ".claude/skills/playcanvas-engine",
+      ".claude/skills/react-spring-physics",
+      ".claude/skills/react-three-fiber",
+      ".claude/skills/rive-interactive",
+      ".claude/skills/scroll-reveal-libraries",
+      ".claude/skills/skill-creator",
+      ".claude/skills/spline-interactive",
+      ".claude/skills/substance-3d-texturing",
+      ".claude/skills/threejs-webgl",
+      ".claude/skills/web3d-integration-patterns",
+      ".factory/skills/aframe-webxr",
+      ".factory/skills/animated-component-libraries",
+      ".factory/skills/animejs",
+      ".factory/skills/babylonjs-engine",
+      ".factory/skills/barba-js",
+      ".factory/skills/blender-web-pipeline",
+      ".factory/skills/gsap-scrolltrigger",
+      ".factory/skills/lightweight-3d-effects",
+      ".factory/skills/locomotive-scroll",
+      ".factory/skills/lottie-animations",
+      ".factory/skills/modern-web-design",
+      ".factory/skills/motion-framer",
+      ".factory/skills/pixijs-2d",
+      ".factory/skills/playcanvas-engine",
+      ".factory/skills/react-spring-physics",
+      ".factory/skills/react-three-fiber",
+      ".factory/skills/rive-interactive"
+    ],
+    "skillCount": 90,
+    "counts": {
+      "total": 1627,
+      "markdown": 584,
+      "examples": 64,
+      "code": 352,
+      "assets": 0
+    },
+    "readme": "# Claude Design Skillstack\n\n**Professional design agency skillstack for 3D/WebGL, animation, and modern web development**\n\nClaude Code plugin marketplace providing comprehensive coverage of modern web technologies including Three.js, GSAP, React Three Fiber, Framer Motion, Babylon.js, and more.\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n[![Plugins: 27](https://img.shields.io/badge/Plugins-27-blue.svg)](#available-plugins)\n[![Skills: 22](https://img.shields.io/badge/Skills-22-green.svg)](#available-skills)\n[![Status: Production](https://img.shields.io/badge/Status-Production-brightgreen.svg)](#status)\n\n## 🚀 Quick Start (Plugin Marketplace)\n\n**New**: Install skills as plugins directly from this marketplace!\n\n```bash\n# Add marketplace to Claude Code\n/plugin marketplace add freshtechbro/claudedesignskills\n\n# Install individual plugins\n/plugin install threejs-webgl\n/plugin install gsap-scrolltrigger\n/plugin install react-three-fiber\n\n# Or install complete bundles\n/plugin install core-3d-animation        # 5 skills: Three.js, GSAP, R3F, Motion, Babylon\n/plugin install extended-3d-scroll       # 6 skills: A-Frame, Vanta, PlayCanvas, PixiJS, Locomotive, Barba\n/plugin install animation-components     # 5 skills: React Spring, Magic UI, AOS, Anime.js, Lottie\n/plugin install authoring-motion         # 4 skills: Blender, Spline, Rive, Substance 3D\n/plugin install meta-skills             # 2 skills: Integration patterns, Modern design\n```\n\n**Each plugin includes**:\n- ✅ Complete skill content with SKILL.md\n- ✅ 1-3 slash commands for quick actions\n- ✅ 1-2 specialized agents for domain expertise\n- ✅ Scripts, references, and asset templates\n\n📚 **[View complete marketplace documentation →](MARKETPLACE.md)**\n\n## Overview\n\n**27 plugins (22 individual + 5 bundles)** extending Claude Code with specialized knowledge for cutting-edge web technologies.\n\n**Key Features**:\n- 🏪 Plugin marketplace with 27 ready-to-install plugins\n- ✅ 22 individual skills + 5 category bundles\n- 🔧 50+ slash commands for instant boilerplate generation\n- 🤖 27+ specialized agents for domain expertise\n- 📚 Comprehensive patterns, examples, and integration guides\n- 🚀 Auto-activates when Claude detects relevant tasks\n\n## What are Claude Skills?\n\nModular packages that teach Claude specific technologies. Each contains:\n- **SKILL.md** - Instructions and patterns\n- **references/** - API docs and guides\n- **scripts/** - Automation utilities\n- **assets/** - Templates and examples\n\nProgressive disclosure: Claude loads only what's needed per task.\n\n## Available Plugins\n\n### Individual Plugins (22)\n\nAll plugins include slash commands and specialized agents. [Full details →](MARKETPLACE.md)\n\n### Category Bundles (5)\n\n- **core-3d-animation** - Three.js, GSAP, R3F, Motion, Babylon.js (5 skills, 9 commands, 6 agents)\n- **extended-3d-scroll** - A-Frame, Vanta, PlayCanvas, PixiJS, Locomotive, Barba (6 skills, 12 commands, 7 agents)\n- **animation-components** - React Spring, Magic UI, AOS, Anime.js, Lottie (5 skills, 10 commands, 6 agents)\n- **authoring-motion** - Blender, Spline, Rive, Substance 3D (4 skills, 10 commands, 5 agents)\n- **meta-skills** - Integration patterns, Modern design (2 skills, 4 commands, 3 agents)\n\n## Available Skills\n\n### Core 3D & Animation (5)\n**threejs-webgl** • **gsap-scrolltrigger** • **react-three-fiber** • **motion-framer** • **babylonjs-engine**\n\n### Extended 3D & Scroll (6)\n**aframe-webxr** • **lightweight-3d-effects** • **playcanvas-engine** • **pixijs-2d** • **locomotive-scroll** • **barba-js**\n\n### Animation & Components (5)\n**react-spring-physics** • **animated-component-libraries** • **scroll-reveal-libraries** • **animejs** • **lottie-animations**\n\n### 3D Authoring & Motion (4)\n**blender-web-pipeline** • **spline-interactive** • **rive-interactive** • **substance-3d-texturing**\n\n### Meta-Skills (2)\n**web3d-integration-patterns** • **modern-web-design**\n\n## Installation\n\n**Prerequisites**: Claude Code CLI or [claude."
+  },
+  {
+    "repo": "artemnovitckii/claude-animation-skills",
+    "stars": 2179,
+    "skills": [
+      "skills/breakdown",
+      "skills/dan-koe",
+      "skills/graph",
+      "skills/kurzgesagt",
+      "skills/low-poly",
+      "skills/map-route",
+      "skills/minecraft",
+      "skills/minimalistic-graphics",
+      "skills/stick-figure",
+      "skills/zach-3d-films",
+      "skills/zach-d-films"
+    ],
+    "skillCount": 11,
+    "counts": {
+      "total": 112,
+      "markdown": 12,
+      "examples": 0,
+      "code": 40,
+      "assets": 2
+    },
+    "readme": "# Claude animation skills\n\nSkills for Claude Code that make animations for reels, with no footage needed. You type `/map-route home to the gym, 2.8 km` and Claude writes the spec, renders the animation on your own computer and checks it against Instagram's safe area.\n\n![The six skills, one frame each](docs/skills.jpg)\n\n| Skill | What it makes | Try it with |\n|---|---|---|\n| `/zach-d-films` | **A 3D cartoon \"what if\" explainer.** Cartoon people, props and effects built in three.js, slow-motion impacts, a red force ripple and captions timed to your voiceover. Comes with a finished 29 s example to build from. | `Could ancient armour stop an arrow?` |\n| `/stick-figure` | **A stick-figure explainer reel.** A bright cartoon world, stick people with big faces, whip transitions, 1 to 2 word captions, and music and sound effects made in code. Comes with a finished 37 s example. | `Why did pirates wear eye patches?` |\n| `/minimalistic-graphics` | **Black-and-white line art.** Hairline steps rise, one white dot hops up them and gets an orbit at the top, with one quiet line of text. | `Every step feels small until you look back` |\n| `/map-route` | **A 3D map route.** A white city, a route that draws itself while the camera follows, a pin drop, an ETA that counts down and a destination card. | `Home to the gym, 2.8 km` |\n| `/breakdown` | **A 3D exploded view.** A phone comes apart layer by layer, and every part gets a leader line and a label. | `My phone, every part labelled` |\n| `/graph` | **A minimal line graph.** A smooth line draws itself, and one big number counts up with its tip. Black on white, or white on black. | `0 to 100K followers in 9 months` |\n\nSee them moving: **[novitckii.com/resources/animation-skills](https://novitckii.com/resources/animation-skills/)**\n\n### 5 animation styles (new)\n\n![The five styles, one frame each: low-poly, minecraft, zach-3d-films, kurzgesagt, dan-koe](docs/five-styles.jpg)\n\n| Skill | What it makes | Try it with |\n|---|---|---|\n| `/low-poly` | **PS1-era low-poly 3D.** Chunky pixels, wobbly vertices, dithering and small yellow captions. The built-in scene: a dog waits on a station platform, a train comes and goes, and he is still there in the snow. | `The dog who waited at the station for 10 years` |\n| `/minecraft` | **A blocky voxel build.** A cottage builds itself block by block on a grassy hill, the chimney slams in and the windows light up. Every texture is drawn in code. | `Build a tiny cottage block by block` |\n| `/zach-3d-films` | **The 3D cartoon explainer.** The same engine as `/zach-d-films`, under the name from the reel. | `Could ancient armour stop an arrow?` |\n| `/kurzgesagt` | **Flat-vector space.** Glowing planets with a dark crescent, twinkling stars and bright label tags. The built-in scene stacks every planet, to scale, between Earth and the Moon. | `Do all the planets fit between Earth and the Moon?` |\n| `/dan-koe` | **Black-and-white line art.** One dot grows into a hairline tree that splits in two at every step, and the tips light up. | `One choice, then the next` |\n\nSee them moving: **[novitckii.com/resources/animation-styles](https://novitckii.com/resources/animation-styles/)**\n\n## Install\n\nYou need macOS or Linux with **ffmpeg**, **Node.js 18+** and **Python 3.9+**.\n\nOn **Windows**, `/zach-d-films` has its own PowerShell setup (`kit\\setup.ps1`, see the \"On Windows\" section of its `SKILL.md`), and the quick skills have been run from Git Bash. The rest is only tested on macOS and Linux.\n\n```bash\nbrew install ffmpeg node        # if you don't have them\ngit clone https://github.com/artemnovitckii/claude-animation-skills.git ~/claude-animation-skills\ncd ~/claude-animation-skills && ./install.sh\n```\n\n`install.sh` links every skill into `~/.claude/skills/` (so they show up as `/graph`, `/map-route` and so on) and runs the one-time setup. The setup installs three.js and Playwright into `kit/node_modules`, fetches GSAP and warms up HyperFrames.\n\n`/stick-figure` and `/zach-d-films` also "
+  }
+]

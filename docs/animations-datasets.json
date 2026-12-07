@@ -1,0 +1,97 @@
+[
+  {
+    "id": "OmniLottie/MMLottie-2M",
+    "downloads": 798,
+    "likes": 33,
+    "lastModified": "2026-03-07",
+    "license": "cc-by-nc-sa-4.0",
+    "sizeCategory": "—",
+    "tags": [
+      "language:en",
+      "license:cc-by-nc-sa-4.0",
+      "size_categories:1M<n<10M",
+      "format:parquet",
+      "modality:image",
+      "modality:text",
+      "library:datasets",
+      "library:dask"
+    ],
+    "description": "\n\t\n\t\t\n\t\n\t\n\t\tMMLottie-2M Dataset\n\t\n\nThe first large-scale Lottie animation dataset for multi-modal vector animation generation, containing ~2M samples with diver"
+  },
+  {
+    "id": "LottieGPT/LottieAnimation-660K",
+    "downloads": 2775,
+    "likes": 6,
+    "lastModified": "2026-06-04",
+    "license": "cc-by-nc-sa-4.0",
+    "sizeCategory": "—",
+    "tags": [
+      "language:en",
+      "license:cc-by-nc-sa-4.0",
+      "size_categories:100K<n<1M",
+      "arxiv:2604.11792",
+      "region:us",
+      "lottie",
+      "animation",
+      "vector-graphics"
+    ],
+    "description": "LottieAnimation-660K"
+  },
+  {
+    "id": "LottieGPT/LottieSVG-10M",
+    "downloads": 2683,
+    "likes": 9,
+    "lastModified": "2026-06-04",
+    "license": "cc-by-nc-sa-4.0",
+    "sizeCategory": "—",
+    "tags": [
+      "language:en",
+      "license:cc-by-nc-sa-4.0",
+      "size_categories:1M<n<10M",
+      "arxiv:2604.11792",
+      "region:us",
+      "lottie",
+      "svg",
+      "vector-graphics"
+    ],
+    "description": "LottieSVG-10M"
+  },
+  {
+    "id": "OmniLottie/MMLottieBench",
+    "downloads": 145,
+    "likes": 15,
+    "lastModified": "2026-03-09",
+    "license": "cc-by-nc-sa-4.0",
+    "sizeCategory": "—",
+    "tags": [
+      "language:en",
+      "license:cc-by-nc-sa-4.0",
+      "size_categories:n<1K",
+      "format:parquet",
+      "modality:image",
+      "modality:text",
+      "library:datasets",
+      "library:pandas"
+    ],
+    "description": "\n\t\n\t\t\n\t\n\t\n\t\tDataset Description\n\t\n\nMMLottieBench is a comprehensive evaluation protocol for multi-modal vector animation generation. The lack of mature and stan"
+  },
+  {
+    "id": "pubacc/AniMINT",
+    "downloads": 1432,
+    "likes": 0,
+    "lastModified": "2026-05-01",
+    "license": "cc-by-nc-nd-4.0",
+    "sizeCategory": "—",
+    "tags": [
+      "task_categories:video-classification",
+      "task_categories:visual-question-answering",
+      "language:en",
+      "license:cc-by-nc-nd-4.0",
+      "size_categories:n<1K",
+      "modality:video",
+      "arxiv:2604.26148",
+      "region:us"
+    ],
+    "description": "AniMINT"
+  }
+]
