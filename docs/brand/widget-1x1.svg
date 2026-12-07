@@ -5,6 +5,9 @@
       <path d="M5.2 3.4h13.6v12.4l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.3-1V3.4Z"/>
       <path d="M9.1 10.4l1.9 1.9 4-4.2"/>
     </g>
-    <path d="M70 70h26a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H70a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z" fill="#111712" stroke="#111712" stroke-width="6"/>
-           <path d="M83 78v20M73 88h20" stroke="#63D6CB" stroke-width="5" stroke-linecap="round"/>
+    <!-- Плюс с тёмной обводкой: читается на марке и не выходит за плитку -->
+           <g stroke-linecap="round">
+             <path d="M88 78v20M78 88h20" stroke="#111712" stroke-width="9" fill="none"/>
+             <path d="M88 78v20M78 88h20" stroke="#63D6CB" stroke-width="4.5" fill="none"/>
+           </g>
   </svg>

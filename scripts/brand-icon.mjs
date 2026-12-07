@@ -55,8 +55,11 @@ function widgetSvg({ size = 112, badge = true } = {}) {
     </g>
     ${
       badge
-        ? `<path d="M70 70h26a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H70a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z" fill="${BASE}" stroke="${BASE}" stroke-width="6"/>
-           <path d="M83 78v20M73 88h20" stroke="${ACCENT}" stroke-width="5" stroke-linecap="round"/>`
+        ? `<!-- Плюс с тёмной обводкой: читается на марке и не выходит за плитку -->
+           <g stroke-linecap="round">
+             <path d="M88 78v20M78 88h20" stroke="${BASE}" stroke-width="9" fill="none"/>
+             <path d="M88 78v20M78 88h20" stroke="${ACCENT}" stroke-width="4.5" fill="none"/>
+           </g>`
         : ''
     }
   </svg>`

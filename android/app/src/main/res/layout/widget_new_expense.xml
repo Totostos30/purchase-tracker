@@ -17,10 +17,10 @@
 
     <!-- Плюс без кружка, поверх иконки -->
     <ImageView
-        android:layout_width="18dp"
-        android:layout_height="18dp"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
         android:layout_gravity="bottom|end"
-        android:layout_margin="4dp"
+        android:layout_margin="8dp"
         android:src="@drawable/ic_widget_plus"
         android:contentDescription="@string/widget_new_expense_action" />
 </FrameLayout>
