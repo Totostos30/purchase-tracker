@@ -10,7 +10,7 @@
     android:maxResizeHeight="40dp"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_new_expense"
-    android:previewLayout="@layout/widget_new_expense"
+    android:previewLayout="@layout/widget_new_expense_preview"
     android:previewImage="@drawable/ic_widget_preview"
     android:description="@string/widget_new_expense_description"
     android:resizeMode="none"
