@@ -1,4 +1,4 @@
-/** Провайдеры распознавания: пользователь добавляет свой endpoint и ключ. */
+/** Провайдер распознавания: один, свой endpoint и ключ. */
 
 export type EndpointType = 'openai' | 'anthropic'
 
@@ -19,8 +19,7 @@ export interface Provider {
   createdAt: number
 }
 
-const LIST_KEY = 'pt.providers'
-const ACTIVE_KEY = 'pt.activeProvider'
+const KEY = 'pt.provider'
 
 /** Рекомендуемые значения — можно заменить при добавлении */
 export const RECOMMENDED = {
@@ -34,43 +33,25 @@ export const ENDPOINT_TYPES: { value: EndpointType; label: string; hint: string 
   { value: 'anthropic', label: 'Anthropic', hint: 'POST /messages, заголовок Authorization: Bearer' },
 ]
 
-function readList(): Provider[] {
-  try {
-    const raw = localStorage.getItem(LIST_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is Provider => Boolean(item) && typeof (item as Provider).id === 'string')
-  } catch {
-    return []
-  }
-}
-
-function writeList(list: Provider[]): void {
-  localStorage.setItem(LIST_KEY, JSON.stringify(list))
-}
-
-export function listProviders(): Provider[] {
-  return readList()
-}
-
-export function providerById(id: string): Provider | null {
-  return readList().find((provider) => provider.id === id) ?? null
-}
-
-/** Активный провайдер: сохранённый выбор или первый добавленный */
+/** Единственный подключённый провайдер или null */
 export function activeProvider(): Provider | null {
-  const id = localStorage.getItem(ACTIVE_KEY)
-  if (id) {
-    const found = providerById(id)
-    if (found) return found
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Provider
+    if (!parsed || typeof parsed.id !== 'string' || !parsed.baseUrl) return null
+    return parsed
+  } catch {
+    return null
   }
-  return readList()[0] ?? null
 }
 
-export function setActiveProvider(id: string | null): void {
-  if (id) localStorage.setItem(ACTIVE_KEY, id)
-  else localStorage.removeItem(ACTIVE_KEY)
+export function hasProvider(): boolean {
+  return Boolean(activeProvider()?.apiKey)
+}
+
+export function clearProvider(): void {
+  localStorage.removeItem(KEY)
 }
 
 export interface ProviderDraft {
@@ -91,14 +72,21 @@ export function emptyDraft(): ProviderDraft {
   }
 }
 
-/** Проверяем поля и нормализуем адрес */
-export function validateDraft(draft: ProviderDraft, existingId?: string): string | null {
-  if (!draft.id.trim()) return 'Укажите ID провайдера'
-  const id = draft.id.trim()
-  if (!/^[\w.-]+$/.test(id)) return 'ID: только буквы, цифры, точка, дефис и подчёркивание'
+export function draftFrom(provider: Provider | null): ProviderDraft {
+  if (!provider) return emptyDraft()
+  return {
+    id: provider.id,
+    type: provider.type,
+    baseUrl: provider.baseUrl,
+    apiKey: provider.apiKey,
+    model: { ...provider.model },
+  }
+}
 
-  const duplicate = readList().find((provider) => provider.id === id)
-  if (duplicate && duplicate.id !== existingId) return `ID «${id}» уже занят`
+/** Проверяем поля и нормализуем адрес */
+export function validateDraft(draft: ProviderDraft): string | null {
+  if (!draft.id.trim()) return 'Укажите ID провайдера'
+  if (!/^[\w.-]+$/.test(draft.id.trim())) return 'ID: только буквы, цифры, точка, дефис и подчёркивание'
 
   let url: URL
   try {
@@ -120,7 +108,7 @@ export function validateDraft(draft: ProviderDraft, existingId?: string): string
   return null
 }
 
-/** Сохранить (добавить или обновить) и сделать активным */
+/** Сохранить провайдера (он же становится активным, потому что он один) */
 export function saveProvider(draft: ProviderDraft): Provider {
   const provider: Provider = {
     id: draft.id.trim(),
@@ -136,17 +124,6 @@ export function saveProvider(draft: ProviderDraft): Provider {
     createdAt: Date.now(),
   }
 
-  const list = readList()
-  const index = list.findIndex((item) => item.id === provider.id)
-  if (index >= 0) list[index] = provider
-  else list.push(provider)
-
-  writeList(list)
-  setActiveProvider(provider.id)
+  localStorage.setItem(KEY, JSON.stringify(provider))
   return provider
-}
-
-export function removeProvider(id: string): void {
-  writeList(readList().filter((provider) => provider.id !== id))
-  if (localStorage.getItem(ACTIVE_KEY) === id) setActiveProvider(null)
 }

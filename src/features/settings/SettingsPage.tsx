@@ -15,7 +15,7 @@ import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { Icon } from '@/ui/Icon'
 import { ProviderSheet } from '@/features/providers/ProviderSheet'
-import { activeProvider } from '@/lib/providers'
+import { activeProvider, clearProvider } from '@/lib/providers'
 import { toast } from '@/ui/toastStore'
 
 const THEMES: { value: ThemeMode; label: string }[] = [
@@ -165,13 +165,6 @@ export function SettingsPage() {
                 >
                   Изменить
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setProviderSheetOpen(true)}
-                  className="min-h-11 rounded-full px-3 text-[14px] text-ink-muted"
-                >
-                  Другой провайдер
-                </button>
               </div>
             </>
           ) : (
@@ -289,6 +282,10 @@ export function SettingsPage() {
         onClose={() => setProviderSheetOpen(false)}
         provider={active}
         onSaved={(saved) => setActive(saved)}
+        onRemoved={() => {
+          clearProvider()
+          setActive(null)
+        }}
       />
 
       <section className="mt-6 text-center">

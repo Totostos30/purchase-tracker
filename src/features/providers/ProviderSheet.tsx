@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
-import { checkProviderKey, ProviderError } from '@/features/providers/check'
+import { checkProviderKey, fetchModels, ProviderError } from '@/features/providers/check'
 import {
-  emptyDraft,
+  draftFrom,
   ENDPOINT_TYPES,
   RECOMMENDED,
   saveProvider,
@@ -15,33 +15,37 @@ import {
 interface ProviderSheetProps {
   open: boolean
   onClose: () => void
-  /** Если передан — редактируем существующего провайдера */
-  provider?: Provider | null
-  onSaved?: (provider: Provider) => void
+  provider: Provider | null
+  onSaved: (provider: Provider) => void
+  onRemoved?: () => void
 }
 
 const INPUT =
   'mt-1 min-h-11 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 text-[15px] outline-none focus:border-accent'
 
 /**
- * Форма добавления провайдера распознавания чеков.
- * Ключ ходит с заголовком Authorization: Bearer — как договорились.
+ * Форма провайдера распознавания чеков (он один).
+ * Ключ ходит с заголовком Authorization: Bearer.
+ * Список моделей подтягиваем по ключу и показываем выпадающим списком.
  */
-export function ProviderSheet({ open, onClose, provider = null, onSaved }: ProviderSheetProps) {
-  const [draft, setDraft] = useState<ProviderDraft>(() =>
-    provider
-      ? {
-          id: provider.id,
-          type: provider.type,
-          baseUrl: provider.baseUrl,
-          apiKey: provider.apiKey,
-          model: { ...provider.model },
-        }
-      : emptyDraft(),
-  )
+export function ProviderSheet({ open, onClose, provider, onSaved, onRemoved }: ProviderSheetProps) {
+  const [draft, setDraft] = useState<ProviderDraft>(() => draftFrom(provider))
+  const [models, setModels] = useState<string[]>([])
+  const [loadingModels, setLoadingModels] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [checkNote, setCheckNote] = useState<string | null>(null)
+  const loadedFor = useRef<string>('')
+
+  // Каждое открытие — свежая форма от текущего провайдера
+  useEffect(() => {
+    if (!open) return
+    setDraft(draftFrom(provider))
+    setModels([])
+    setError(null)
+    setCheckNote(null)
+    loadedFor.current = ''
+  }, [open, provider])
 
   function patch(part: Partial<ProviderDraft>) {
     setDraft((current) => ({ ...current, ...part }))
@@ -51,12 +55,48 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
 
   function patchModel(part: Partial<ProviderDraft['model']>) {
     setDraft((current) => ({ ...current, model: { ...current.model, ...part } }))
-    setError(null)
-    setCheckNote(null)
+  }
+
+  /** Тихо подтягиваем список моделей: ключ и адрес заполнены — просим /models */
+  async function loadModels(force = false) {
+    const apiKey = draft.apiKey.trim()
+    const baseUrl = draft.baseUrl.trim().replace(/\/+$/, '')
+    if (!apiKey || !baseUrl.startsWith('http')) return
+    if (draft.type === 'anthropic') return
+    if (!force && loadedFor.current === `${baseUrl}|${apiKey}`) return
+
+    setLoadingModels(true)
+    try {
+      const list = await fetchModels({
+        id: draft.id.trim() || 'provider',
+        type: draft.type,
+        baseUrl,
+        apiKey,
+        model: { ...draft.model },
+        createdAt: 0,
+      })
+      loadedFor.current = `${baseUrl}|${apiKey}`
+      setModels(list)
+      if (list.length && !list.includes(draft.model.id)) {
+        const best =
+          list.find((id) => /nemotron/i.test(id) && /omni/i.test(id)) ??
+          list.find((id) => /nemotron/i.test(id)) ??
+          list.find((id) => /vision|omni/i.test(id)) ??
+          list[0]
+        patchModel({ id: best ?? '' })
+        setCheckNote(`Моделей по ключу: ${list.length} · выбрана ${best}`)
+      } else if (list.length) {
+        setCheckNote(`Моделей по ключу: ${list.length}`)
+      }
+    } catch (failure) {
+      setError(failure instanceof ProviderError ? failure.message : 'Не удалось получить список моделей')
+    } finally {
+      setLoadingModels(false)
+    }
   }
 
   async function check() {
-    const problem = validateDraft(draft, provider?.id)
+    const problem = validateDraft(draft)
     if (problem) {
       setError(problem)
       return
@@ -71,8 +111,9 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
         baseUrl: draft.baseUrl.trim().replace(/\/+$/, ''),
         apiKey: draft.apiKey.trim(),
         model: { ...draft.model },
-        createdAt: Date.now(),
+        createdAt: 0,
       })
+      if (result.models.length) setModels(result.models)
       if (result.modelId && !draft.model.id.trim()) patchModel({ id: result.modelId })
       setCheckNote(
         result.models.length
@@ -87,23 +128,26 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
   }
 
   function save() {
-    const problem = validateDraft(draft, provider?.id)
+    const problem = validateDraft(draft)
     if (problem) {
       setError(problem)
       return
     }
     const saved = saveProvider(draft)
     toast.show(`Провайдер «${saved.id}» подключён`)
-    onSaved?.(saved)
+    onSaved(saved)
     onClose()
   }
 
+  const isOpenAI = draft.type === 'openai'
+  const showSelect = isOpenAI && models.length > 0
+
   return (
-    <Sheet open={open} onClose={onClose} title={provider ? 'Провайдер' : 'Другой провайдер'} size="full">
+    <Sheet open={open} onClose={onClose} title="Провайдер" size="full">
       <div className="pb-4">
         <p className="rounded-[var(--r-sm)] bg-surface-2 px-3 py-2.5 text-[13px] leading-[1.45] text-ink-muted">
-          Ключ отправляется в заголовке <span className="text-ink">Authorization: Bearer</span>. Модель должна
-          поддерживать изображения — иначе чек не распознать.
+          Ключ отправляется в заголовке <span className="text-ink">Authorization: Bearer</span>. Модель
+          обязательно должна поддерживать изображения — иначе чек не распознать.
         </p>
 
         <label className="mt-4 block">
@@ -144,6 +188,7 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
           <input
             value={draft.baseUrl}
             onChange={(event) => patch({ baseUrl: event.target.value })}
+            onBlur={() => void loadModels()}
             placeholder="https://api.example.com/v1"
             spellCheck={false}
             autoComplete="off"
@@ -157,6 +202,7 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
           <input
             value={draft.apiKey}
             onChange={(event) => patch({ apiKey: event.target.value })}
+            onBlur={() => void loadModels()}
             placeholder="sk-..."
             spellCheck={false}
             autoComplete="off"
@@ -167,16 +213,41 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
         <p className="mt-5 text-[13px] font-medium text-ink">Модель</p>
 
         <label className="mt-2 block">
-          <span className="text-[13px] text-ink-muted">ID модели (можно оставить пустым)</span>
-          <input
-            value={draft.model.id}
-            onChange={(event) => patchModel({ id: event.target.value })}
-            placeholder="подберём при проверке ключа"
-            spellCheck={false}
-            autoComplete="off"
-            className={INPUT}
-          />
+          <span className="text-[13px] text-ink-muted">
+            ID модели{loadingModels ? ' · загружаем список…' : ''}
+          </span>
+          {showSelect ? (
+            <select
+              value={draft.model.id}
+              onChange={(event) => {
+                patchModel({ id: event.target.value })
+                setCheckNote(null)
+              }}
+              className={INPUT}
+            >
+              <option value="">подобрать автоматически</option>
+              {models.map((id) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              value={draft.model.id}
+              onChange={(event) => patchModel({ id: event.target.value })}
+              placeholder="нажмите «Проверить ключ» — подставим из списка"
+              spellCheck={false}
+              autoComplete="off"
+              className={INPUT}
+            />
+          )}
         </label>
+        {!showSelect && isOpenAI && (
+          <p className="mt-1 text-[12.5px] leading-[1.4] text-ink-faint">
+            Список моделей появится здесь после проверки ключа.
+          </p>
+        )}
 
         <div className="mt-3 grid grid-cols-3 gap-2">
           <label className="block">
@@ -216,11 +287,6 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
           {RECOMMENDED.maxOutputTokens.toLocaleString('ru-RU')} выходных токенов. Значения можно заменить.
         </p>
 
-        <p className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2.5 text-[13px] leading-[1.45] text-warning">
-          Важно: модель обязательно должна поддерживать изображения (vision). Без этого чек не
-          распознать, даже если ключ верный.
-        </p>
-
         {error && (
           <p className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-danger">
             {error}
@@ -249,6 +315,20 @@ export function ProviderSheet({ open, onClose, provider = null, onSaved }: Provi
             Сохранить
           </button>
         </div>
+
+        {provider && onRemoved && (
+          <button
+            type="button"
+            onClick={() => {
+              onRemoved()
+              onClose()
+              toast.show('Провайдер удалён')
+            }}
+            className="mt-2 min-h-11 w-full rounded-full px-4 text-[14px] text-danger"
+          >
+            Удалить провайдера
+          </button>
+        )}
       </div>
     </Sheet>
   )

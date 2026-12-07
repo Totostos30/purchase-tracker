@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   activeProvider,
+  clearProvider,
+  draftFrom,
   emptyDraft,
-  listProviders,
   RECOMMENDED,
-  removeProvider,
   saveProvider,
-  setActiveProvider,
   validateDraft,
   type ProviderDraft,
 } from '@/lib/providers'
@@ -50,7 +49,7 @@ function draft(overrides: Partial<ProviderDraft> = {}): ProviderDraft {
   }
 }
 
-describe('провайдеры распознавания', () => {
+describe('провайдер распознавания (один)', () => {
   beforeEach(() => {
     Object.defineProperty(globalThis, 'localStorage', {
       value: new MemoryStorage(),
@@ -77,16 +76,10 @@ describe('провайдеры распознавания', () => {
     expect(validateDraft(draft({ model: { ...emptyDraft().model, contextTokens: 0 } }))).toMatch(/контекст/)
   })
 
-  it('не пропускает занятый ID', () => {
-    saveProvider(draft())
-    expect(validateDraft(draft())).toMatch(/уже занят/)
-  })
-
-  it('сохраняет провайдера и делает его активным', () => {
+  it('сохраняет единственного провайдера', () => {
     const provider = saveProvider(draft({ type: 'anthropic', model: { ...emptyDraft().model, id: 'claude-3' } }))
     expect(provider.id).toBe('anymodel')
     expect(provider.type).toBe('anthropic')
-    expect(listProviders()).toHaveLength(1)
     expect(activeProvider()?.id).toBe('anymodel')
   })
 
@@ -95,24 +88,28 @@ describe('провайдеры распознавания', () => {
     expect(provider.baseUrl).toBe('https://example.com/v1')
   })
 
-  it('обновляет существующего провайдера, а не дублирует', () => {
+  it('повторное сохранение перезаписывает, а не добавляет второго', () => {
     saveProvider(draft())
     saveProvider(draft({ apiKey: 'sk-new' }))
-    expect(listProviders()).toHaveLength(1)
-    expect(listProviders()[0]?.apiKey).toBe('sk-new')
+    expect(activeProvider()?.apiKey).toBe('sk-new')
+    expect(JSON.parse(localStorage.getItem('pt.provider') ?? '{}').id).toBe('anymodel')
   })
 
-  it('после удаления активный провайдер пустой', () => {
+  it('удаление очищает провайдера', () => {
     saveProvider(draft())
-    removeProvider('anymodel')
-    expect(listProviders()).toHaveLength(0)
+    clearProvider()
     expect(activeProvider()).toBeNull()
   })
 
-  it('выбор активного сохраняется', () => {
-    saveProvider(draft({ id: 'first' }))
-    saveProvider(draft({ id: 'second' }))
-    setActiveProvider('first')
-    expect(activeProvider()?.id).toBe('first')
+  it('draftFrom восстанавливает форму из сохранённого', () => {
+    saveProvider(draft({ model: { ...emptyDraft().model, id: 'model-1' } }))
+    const restored = draftFrom(activeProvider())
+    expect(restored.id).toBe('anymodel')
+    expect(restored.model.id).toBe('model-1')
+  })
+
+  it('битые данные в хранилище не ломают приложение', () => {
+    localStorage.setItem('pt.provider', '{"id":123}')
+    expect(activeProvider()).toBeNull()
   })
 })
