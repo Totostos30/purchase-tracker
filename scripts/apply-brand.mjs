@@ -49,11 +49,11 @@ function widgetIconSvg(size) {
    * Чек стоит с равными отступами от левого и верхнего края и растянут почти
    * до плюса (он занимает правый нижний угол), поэтому клетка заполнена ровно.
    */
-  const margin = size * 0.14
+  const margin = size * 0.15
   const corner = size * 0.76
   const arm = size * 0.09
-  // Правая граница марки совпадает с краем плюса
-  const span = corner + arm - margin
+  // Чек заметно крупнее прежнего, но не упирается в плюс
+  const span = size * 0.52
   const scale = span / (MARK.right - MARK.left)
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">

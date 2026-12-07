@@ -51,10 +51,10 @@ function appIcon({ size = 512, tile = BASE, mark = ACCENT, radius = 22, padding 
 
 /** Виджет 1×1: иконка приложения + плюс поверх */
 function widgetSvg({ size = 112, badge = true } = {}) {
-  const margin = 112 * 0.14
+  const margin = 112 * 0.15
   const corner = 112 * 0.76
   const arm = 112 * 0.09
-  const span = corner + arm - margin
+  const span = 112 * 0.52
   const scale = span / 14 // 14 — ширина чека в сетке 24
 
   return `<svg viewBox="0 0 112 112" width="${size}" height="${size}">

@@ -40,7 +40,7 @@ for path in sorted(glob.glob("android/app/src/main/res/drawable-*/ic_widget_logo
     bottom = max(p[1] for p in mark)
 
     equal_margins = abs(left - top) <= 2
-    big_enough = (right - left) / w > 0.6
+    big_enough = 0.55 <= (right - left) / w <= 0.63
     ok = equal_margins and big_enough
     if not ok:
         failed += 1
