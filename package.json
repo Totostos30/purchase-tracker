@@ -1,7 +1,7 @@
 {
   "name": "purchase-tracker",
   "private": true,
-  "version": "1.1.1",
+  "version": "1.1.2",
   "type": "module",
   "description": "Личный трекер покупок и денег: чеки, категории, группы, накопления, долги, статистика",
   "scripts": {
@@ -28,7 +28,8 @@
     "apk:debug": "node scripts/build-apk.mjs --debug",
     "photo:pipeline": "node scripts/photo-pipeline-demo.mjs",
     "photo:one": "node scripts/photo-pipeline-one.mjs",
-    "photo:debug": "node scripts/photo-crop-debug.mjs"
+    "photo:debug": "node scripts/photo-crop-debug.mjs",
+    "photo:otsu": "node scripts/photo-otsu-probe.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

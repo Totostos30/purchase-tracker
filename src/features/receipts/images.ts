@@ -86,7 +86,8 @@ function analyzeBitmap(
   options: PrepareOptions = {},
 ): { box: { x: number; y: number; w: number; h: number } | null; skew: number; scene: Scene | null } {
   const scene = analyzeScene(bitmap)
-  const box = scene ? detectContentBox(scene) : null
+  // Сначала проекции по Otsu (как в сканерах), затем — резервный метод по контрасту с рамкой
+  const box = scene ? (detectPaperBox(scene) ?? detectByBackgroundContrast(scene)) : null
   const skew = options.deskew !== false && scene ? estimateSkew(scene, box) : 0
   return { box, skew, scene }
 }
@@ -176,11 +177,127 @@ function analyzeScene(bitmap: ImageBitmap): Scene | null {
 }
 
 /**
+ * Otsu-порог для «бумага / фон». Классический шаг сканеров документов:
+ * бумага занимает отдельный яркостный класс, и порог между классами устойчив
+ * даже на пёстром фоне, где сравнение со средней яркостью не работает.
+ */
+function otsuThreshold(gray: Uint8Array): number {
+  const hist = new Uint32Array(256)
+  for (let i = 0; i < gray.length; i++) {
+    const value = gray[i]!
+    hist[value] = (hist[value] ?? 0) + 1
+  }
+
+  const total = gray.length
+  let sumAll = 0
+  for (let v = 0; v < 256; v++) sumAll += v * hist[v]!
+
+  let sumB = 0
+  let weightB = 0
+  let best = 0
+  let bestVariance = -1
+
+  for (let v = 0; v < 256; v++) {
+    weightB += hist[v]!
+    if (weightB === 0) continue
+    const weightF = total - weightB
+    if (weightF === 0) break
+    sumB += v * hist[v]!
+    const meanB = sumB / weightB
+    const meanF = (sumAll - sumB) / weightF
+    const between = weightB * weightF * (meanB - meanF) * (meanB - meanF)
+    if (between > bestVariance) {
+      bestVariance = between
+      best = v
+    }
+  }
+
+  return best
+}
+
+/**
+ * Рамка бумаги по проекциям — так делают сканеры: берём класс «бумага» по Otsu
+ * и смотрим, где по строкам и столбцам его становится много. Работает, даже если
+ * чек упирается в края кадра: тогда обрезаем хотя бы лишний фон сверху/сбоку.
+ */
+function detectPaperBox(scene: Scene): { x: number; y: number; w: number; h: number } | null {
+  const { gray, w, h } = scene
+  const threshold = otsuThreshold(gray)
+
+  let bright = 0
+  for (let i = 0; i < gray.length; i++) if (gray[i]! > threshold) bright++
+  const brightShare = bright / gray.length
+
+  // Если классы разделились плохо (почти всё одинаково) — Otsu не помощник
+  if (brightShare < 0.08 || brightShare > 0.97) return null
+
+  // Бумага — более яркий класс (чек светлее стола в подавляющем большинстве случаев)
+  const isPaper = (index: number) => gray[index]! > threshold
+
+  const rowFill = new Float32Array(h)
+  const colFill = new Float32Array(w)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!isPaper(y * w + x)) continue
+      rowFill[y]!++
+      colFill[x]!++
+    }
+  }
+  for (let y = 0; y < h; y++) rowFill[y]! /= w
+  for (let x = 0; x < w; x++) colFill[x]! /= h
+
+  /** Самый длинный участок, где заполнение выше порога; допускаем короткие провалы */
+  const longestRun = (profile: Float32Array, minimum: number, gap = 3): { from: number; to: number } | null => {
+    let bestRun: { from: number; to: number } | null = null
+    let from = -1
+    let last = -1
+    for (let i = 0; i < profile.length; i++) {
+      if (profile[i]! >= minimum) {
+        if (from === -1) from = i
+        last = i
+      } else if (from !== -1 && i - last > gap) {
+        if (!bestRun || last - from > bestRun.to - bestRun.from) bestRun = { from, to: last }
+        from = -1
+      }
+    }
+    if (from !== -1 && (!bestRun || last - from > bestRun.to - bestRun.from)) bestRun = { from, to: last }
+    return bestRun
+  }
+
+  const rows = longestRun(rowFill, 0.35)
+  const cols = longestRun(colFill, 0.3)
+  if (!rows || !cols) return null
+
+  const margin = Math.round(Math.max(w, h) * 0.015)
+  const x0 = Math.max(0, cols.from - margin)
+  const y0 = Math.max(0, rows.from - margin)
+  const x1 = Math.min(w - 1, cols.to + margin)
+  const y1 = Math.min(h - 1, rows.to + margin)
+
+  const boxW = x1 - x0 + 1
+  const boxH = y1 - y0 + 1
+  const share = (boxW * boxH) / (w * h)
+
+  if (boxW < w * 0.15 || boxH < h * 0.15) return null
+  if (share > 0.98) return null
+  // Меньше 6% экономии — резать нечего, только рискуем отрезать текст
+  if (share > 0.94) return null
+
+  const inv = 1 / scene.k
+  return {
+    x: Math.round(x0 * inv),
+    y: Math.round(y0 * inv),
+    w: Math.round(boxW * inv),
+    h: Math.round(boxH * inv),
+  }
+}
+
+/**
  * Ищем прямоугольник чека: фон известен по рамке кадра, «содержимым» считаем всё,
  * что заметно отличается от него по яркости. Работает и для светлого чека на
  * тёмном столе, и наоборот. Если контраста нет — возвращаем null (без обрезки).
  */
-function detectContentBox(scene: Scene): { x: number; y: number; w: number; h: number } | null {
+function detectByBackgroundContrast(scene: Scene): { x: number; y: number; w: number; h: number } | null {
   const { gray, w, h, mean, threshold } = scene
   const rows = new Uint32Array(h)
   const cols = new Uint32Array(w)
