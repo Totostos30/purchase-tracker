@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="192" height="192" role="img" aria-labelledby="t d">
+  <title id="t">Сдача — Два треугольника</title>
+  <desc id="d">Геометрия: Два треугольника</desc>
+  <rect width="24" height="24" rx="5" fill="#111712"/>
+  <g transform="translate(0 0)" fill="none" stroke="#63D6CB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3l7 8H5l7-8Z"/><path d="M12 13l7 8H5l7-8Z"/>
+  </g>
+</svg>
