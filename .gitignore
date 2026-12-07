@@ -78,3 +78,6 @@ android/app/src/main/assets/public/
 
 # Скриншоты APK с телефона
 shots/apk-*.png
+
+# opencv.js для демо сканирования (12,7 МБ, не коммитим)
+public/vendor/
