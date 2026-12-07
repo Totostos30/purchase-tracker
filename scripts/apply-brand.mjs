@@ -108,13 +108,14 @@ for (const [density, size] of Object.entries(DENSITIES)) {
   // Адаптивная иконка: холст 108dp, марка в безопасной зоне 66% (72dp)
   const adaptive = Math.round((size / 48) * 108)
   const markOnly = Math.round(adaptive * 0.56)
+  const scale = markOnly / 24
+  // Центр сетки 24 (точка 12,12) должен попасть в центр холста
+  const center = adaptive / 2
   const fg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${adaptive} ${adaptive}" width="${adaptive}" height="${adaptive}">
-    <g transform="translate(${(adaptive - markOnly) / 2} ${(adaptive - markOnly) / 2}) fill="none"
-       stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <g transform="scale(${markOnly / 24}) translate(${DX} ${DY})">
-        <path d="${RECEIPT}"/>
-        <path d="${CHECK}"/>
-      </g>
+    <g transform="translate(${center} ${center}) scale(${scale}) translate(-12 -12) translate(${DX} ${DY})"
+       fill="none" stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="${RECEIPT}"/>
+      <path d="${CHECK}"/>
     </g>
   </svg>`
   await render(fg, path.join(dir, 'ic_launcher_foreground.png'), adaptive, adaptive, true)
