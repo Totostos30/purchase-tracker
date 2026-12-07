@@ -34,6 +34,9 @@ const PHOTO_SIDE = 1600
 const RECOGNITION_SIDE = 2000
 /** Сторона уменьшенной копии для анализа контраста и наклона */
 const ANALYSIS_SIDE = 900
+/** Границы порога «содержимое»: снизу шум фона, сверху — реалистичный контраст чека */
+const THRESHOLD_MIN = 14
+const THRESHOLD_MAX = 64
 const JPEG_QUALITY = 0.85
 
 export async function prepareImage(file: Blob, maxSide = PHOTO_SIDE): Promise<PreparedImage> {
@@ -161,7 +164,15 @@ function analyzeScene(bitmap: ImageBitmap): Scene | null {
   const mean = sum / count
   const std = Math.sqrt(Math.max(0, sumSq / count - mean * mean))
 
-  return { gray, w, h, k, mean, threshold: Math.max(14, std * 2.2) }
+  /*
+   * Порог «это содержимое». Снизу ограничен шумом, сверху — потолком: на пёстром
+   * фоне (дерево, ткань, блики) std доходит до 50–60 и 2.2σ превосходит контраст
+   * самого чека — тогда обрезка молча не срабатывает. Потолок держим ниже
+   * типичного контраста бумаги и печати.
+   */
+  const threshold = Math.min(THRESHOLD_MAX, Math.max(THRESHOLD_MIN, std * 2.2))
+
+  return { gray, w, h, k, mean, threshold }
 }
 
 /**
