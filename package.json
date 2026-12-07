@@ -25,7 +25,8 @@
     "android:version": "node scripts/set-android-version.mjs",
     "apk": "node scripts/build-apk.mjs",
     "bump": "node scripts/bump-version.mjs",
-    "apk:debug": "node scripts/build-apk.mjs --debug"
+    "apk:debug": "node scripts/build-apk.mjs --debug",
+    "e2e:widget": "node scripts/e2e-widget.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
