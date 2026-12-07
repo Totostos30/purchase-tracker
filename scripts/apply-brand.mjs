@@ -45,15 +45,20 @@ function appIconSvg(size, { tile = BASE, mark = ACCENT, radius = 22, padding = 0
 
 /** Иконка для виджета: плитка на всю клетку, марка крупнее */
 function widgetIconSvg(size) {
-  // Плитка как у иконки + плюс в правом нижнем углу
-  const inner = size * (1 - 0.19 * 2)
-  const offset = (size - inner) / 2
+  /*
+   * Чек стоит с равными отступами от левого и верхнего края и растянут почти
+   * до плюса (он занимает правый нижний угол), поэтому клетка заполнена ровно.
+   */
+  const margin = size * 0.14
   const corner = size * 0.76
   const arm = size * 0.09
+  // Правая граница марки совпадает с краем плюса
+  const span = corner + arm - margin
+  const scale = span / (MARK.right - MARK.left)
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
     <rect width="${size}" height="${size}" rx="${Math.round((size * 22) / 100)}" fill="${BASE}"/>
-    <g transform="translate(${offset} ${offset}) scale(${inner / 24}) translate(${DX} ${DY})"
+    <g transform="translate(${margin} ${margin}) scale(${scale}) translate(${-MARK.left} ${-MARK.top})"
        fill="none" stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="${RECEIPT}"/>
       <path d="${CHECK}"/>

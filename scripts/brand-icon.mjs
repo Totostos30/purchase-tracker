@@ -51,19 +51,26 @@ function appIcon({ size = 512, tile = BASE, mark = ACCENT, radius = 22, padding 
 
 /** Виджет 1×1: иконка приложения + плюс поверх */
 function widgetSvg({ size = 112, badge = true } = {}) {
+  const margin = 112 * 0.14
+  const corner = 112 * 0.76
+  const arm = 112 * 0.09
+  const span = corner + arm - margin
+  const scale = span / 14 // 14 — ширина чека в сетке 24
+
   return `<svg viewBox="0 0 112 112" width="${size}" height="${size}">
     <rect width="112" height="112" rx="26" fill="${BASE}"/>
-    <g transform="translate(14 12) scale(3.5)" fill="none" stroke="${ACCENT}"
-       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(${margin} ${margin}) scale(${scale}) translate(-5 -3.5)" fill="none"
+       stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="${RECEIPT}"/>
       <path d="${CHECK}"/>
     </g>
     ${
       badge
-        ? `<!-- Плюс с тёмной обводкой: читается на марке и не выходит за плитку -->
-           <g stroke-linecap="round">
-             <path d="M88 78v20M78 88h20" stroke="${BASE}" stroke-width="9" fill="none"/>
-             <path d="M88 78v20M78 88h20" stroke="${ACCENT}" stroke-width="4.5" fill="none"/>
+        ? `<g stroke-linecap="round">
+             <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
+                   stroke="${BASE}" stroke-width="${arm * 0.95}" fill="none"/>
+             <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
+                   stroke="${ACCENT}" stroke-width="${arm * 0.52}" fill="none"/>
            </g>`
         : ''
     }
@@ -72,17 +79,6 @@ function widgetSvg({ size = 112, badge = true } = {}) {
 
 const outDir = path.join('docs', 'brand')
 fs.mkdirSync(outDir, { recursive: true })
-
-/* SVG-исходники */
-fs.writeFileSync(path.join(outDir, 'icon-app-512.svg'), appIcon({ size: 512 }), 'utf8')
-fs.writeFileSync(path.join(outDir, 'icon-app-teal-512.svg'), appIcon({ size: 512, tile: ACCENT, mark: ACCENT_DARK }), 'utf8')
-fs.writeFileSync(
-  path.join(outDir, 'icon-app-mono-512.svg'),
-  appIcon({ size: 512, tile: '#FFFFFF', mark: '#111712' }),
-  'utf8',
-)
-fs.writeFileSync(path.join(outDir, 'icon-mark.svg'), markSvg({ size: 192 }), 'utf8')
-fs.writeFileSync(path.join(outDir, 'widget-1x1.svg'), widgetSvg({ size: 336 }), 'utf8')
 
 const sizes = [512, 192, 96, 48, 32]
 
