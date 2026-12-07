@@ -15,10 +15,10 @@ const BASE = '#111712'
 const ACCENT = '#63D6CB'
 const ACCENT_DARK = '#0B1713'
 
-/** Чек с оторванным низом */
-const RECEIPT = 'M5.2 3.4h13.6v12.4l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.3-1V3.4Z'
+/** Чек с оторванным низом: ровная рамка 5…19 по X, зубцы снизу */
+const RECEIPT = 'M5 3.5H19V16l-3.5 1.6-3.5-1.6-3.5 1.6-3.5-1.6Z'
 /** Галочка внутри чека */
-const CHECK = 'M9.1 10.4l1.9 1.9 4-4.2'
+const CHECK = 'M9 10.4l2 2 4-4.4'
 
 /** Марка на прозрачном фоне: 24-сетка, штрих 2.2 для читаемости в 16 px */
 function markSvg({ color = ACCENT, size = 24, stroke = 2.2, bg = 'none' } = {}) {
@@ -30,14 +30,19 @@ function markSvg({ color = ACCENT, size = 24, stroke = 2.2, bg = 'none' } = {}) 
 }
 
 /** Плитка приложения: скруглённый квадрат + марка */
+/** Границы марки в сетке 24 — считаются из путей, чтобы центрировать по рамке */
+const MARK_BOX = { left: 5, top: 3.5, right: 19, bottom: 17.6 }
+const MARK_DX = (24 - (MARK_BOX.right - MARK_BOX.left)) / 2 - MARK_BOX.left
+const MARK_DY = (24 - (MARK_BOX.bottom - MARK_BOX.top)) / 2 - MARK_BOX.top
+
 function appIcon({ size = 512, tile = BASE, mark = ACCENT, radius = 22, padding = 0.2 } = {}) {
   const box = 512
   const inner = Math.round(box * (1 - padding * 2))
   const offset = (box - inner) / 2
   return `<svg viewBox="0 0 ${box} ${box}" width="${size}" height="${size}">
     <rect width="${box}" height="${box}" rx="${Math.round((box * radius) / 100)}" fill="${tile}"/>
-    <g transform="translate(${offset} ${offset}) scale(${inner / 24})" fill="none" stroke="${mark}"
-       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(${offset} ${offset}) scale(${inner / 24}) translate(${MARK_DX} ${MARK_DY})"
+       fill="none" stroke="${mark}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="${RECEIPT}"/>
       <path d="${CHECK}"/>
     </g>
