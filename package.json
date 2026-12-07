@@ -26,7 +26,9 @@
     "apk": "node scripts/build-apk.mjs",
     "bump": "node scripts/bump-version.mjs",
     "apk:debug": "node scripts/build-apk.mjs --debug",
-    "photo:pipeline": "node scripts/photo-pipeline-demo.mjs"
+    "photo:pipeline": "node scripts/photo-pipeline-demo.mjs",
+    "photo:one": "node scripts/photo-pipeline-one.mjs",
+    "photo:debug": "node scripts/photo-crop-debug.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
