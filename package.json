@@ -30,7 +30,8 @@
     "photo:one": "node scripts/photo-pipeline-one.mjs",
     "photo:debug": "node scripts/photo-crop-debug.mjs",
     "photo:otsu": "node scripts/photo-otsu-probe.mjs",
-    "photo:opencv": "node scripts/photo-opencv-demo.mjs"
+    "photo:opencv": "node scripts/photo-opencv-demo.mjs",
+    "photo:variants": "node scripts/photo-opencv-variants.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
