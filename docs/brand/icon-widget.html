@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  body { margin:0; padding:34px 38px 40px; background:#eff1e8; color:#1b1f1c; font:14px/1.4 "Segoe UI",system-ui,sans-serif }
+  h1 { margin:0 0 6px; font-size:22px; font-weight:680 }
+  p.sub { margin:0 0 26px; color:#5b625c; font-size:13px }
+  .row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start }
+  .card { background:#fff; border-radius:18px; padding:18px; }
+  .wall { border-radius:18px; padding:26px; display:grid; grid-template-columns:repeat(4,96px); gap:20px;
+          background:linear-gradient(150deg,#2b3a32,#0a0f0c) ; justify-content:center }
+  .cell { display:flex; flex-direction:column; align-items:center; gap:8px }
+  .cell span { color:#cfd7cb; font-size:11px }
+  .fake { width:96px; height:96px; border-radius:24px; background:#1c231e; border:1px solid #2e3a31 }
+  .fake.accent { background:#7f8f83 }
+  .label { margin:12px 0 0; font-size:13px; color:#5b625c; max-width:26ch }
+</style>
+<h1>Сдача — виджет «Новая трата»</h1>
+<p class="sub">1×1, как иконка приложения: та же марка, поверх — плюс без кружка. Справа — как это выглядит на рабочем столе.</p>
+<div class="row">
+  <div class="card">
+    <div style="width:168px;height:168px;display:grid;place-items:center"><svg viewBox="0 0 112 112" width="168" height="168">
+    <rect width="112" height="112" rx="26" fill="#111712"/>
+    <g transform="translate(14 12) scale(3.5)" fill="none" stroke="#63D6CB"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.2 3.4h13.6v12.4l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.3-1V3.4Z"/>
+      <path d="M9.1 10.4l1.9 1.9 4-4.2"/>
+    </g>
+    <path d="M70 70h26a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H70a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z" fill="#111712" stroke="#111712" stroke-width="6"/>
+           <path d="M83 78v20M73 88h20" stroke="#63D6CB" stroke-width="5" stroke-linecap="round"/>
+  </svg></div>
+    <p class="label">Виджет 1×1: плитка с маркой и плюсом в правом нижнем углу. Плюс чуть выходит за границы марки — видно, что это действие.</p>
+  </div>
+  <div class="card">
+    <div style="display:flex;gap:16px;align-items:flex-end">
+      <div style="width:112px;height:112px;display:grid;place-items:center"><svg viewBox="0 0 112 112" width="112" height="112">
+    <rect width="112" height="112" rx="26" fill="#111712"/>
+    <g transform="translate(14 12) scale(3.5)" fill="none" stroke="#63D6CB"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.2 3.4h13.6v12.4l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.3-1V3.4Z"/>
+      <path d="M9.1 10.4l1.9 1.9 4-4.2"/>
+    </g>
+    <path d="M70 70h26a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H70a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z" fill="#111712" stroke="#111712" stroke-width="6"/>
+           <path d="M83 78v20M73 88h20" stroke="#63D6CB" stroke-width="5" stroke-linecap="round"/>
+  </svg></div>
+      <div style="width:72px;height:72px;display:grid;place-items:center"><svg viewBox="0 0 112 112" width="72" height="72">
+    <rect width="112" height="112" rx="26" fill="#111712"/>
+    <g transform="translate(14 12) scale(3.5)" fill="none" stroke="#63D6CB"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.2 3.4h13.6v12.4l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.3-1V3.4Z"/>
+      <path d="M9.1 10.4l1.9 1.9 4-4.2"/>
+    </g>
+    
+  </svg></div>
+    </div>
+    <p class="label">Проверка размеров: 112 px (реальная клетка на телефоне) и 72 px — плюс можно не рисовать, если марка уже узнаваема.</p>
+  </div>
+  <div class="card">
+    <div class="wall">
+      <div class="cell"><div class="fake accent"></div><span>Другое</span></div>
+      <div class="cell"><svg viewBox="0 0 112 112" width="96" height="96">
+    <rect width="112" height="112" rx="26" fill="#111712"/>
+    <g transform="translate(14 12) scale(3.5)" fill="none" stroke="#63D6CB"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.2 3.4h13.6v12.4l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.3-1V3.4Z"/>
+      <path d="M9.1 10.4l1.9 1.9 4-4.2"/>
+    </g>
+    <path d="M70 70h26a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H70a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z" fill="#111712" stroke="#111712" stroke-width="6"/>
+           <path d="M83 78v20M73 88h20" stroke="#63D6CB" stroke-width="5" stroke-linecap="round"/>
+  </svg><span>Новая трата</span></div>
+      <div class="cell"><svg viewBox="0 0 512 512" width="96" height="96">
+    <rect width="512" height="512" rx="113" fill="#111712"/>
+    <g transform="translate(0 0) scale(21.333333333333332)" fill="none" stroke="#63D6CB"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5.2 3.4h13.6v12.4l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.3-1V3.4Z"/>
+      <path d="M9.1 10.4l1.9 1.9 4-4.2"/>
+    </g>
+  </svg><span>Сдача</span></div>
+      <div class="cell"><div class="fake accent"></div><span>Другое</span></div>
+    </div>
+    <p class="label">На рабочем столе: виджет и иконка отличаются только плюсом — визуально это одна семья.</p>
+  </div>
+</div>
