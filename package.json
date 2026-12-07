@@ -1,7 +1,7 @@
 {
   "name": "purchase-tracker",
   "private": true,
-  "version": "1.1.2",
+  "version": "1.2.0",
   "type": "module",
   "description": "Личный трекер покупок и денег: чеки, категории, группы, накопления, долги, статистика",
   "scripts": {
@@ -25,13 +25,7 @@
     "android:version": "node scripts/set-android-version.mjs",
     "apk": "node scripts/build-apk.mjs",
     "bump": "node scripts/bump-version.mjs",
-    "apk:debug": "node scripts/build-apk.mjs --debug",
-    "photo:pipeline": "node scripts/photo-pipeline-demo.mjs",
-    "photo:one": "node scripts/photo-pipeline-one.mjs",
-    "photo:debug": "node scripts/photo-crop-debug.mjs",
-    "photo:otsu": "node scripts/photo-otsu-probe.mjs",
-    "photo:opencv": "node scripts/photo-opencv-demo.mjs",
-    "photo:variants": "node scripts/photo-opencv-variants.mjs"
+    "apk:debug": "node scripts/build-apk.mjs --debug"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",
@@ -41,7 +35,6 @@
     "@capacitor/share": "^9.0.2",
     "@fontsource-variable/onest": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.0",
-    "@techstark/opencv-js": "^5.0.0-release.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.88.0",

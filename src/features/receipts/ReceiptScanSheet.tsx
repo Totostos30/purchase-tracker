@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { prepareReceipt } from '@/features/receipts/images'
 import { AiError, recognizeReceiptWithAi } from '@/features/receipts/vision'
 import {
   listPhotoFolder,
@@ -15,7 +14,7 @@ import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
-type Stage = 'idle' | 'compress' | 'ai' | 'error'
+type Stage = 'idle' | 'read' | 'ai' | 'error'
 
 /**
  * Скан чека: фото → подготовка (кроп, выравнивание) → облачное распознавание →
@@ -75,14 +74,14 @@ export function ReceiptScanSheet() {
 
   async function processFile(file: File) {
     setError(null)
-    setStage('compress')
+    setStage('read')
     setProgress(0.1)
     if (previewUrl) URL.revokeObjectURL(previewUrl)
 
     let slowTimer: ReturnType<typeof setTimeout> | undefined
     try {
-      const prepared = await prepareReceipt(file)
-      setPreviewUrl(URL.createObjectURL(prepared.photo))
+      // Никаких операций с изображением: показываем и отправляем оригинал
+      setPreviewUrl(URL.createObjectURL(file))
 
       // Архив фото: если выбрана папка — складываем туда оригинал, чтобы снимок
       // можно было найти в проводнике/галерее
@@ -95,11 +94,11 @@ export function ReceiptScanSheet() {
       slowTimer = setTimeout(() => setSlow(true), 25_000)
 
       setProgress(0.5)
-      const parsed = await recognizeReceiptWithAi(prepared.recognition)
+      const parsed = await recognizeReceiptWithAi(file)
       setProgress(0.9)
 
       if (!openRef.current) return
-      setDraft({ photo: prepared.photo, source: 'ocr', parsed })
+      setDraft({ photo: file, source: 'ocr', parsed })
     } catch (e) {
       if (!openRef.current) return
       setStage('error')
@@ -112,7 +111,7 @@ export function ReceiptScanSheet() {
 
   function describeError(e: unknown): string {
     if (e instanceof AiError) {
-      if (e.code === 'key') return 'Нужен ключ anymodel.org — вставьте его в «Ещё → Распознавание чеков».'
+      if (e.code === 'key') return 'Провайдер не подключён: «Ещё → Распознавание чеков → Другой провайдер».'
       if (e.code === 'model') return e.message
       if (e.code === 'limit') return 'Лимит запросов исчерпан. Попробуйте позже.'
       if (e.code === 'empty') return e.message
@@ -121,7 +120,7 @@ export function ReceiptScanSheet() {
     if (e instanceof Error && /fetch|network|Failed/i.test(e.message)) {
       return 'Нет связи с сервисом распознавания. Проверьте интернет.'
     }
-    return 'Не удалось обработать чек. Попробуйте другое фото или введите сумму вручную.'
+    return 'Не удалось распознать чек. Попробуйте другое фото или введите сумму вручную.'
   }
 
   function onPick(event: React.ChangeEvent<HTMLInputElement>) {
@@ -131,7 +130,7 @@ export function ReceiptScanSheet() {
     void processFile(file)
   }
 
-  const busy = stage === 'compress' || stage === 'ai'
+  const busy = stage === 'read' || stage === 'ai'
 
   return (
     <Sheet
@@ -190,7 +189,7 @@ export function ReceiptScanSheet() {
               animate={{ opacity: 1 }}
               className="mb-3 text-[13px] leading-[1.45] text-ink-muted"
             >
-              {stage === 'compress' && 'Готовим фото: обрезаем края и выравниваем…'}
+              {stage === 'read' && 'Читаем фотографию…'}
               {stage === 'ai' &&
                 (slow
                   ? 'Модель думает дольше обычного — это нормально для больших чеков…'
