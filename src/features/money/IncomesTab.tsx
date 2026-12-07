@@ -86,16 +86,19 @@ export function IncomesTab() {
     period === 'week' ? 'Доходы за неделю' : period === 'year' ? 'Доходы за год' : 'Доходы за месяц'
 
   return (
-    <div className="pt-4">
+    <div className="pt-2">
       <PeriodSwitch value={period} onChange={setPeriod} />
       {!loaded ? null : incomes.length === 0 ? (
         <>
-          <MoneySummary
-            label={periodTitle}
-            value="0 ₽"
-            valueClass="text-income"
-            caption="Пока ни одного поступления"
-          />
+          <div className="mt-2">
+            <MoneySummary
+              label={periodTitle}
+              value="0 ₽"
+              valueClass="text-income"
+              caption="Пока ни одного поступления"
+              valueGap="mt-2"
+            />
+          </div>
           <EmptyState
             title="Доходов нет"
             text="Добавьте стипендию или перевод от родителей — дальше сможете повторять их одним тапом."
@@ -105,17 +108,20 @@ export function IncomesTab() {
         </>
       ) : (
         <>
-          <MoneySummary
-            label={periodTitle}
-            value={formatMoney(total, { sign: true })}
-            valueClass="text-income"
-            caption={`${incomes.length} ${plural(
-              incomes.length,
-              'поступление',
-              'поступления',
-              'поступлений',
-            )} · последнее ${dayMonth(incomes[0]?.date ?? today)}`}
-          />
+          <div className="mt-2">
+            <MoneySummary
+              label={periodTitle}
+              value={formatMoney(total, { sign: true })}
+              valueClass="text-income"
+              valueGap="mt-2"
+              caption={`${incomes.length} ${plural(
+                incomes.length,
+                'поступление',
+                'поступления',
+                'поступлений',
+              )} · последнее ${dayMonth(incomes[0]?.date ?? today)}`}
+            />
+          </div>
 
           <div className="mt-4">
             <PrimaryButton onClick={() => openSheet(null)}>

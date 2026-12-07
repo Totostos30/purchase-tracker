@@ -32,7 +32,7 @@ export function StubPage({ eyebrow, title, intro, items, children }: StubPagePro
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: reduced ? 0 : 0.04 * i, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             >
-              <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-accent transition-transform duration-100 active:scale-[.97]" aria-hidden />
+              <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
               <span>{text}</span>
             </motion.li>
           ))}

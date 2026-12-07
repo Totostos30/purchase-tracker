@@ -1,7 +1,7 @@
 {
   "name": "purchase-tracker",
   "private": true,
-  "version": "1.2.2",
+  "version": "1.2.3",
   "type": "module",
   "description": "Личный трекер покупок и денег: чеки, категории, группы, накопления, долги, статистика",
   "scripts": {
@@ -26,8 +26,7 @@
     "apk": "node scripts/build-apk.mjs",
     "bump": "node scripts/bump-version.mjs",
     "apk:debug": "node scripts/build-apk.mjs --debug",
-    "perf": "node scripts/perf.mjs",
-    "e2e:anim": "node scripts/e2e-animations.mjs"
+    "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

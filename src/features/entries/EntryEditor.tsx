@@ -132,7 +132,7 @@ export function EntryEditor() {
             type="button"
             onClick={save}
             disabled={!valid || saving}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40 transition-transform duration-100 active:scale-[.97]"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
             {isEdit ? 'Сохранить' : 'Добавить'}
             {valid && <span className="tnum opacity-90">{formatMoney(cents)}</span>}
@@ -209,7 +209,7 @@ export function EntryEditor() {
                 {active && (
                   <motion.span
                     layoutId="entry-category-pill"
-                    className="absolute inset-0 rounded-full bg-accent transition-transform duration-100 active:scale-[.97]"
+                    className="absolute inset-0 rounded-full bg-accent"
                     transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
                   />
                 )}

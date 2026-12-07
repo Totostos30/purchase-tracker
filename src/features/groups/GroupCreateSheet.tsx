@@ -163,7 +163,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
           type="button"
           onClick={save}
           disabled={saving || entries.length === 0}
-          className="w-full rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink disabled:opacity-40 transition-transform duration-100 active:scale-[.97]"
+          className="w-full rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink disabled:opacity-40"
         >
           Создать группу
         </button>

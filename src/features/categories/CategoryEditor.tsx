@@ -168,7 +168,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
             type="button"
             onClick={save}
             disabled={!valid || saving}
-            className="flex-1 rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink disabled:opacity-40 transition-transform duration-100 active:scale-[.97]"
+            className="flex-1 rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
             {isNew ? 'Добавить' : 'Сохранить'}
           </button>

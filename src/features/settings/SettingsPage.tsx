@@ -1,15 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import {
-  choosePhotoFolder,
-  forgetPhotoFolder,
-  NATIVE_FOLDER_LABEL,
-  photoFolderName,
-  supportsFolderPicker,
-  supportsNativeArchive,
-} from '@/features/receipts/photoFolder'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
@@ -29,13 +21,9 @@ export function SettingsPage() {
   const reduced = useReducedMotion()
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
   const [busy, setBusy] = useState(false)
-  const [photoFolder, setPhotoFolder] = useState<string | null>(null)
   const [providerSheetOpen, setProviderSheetOpen] = useState(false)
   const [active, setActive] = useState(() => activeProvider())
 
-  useEffect(() => {
-    void photoFolderName().then(setPhotoFolder)
-  }, [])
 
   const count = useLiveQuery(() => db.entries.count(), [], 0)
 
@@ -192,64 +180,6 @@ export function SettingsPage() {
                 Другой провайдер
               </button>
             </>
-          )}
-        </div>
-      </section>
-
-      {/* Фото чеков */}
-      <section className="mt-5">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Фото чеков</h2>
-        <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
-          <p className="text-[13px] leading-[1.45] text-ink-muted">
-            {supportsNativeArchive()
-              ? `В приложении фото чеков сохраняются в папку «${NATIVE_FOLDER_LABEL}» автоматически. Их же можно выбрать при сканировании.`
-              : supportsFolderPicker()
-                ? photoFolder
-                  ? `Снимки сохраняются в папку «${photoFolder}». Её же можно выбрать при сканировании.`
-                  : 'Выберите папку — и каждое фото чека будет сохраняться туда автоматически.'
-                : 'Этот браузер не умеет писать в папку. На экране чека есть кнопка «Сохранить фото в галерею» — она открывает системное сохранение.'}
-          </p>
-          {supportsNativeArchive() && (
-            <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
-              Папку выбирать не нужно: путь фиксированный, файлы видны в проводнике и в галерее.
-            </p>
-          )}
-          {supportsFolderPicker() && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    const name = await choosePhotoFolder()
-                    setPhotoFolder(name)
-                    if (name) toast.show(`Папка «${name}» подключена`)
-                  } catch {
-                    // пользователь закрыл диалог — это не ошибка
-                  }
-                }}
-                className="min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
-              >
-                {photoFolder ? 'Сменить папку' : 'Выбрать папку'}
-              </button>
-              {photoFolder && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await forgetPhotoFolder()
-                    setPhotoFolder(null)
-                    toast.show('Папка отключена')
-                  }}
-                  className="min-h-11 rounded-full px-3 text-[14px] text-ink-muted"
-                >
-                  Отключить
-                </button>
-              )}
-            </div>
-          )}
-          {!supportsFolderPicker() && !supportsNativeArchive() && (
-            <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
-              В APK-сборке снимки будут сразу попадать в галерею, в папку «Сдача».
-            </p>
           )}
         </div>
       </section>

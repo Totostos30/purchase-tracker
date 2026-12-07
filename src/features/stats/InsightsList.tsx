@@ -17,7 +17,7 @@ export function InsightsList({ insights }: InsightsListProps) {
       <ul className="mt-2 space-y-2">
         {insights.map((insight) => (
           <li key={insight.key} className="flex items-start gap-2.5 text-[14px] leading-snug text-ink">
-            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent transition-transform duration-100 active:scale-[.97]" aria-hidden />
+            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
             <span>{insight.text}</span>
           </li>
         ))}

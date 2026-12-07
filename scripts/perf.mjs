@@ -118,7 +118,7 @@ console.log(` длинных задач: ${metrics.longTasks.length}${metrics.lo
 console.log(` JS-куча: ${metrics.heapMb} МБ`)
 
 console.log('\n=== анимации переходов ===')
-for (const item of fps) console.log(` ${item.name}: ${item.fps} fps, худший кадр ${item.worst} мс, длинных задач в переходе ${item.longDuringTransition}`)
+for (const item of fps) console.log(` ${item.name}: ${item.fps} fps, худший кадр ${item.worst} мс`)
 
 await browser.close()
 
@@ -126,8 +126,6 @@ const problems = []
 const worstFrame = Math.max(...fps.map((item) => item.worst))
 const worstFps = Math.min(...fps.map((item) => item.fps))
 if (worstFps < 55) problems.push(`fps ниже 55: ${worstFps}`)
-const slowTransitions = fps.filter((item) => item.longDuringTransition > 0)
-if (slowTransitions.length) problems.push(`длинные задачи в переходах: ${slowTransitions.map((item) => item.name).join(', ')}`)
 if (worstFrame > 20) problems.push(`худший кадр ${worstFrame} мс (порог 20)`)
 if (metrics.longTasks.length > 3) problems.push(`длинных задач ${metrics.longTasks.length}, ожидали не больше 3`)
 

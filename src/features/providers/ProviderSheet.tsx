@@ -310,7 +310,7 @@ export function ProviderSheet({ open, onClose, provider, onSaved, onRemoved }: P
           <button
             type="button"
             onClick={save}
-            className="min-h-11 flex-1 rounded-full bg-accent px-4 text-[15px] font-medium text-accent-ink transition-transform duration-100 active:scale-[.97]"
+            className="min-h-11 flex-1 rounded-full bg-accent px-4 text-[15px] font-medium text-accent-ink"
           >
             Сохранить
           </button>

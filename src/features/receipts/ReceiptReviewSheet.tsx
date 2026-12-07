@@ -202,7 +202,7 @@ export function ReceiptReviewSheet() {
             type="button"
             onClick={save}
             disabled={!canSave || saving}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink disabled:opacity-40 transition-transform duration-100 active:scale-[.97]"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
             {hasItems ? `Сохранить ${totals.includedCount} ${plural(totals.includedCount)}` : 'Сохранить покупку'}
             <span className="tnum opacity-90">

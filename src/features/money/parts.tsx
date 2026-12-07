@@ -82,17 +82,20 @@ export function MoneySummary({
   value,
   valueClass = 'text-ink',
   caption,
+  /** Отступ от подписи к сумме: в «Доходах» он равен отступу сверху */
+  valueGap = 'mt-1',
 }: {
   label: string
   value: string
   valueClass?: string
   caption?: ReactNode
+  valueGap?: string
 }) {
   return (
     <div>
       <p className="text-[13px] text-ink-muted">{label}</p>
       <p
-        className={`tnum mt-1 text-[clamp(30px,8.5vw,34px)] leading-[1.12] tracking-[-0.02em] ${valueClass}`}
+        className={`tnum ${valueGap} text-[clamp(30px,8.5vw,34px)] leading-[1.12] tracking-[-0.02em] ${valueClass}`}
       >
         {value}
       </p>

@@ -143,7 +143,7 @@ export function ReceiptScanSheet() {
             <div className="flex min-h-[52px] items-center gap-3 rounded-[var(--r-md)] bg-surface-2 px-4">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-line">
                 <motion.div
-                  className="h-full rounded-full bg-accent transition-transform duration-100 active:scale-[.97]"
+                  className="h-full rounded-full bg-accent"
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.round(progress * 100)}%` }}
                   transition={reduced ? { duration: 0 } : { duration: 0.25 }}
@@ -244,7 +244,7 @@ export function ReceiptScanSheet() {
             type="button"
             disabled={busy || !hasKey}
             onClick={() => cameraRef.current?.click()}
-            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40 transition-transform duration-100 active:scale-[.97]"
+            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
           >
             <Icon name="camera" size={20} />
             Открыть камеру

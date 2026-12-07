@@ -35,21 +35,16 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
         className="relative flex h-full flex-col items-center justify-center gap-1 px-2"
       >
         <span className="relative grid place-items-center">
-          {active && (
-            <motion.span
-              layoutId="tab-halo"
-              className="absolute -inset-x-2.5 -inset-y-1.5 rounded-full bg-accent/12 transition-transform duration-100 active:scale-[.97]"
-              transition={reduced ? { duration: 0 } : SPRING}
-            />
-          )}
           <Icon
             name={f.nav!.icon}
             size={22}
-            className={active ? 'relative text-accent' : 'relative text-ink-faint'}
+            className={`transition-[color,transform] duration-150 ease-out ${
+              active ? 'scale-[1.06] text-accent' : 'scale-100 text-ink-faint'
+            }`}
           />
         </span>
         <span
-          className={`text-[11.5px] leading-none tracking-[0.01em] ${
+          className={`text-[11.5px] leading-none tracking-[0.01em] transition-colors duration-150 ${
             active ? 'text-ink' : 'text-ink-muted'
           }`}
         >
