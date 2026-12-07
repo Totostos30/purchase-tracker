@@ -51,10 +51,7 @@ export async function prepareImage(file: Blob, maxSide = PHOTO_SIDE): Promise<Pr
  */
 export async function prepareReceipt(file: Blob, options: PrepareOptions = {}): Promise<PreparedImage> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image', premultiplyAlpha: 'none' })
-  const scene = analyzeScene(bitmap)
-
-  const box = scene ? detectContentBox(scene) : null
-  const skew = options.deskew !== false && scene ? estimateSkew(scene, box) : 0
+  const { box, skew } = analyzeBitmap(bitmap, options)
 
   const angle = Math.abs(skew) >= 0.7 ? skew : 0
   const photo = await encode(bitmap, PHOTO_SIDE, box, false, 0)
@@ -62,6 +59,51 @@ export async function prepareReceipt(file: Blob, options: PrepareOptions = {}): 
   bitmap.close?.()
 
   return { ...photo, photo: photo.blob, recognition: recognition.blob, skew }
+}
+
+/** Что система поняла про кадр — для отладки и объяснения обработки */
+export interface PhotoInspection {
+  width: number
+  height: number
+  /** уменьшенная копия для анализа */
+  analysisWidth: number
+  analysisHeight: number
+  /** найденная область чека в координатах исходника */
+  box: { x: number; y: number; w: number; h: number } | null
+  /** средняя яркость фона (рамка кадра) */
+  mean: number
+  /** порог «это содержимое» */
+  threshold: number
+  skew: number
+  cropped: boolean
+}
+
+function analyzeBitmap(
+  bitmap: ImageBitmap,
+  options: PrepareOptions = {},
+): { box: { x: number; y: number; w: number; h: number } | null; skew: number; scene: Scene | null } {
+  const scene = analyzeScene(bitmap)
+  const box = scene ? detectContentBox(scene) : null
+  const skew = options.deskew !== false && scene ? estimateSkew(scene, box) : 0
+  return { box, skew, scene }
+}
+
+export async function inspectPhoto(file: Blob): Promise<PhotoInspection> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image', premultiplyAlpha: 'none' })
+  const { box, skew, scene } = analyzeBitmap(bitmap)
+  const result: PhotoInspection = {
+    width: bitmap.width,
+    height: bitmap.height,
+    analysisWidth: scene?.w ?? 0,
+    analysisHeight: scene?.h ?? 0,
+    box,
+    mean: scene ? Math.round(scene.mean) : 0,
+    threshold: scene ? Math.round(scene.threshold) : 0,
+    skew,
+    cropped: Boolean(box),
+  }
+  bitmap.close?.()
+  return result
 }
 
 interface Scene {
