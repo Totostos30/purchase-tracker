@@ -160,7 +160,7 @@ export function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active === undefined ? undefined : active}
-      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors ${
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors duration-150 ease-out ${
         pressed
           ? 'border-ink bg-ink font-medium text-ink-inverse'
           : 'border-line bg-surface text-ink-muted active:bg-surface-2'
@@ -189,7 +189,7 @@ export function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink transition-[transform,background-color] duration-100 active:scale-[.985] disabled:bg-surface-2 disabled:text-ink-faint ${className}`}
+      className={`flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink transition-transform duration-100 ease-out active:scale-[.98] transition-[transform,background-color] duration-100 active:scale-[.985] disabled:bg-surface-2 disabled:text-ink-faint ${className}`}
     >
       {children}
     </button>

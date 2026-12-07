@@ -8,6 +8,8 @@ interface EntryRowProps {
   entry: Entry
   category: Category | undefined
   onPress?: (entry: Entry) => void
+  /** Подсветить строку: она только что сохранена */
+  flash?: boolean
 }
 
 /** Куда идут деньги для не-покупок: подпись и цвет */
@@ -34,7 +36,7 @@ const LONG_PRESS_MS = 380
  * Строка таблицы: время · что · сумма.
  * Долгое нажатие включает режим выбора покупок (для групп), обычный тап — правка.
  */
-export function EntryRow({ entry, category, onPress }: EntryRowProps) {
+export function EntryRow({ entry, category, onPress, flash = false }: EntryRowProps) {
   const selectionActive = useSelectionStore((s) => s.active)
   const selected = useSelectionStore((s) => s.items.some((e) => e.id === entry.id))
   const timer = useRef<number | undefined>(undefined)
@@ -73,7 +75,7 @@ export function EntryRow({ entry, category, onPress }: EntryRowProps) {
   }
 
   return (
-    <li className={selected ? 'bg-accent/10' : undefined}>
+    <li className={`${selected ? 'bg-accent/10' : ''} ${flash ? 'pt-flash' : ''}`}>
       <button
         type="button"
         onClick={handleClick}

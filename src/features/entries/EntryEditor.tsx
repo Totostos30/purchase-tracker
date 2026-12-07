@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
 import { useEditorStore } from '@/features/entries/editorStore'
+import { markSaved } from '@/features/entries/recentSave'
 import { receiptFlow } from '@/features/receipts/receiptStore'
 import { addDays, todayISO } from '@/lib/date'
 import { formatMoney, parseMoneyInput } from '@/lib/money'
@@ -83,6 +84,7 @@ export function EntryEditor() {
           date: safeDate,
           title: name,
         })
+        markSaved(id)
         toast.show('Покупка обновлена')
       } else {
         const newId = await addEntry({

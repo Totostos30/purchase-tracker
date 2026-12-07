@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import type { Category, Entry, Group } from '@/db/types'
 import { editor } from '@/features/entries/editorStore'
+import { takeSaved } from '@/features/entries/recentSave'
 import { EntryRow } from '@/features/history/EntryRow'
 import { useHistoryData } from '@/features/history/useHistoryData'
 import { dayHeading, dayMonth } from '@/lib/date'
@@ -17,6 +18,7 @@ const MONTH_BAR = 34
 export function HistoryPage() {
   const { months, categories, loading, canLoadMore, loadMore } = useHistoryData()
   const [filter, setFilter] = useState<string | null>(null)
+  const [flashId, setFlashId] = useState<string | null>(null)
   const [empty, setEmpty] = useState(false)
   const sentinel = useRef<HTMLDivElement>(null)
 
@@ -25,6 +27,15 @@ export function HistoryPage() {
     if (hasAny === false) setEmpty(true)
     else setEmpty(false)
   }, [hasAny])
+
+  // Только что сохранённая запись: подсвечиваем её один раз
+  useEffect(() => {
+    const saved = takeSaved()
+    if (!saved) return
+    setFlashId(saved)
+    const timer = setTimeout(() => setFlashId(null), 500)
+    return () => clearTimeout(timer)
+  }, [months])
 
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
 
@@ -138,7 +149,7 @@ export function HistoryPage() {
             <span>{c.name}</span>
           </Chip>
         ))}
-      </div>
+        </div>
 
       {loading && <Skeleton />}
 
@@ -148,6 +159,7 @@ export function HistoryPage() {
         </p>
       )}
 
+      <div key={filter ?? 'all'} className="pt-fade-in">
       {view
         .filter((month) => month.days.length > 0)
         .map((month) => (
@@ -199,6 +211,7 @@ export function HistoryPage() {
                         entry={entry}
                         category={byId.get(entry.categoryId ?? '')}
                         onPress={(e) => editor.openEdit(e)}
+                        flash={flashId === entry.id}
                       />
                     )
                   }
@@ -219,6 +232,7 @@ export function HistoryPage() {
           ))}
         </section>
       ))}
+      </div>
 
       <div ref={sentinel} className="h-10" aria-hidden />
       {!canLoadMore && !loading && (

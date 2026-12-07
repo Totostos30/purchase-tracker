@@ -27,8 +27,8 @@ export function Toaster() {
             className="pointer-events-none flex w-full max-w-[420px] items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-[14px] text-base shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)]"
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
-            transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+            exit={{ opacity: 0, y: 6, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } }}
+            transition={{ type: 'spring', stiffness: 380, damping: 34 }}
           >
             <span className="min-w-0 flex-1 truncate">{item.message}</span>
             {item.action && (
