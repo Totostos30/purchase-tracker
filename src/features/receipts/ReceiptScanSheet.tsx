@@ -9,7 +9,8 @@ import {
   type FolderPhoto,
 } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
-import { getAiKey, setAiKey } from '@/lib/settings'
+import { navigate } from '@/lib/router'
+import { activeProvider } from '@/lib/providers'
 import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
@@ -33,9 +34,8 @@ export function ReceiptScanSheet() {
   const [slow, setSlow] = useState(false)
   const [folderName, setFolderName] = useState<string | null>(null)
   const [folderPhotos, setFolderPhotos] = useState<FolderPhoto[] | null>(null)
-  /** Ключ anymodel.org: если его ещё нет — вводим прямо здесь */
-  const [hasKey, setHasKey] = useState(() => Boolean(getAiKey()))
-  const [keyInput, setKeyInput] = useState('')
+  /** Есть ли подключённый провайдер с ключом */
+  const [hasKey, setHasKey] = useState(() => Boolean(activeProvider()?.apiKey))
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const openRef = useRef(open)
@@ -51,8 +51,7 @@ export function ReceiptScanSheet() {
       if (prev) URL.revokeObjectURL(prev)
       return null
     })
-    setHasKey(Boolean(getAiKey()))
-    setKeyInput('')
+    setHasKey(Boolean(activeProvider()?.apiKey))
     void photoFolderName().then(setFolderName)
   }, [open])
 
@@ -225,32 +224,18 @@ export function ReceiptScanSheet() {
         {!hasKey && (
           <div className="mb-3 rounded-[var(--r-md)] border border-line bg-surface px-3.5 py-3">
             <p className="text-[13px] leading-[1.45] text-ink-muted">
-              Для распознавания нужен ключ anymodel.org — он хранится только на этом устройстве.
+              Провайдер не подключён. Добавьте его в «Ещё → Распознавание чеков → Другой провайдер»:
+              ID, endpoint, ключ и модель.
             </p>
-            <label className="mt-2 block">
-              <span className="text-[13px] text-ink-muted">Ключ</span>
-              <input
-                value={keyInput}
-                onChange={(event) => setKeyInput(event.target.value)}
-                placeholder="sk-..."
-                spellCheck={false}
-                autoComplete="off"
-                className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
-              />
-            </label>
             <button
               type="button"
-              disabled={!keyInput.trim()}
               onClick={() => {
-                setAiKey(keyInput)
-                const ok = Boolean(getAiKey())
-                setHasKey(ok)
-                setKeyInput('')
-                if (ok) toast.show('Ключ сохранён — можно сканировать')
+                close()
+                navigate('/settings')
               }}
-              className="mt-2 min-h-11 w-full rounded-[var(--r-sm)] bg-accent text-[15px] font-medium text-accent-ink disabled:opacity-40"
+              className="mt-2 min-h-11 w-full rounded-[var(--r-sm)] bg-surface-2 text-[15px] text-ink"
             >
-              Сохранить ключ
+              Открыть настройки
             </button>
           </div>
         )}

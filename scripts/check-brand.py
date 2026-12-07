@@ -34,7 +34,6 @@ def stats(path):
 checks = []
 checks += sorted(glob.glob("android/app/src/main/res/mipmap-*/ic_launcher.png"))
 checks += ["android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png"]
-checks += sorted(glob.glob("android/app/src/main/res/drawable-*/ic_widget_logo.png"))
 checks += ["android/app/src/main/res/drawable-port-xxhdpi/splash.png", "android/app/src/main/res/drawable-land-xxhdpi/splash.png"]
 checks += ["public/icon-192.png", "public/icon-512.png", "public/icon-maskable-512.png"]
 

@@ -44,37 +44,6 @@ function appIconSvg(size, { tile = BASE, mark = ACCENT, radius = 22, padding = 0
 }
 
 /** Иконка для виджета: плитка на всю клетку, марка крупнее */
-function widgetIconSvg(size) {
-  /*
-   * Клетка виджета на рабочем столе больше клетки иконки, поэтому рисуем плитку
-   * с прозрачными полями: визуально виджет совпадает с обычными иконками.
-   */
-  const inner = size * (1 - 0.09 * 2)
-  const pad = (size - inner) / 2
-  const margin = inner * 0.15
-  const corner = inner * 0.76
-  const arm = inner * 0.09
-  const span = inner * 0.52
-  const scale = span / (MARK.right - MARK.left)
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
-    <g transform="translate(${pad} ${pad})">
-      <rect width="${inner}" height="${inner}" rx="${Math.round((inner * 22) / 100)}" fill="${BASE}"/>
-      <g transform="translate(${margin} ${margin}) scale(${scale}) translate(${-MARK.left} ${-MARK.top})"
-         fill="none" stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="${RECEIPT}"/>
-        <path d="${CHECK}"/>
-      </g>
-      <g stroke-linecap="round">
-        <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
-              stroke="${BASE}" stroke-width="${arm * 0.95}" fill="none"/>
-        <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
-              stroke="${ACCENT}" stroke-width="${arm * 0.52}" fill="none"/>
-      </g>
-    </g>
-  </svg>`
-}
-
 /** Сплэш: тёмный фон на весь экран и марка в центре */
 function splashSvg(width, height, markSize) {
   const scale = markSize / 24
@@ -134,13 +103,6 @@ fs.writeFileSync(
 `,
   'utf8',
 )
-
-/* 3. Логотип виджета */
-for (const [density, size] of Object.entries({ mdpi: 56, hdpi: 84, xhdpi: 112, xxhdpi: 168, xxxhdpi: 224 })) {
-  const dir = path.join(res, `drawable-${density}`)
-  fs.mkdirSync(dir, { recursive: true })
-  await render(widgetIconSvg(size), path.join(dir, 'ic_widget_logo.png'), size, size, true)
-}
 
 /* 4. Сплэш: портретный, альбомный и универсальный */
 const SPLASHES = {

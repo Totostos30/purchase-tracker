@@ -10,12 +10,12 @@ import {
   supportsFolderPicker,
   supportsNativeArchive,
 } from '@/features/receipts/photoFolder'
-import { checkAiKey } from '@/features/receipts/vision'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
-import { aiKeySource, getAiKey, getAiModel, setAiKey, setAiModel } from '@/lib/settings'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { Icon } from '@/ui/Icon'
+import { ProviderSheet } from '@/features/providers/ProviderSheet'
+import { activeProvider } from '@/lib/providers'
 import { toast } from '@/ui/toastStore'
 
 const THEMES: { value: ThemeMode; label: string }[] = [
@@ -28,12 +28,10 @@ const THEMES: { value: ThemeMode; label: string }[] = [
 export function SettingsPage() {
   const reduced = useReducedMotion()
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
-  const [aiKey, setAiKeyState] = useState(() => getAiKey())
-  const [aiModel, setAiModelState] = useState(() => getAiModel())
-  const [aiStatus, setAiStatus] = useState<string | null>(null)
-  const [checking, setChecking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [photoFolder, setPhotoFolder] = useState<string | null>(null)
+  const [providerSheetOpen, setProviderSheetOpen] = useState(false)
+  const [active, setActive] = useState(() => activeProvider())
 
   useEffect(() => {
     void photoFolderName().then(setPhotoFolder)
@@ -143,84 +141,54 @@ export function SettingsPage() {
         </p>
       </section>
 
-      {/* Распознавание чеков — мультимодальная модель через anymodel.org */}
+      {/* Распознавание чеков: провайдер и ключ задаются в форме */}
       <section className="mt-5">
         <h2 className="pb-2 text-[13px] text-ink-muted">Распознавание чеков</h2>
         <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
-          <label className="block">
-            <span className="text-[13px] text-ink-muted">Ключ anymodel.org</span>
-            <input
-              value={aiKey}
-              onChange={(e) => {
-                setAiKeyState(e.target.value)
-                setAiStatus(null)
-              }}
-              onBlur={() => {
-                setAiKey(aiKey)
-                setAiStatus(null)
-              }}
-              placeholder="sk-..."
-              spellCheck={false}
-              autoComplete="off"
-              className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
-            />
-          </label>
-
-          <label className="mt-3 block">
-            <span className="text-[13px] text-ink-muted">Модель (необязательно)</span>
-            <input
-              value={aiModel}
-              onChange={(e) => {
-                setAiModelState(e.target.value)
-                setAiStatus(null)
-              }}
-              onBlur={() => setAiModel(aiModel)}
-              placeholder="найдём Nemotron автоматически"
-              spellCheck={false}
-              autoComplete="off"
-              className="mt-1 min-h-11 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[14px] outline-none focus:border-accent"
-            />
-          </label>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={checking}
-              onClick={async () => {
-                setChecking(true)
-                setAiStatus(null)
-                try {
-                  setAiKey(aiKey)
-                  setAiModel(aiModel)
-                  const model = await checkAiKey()
-                  setAiModelState(model)
-                  setAiStatus('Ключ работает · модель: ' + model)
-                  toast.show('Ключ работает')
-                } catch (error) {
-                  setAiStatus(error instanceof Error ? error.message : 'Ключ не проверен')
-                } finally {
-                  setChecking(false)
-                }
-              }}
-              className="min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink disabled:opacity-50"
-            >
-              {checking ? 'Проверяем…' : 'Проверить ключ'}
-            </button>
-            <span className="text-[13px] text-ink-faint">
-              {aiKeySource() === 'file'
-                ? 'ключ из файла .env.local'
-                : aiKeySource() === 'settings'
-                  ? 'ключ сохранён в приложении'
-                  : 'ключ не задан'}
-            </span>
-          </div>
-
-          {aiStatus && (
-            <p className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
-              {aiStatus}
-            </p>
+          {active ? (
+            <>
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[16px] text-ink">{active.id}</p>
+                  <p className="mt-0.5 truncate text-[13px] text-ink-muted">{active.baseUrl}</p>
+                  <p className="mt-0.5 text-[13px] text-ink-faint">
+                    {active.type === 'anthropic' ? 'Anthropic' : 'OpenAI'} ·{' '}
+                    {active.model.id || 'модель подберётся при проверке'}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProviderSheetOpen(true)}
+                  className="min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+                >
+                  Изменить
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProviderSheetOpen(true)}
+                  className="min-h-11 rounded-full px-3 text-[14px] text-ink-muted"
+                >
+                  Другой провайдер
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-[13px] leading-[1.45] text-ink-muted">
+                Добавьте провайдера: ID, тип endpoint, базовый URL, ключ и модель. Ключ отправляется с
+                заголовком Authorization: Bearer.
+              </p>
+              <button
+                type="button"
+                onClick={() => setProviderSheetOpen(true)}
+                className="mt-3 min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+              >
+                Другой провайдер
+              </button>
+            </>
           )}
-
         </div>
       </section>
 
@@ -315,6 +283,13 @@ export function SettingsPage() {
         </ul>
       </section>
 
+
+      <ProviderSheet
+        open={providerSheetOpen}
+        onClose={() => setProviderSheetOpen(false)}
+        provider={active}
+        onSaved={(saved) => setActive(saved)}
+      />
 
       <section className="mt-6 text-center">
         <p className="text-[13px] text-ink-muted">

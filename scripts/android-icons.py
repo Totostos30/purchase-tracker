@@ -27,11 +27,3 @@ for folder, size in DENSITIES.items():
     scaled = src.resize((inner, inner), Image.LANCZOS)
     fg.paste(scaled, ((size - inner) // 2, (size - inner) // 2), scaled)
     fg.save(target / "ic_launcher_foreground.png")
-
-# Логотип для виджета: отдельный PNG, чтобы RemoteViews не спотыкался об адаптивную иконку
-for folder, size in {"drawable-mdpi": 56, "drawable-hdpi": 84, "drawable-xhdpi": 112, "drawable-xxhdpi": 168}.items():
-    target = res / folder
-    target.mkdir(parents=True, exist_ok=True)
-    src.resize((size, size), Image.LANCZOS).save(target / "ic_widget_logo.png")
-
-print("иконки записаны")

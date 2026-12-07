@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { ensureIcons } from '@/db/ensureIcons'
 import { ensureSeedCategories } from '@/db/ensureSeedCategories'
-import { installWidgetListener, widgetFlowStart } from '@/features/entries/widgetFlow'
 import { motion, useReducedMotion } from 'motion/react'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
@@ -55,23 +54,6 @@ export default function App() {
     void ensureSeedCategories()
     void ensureIcons()
   }, [])
-
-  // Дев-хук: проверить поведение виджета без телефона (?dev=1)
-  useEffect(() => {
-    if (!import.meta.env.DEV && !new URLSearchParams(window.location.search).has('dev')) return
-    const target = window as unknown as { __openNewExpense?: () => void }
-    target.__openNewExpense = () => {
-      widgetFlowStart()
-      editor.openCreate()
-    }
-    return () => {
-      delete target.__openNewExpense
-    }
-  }, [])
-
-  // Запуск из виджета «Новая трата»: сразу открываем ввод покупки
-  useEffect(() => installWidgetListener(() => editor.openCreate()), [])
-
 
   const page = resolvePage(path, route)
   const title = page?.title ?? 'Страница не найдена'

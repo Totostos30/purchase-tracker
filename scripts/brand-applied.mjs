@@ -1,10 +1,9 @@
-/** Лист «как это выглядит в системе»: реальные PNG, которые попали в APK. */
+/** Лист «как это выглядит в системе»: реальные PNG из APK. Виджет удалён из проекта. */
 import fs from 'node:fs'
 import { chromium } from '@playwright/test'
 
 const icon = fs.readFileSync('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png').toString('base64')
 const round = fs.readFileSync('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png').toString('base64')
-const widget = fs.readFileSync('android/app/src/main/res/drawable-xxxhdpi/ic_widget_logo.png').toString('base64')
 const splash = fs.readFileSync('android/app/src/main/res/drawable-port-xxhdpi/splash.png').toString('base64')
 
 const html = `<!doctype html><meta charset="utf-8">
@@ -21,21 +20,20 @@ const html = `<!doctype html><meta charset="utf-8">
   .fake { width:88px; height:88px; border-radius:22px; background:#1c231e; border:1px solid #2e3a31 }
   img.icon { width:88px; height:88px; border-radius:22px; display:block }
   img.round { width:88px; height:88px; display:block }
-  img.widget { width:88px; height:88px; border-radius:22px; display:block }
   .caption { margin:10px 0 0; color:#5b625c; font-size:12.5px; max-width:24ch }
   .splash { width:220px; border-radius:16px; overflow:hidden; display:block }
 </style>
-<h1>Сдача — иконка, виджет и сплэш в APK</h1>
+<h1>Сдача — иконка и сплэш в APK</h1>
 <p class="sub">Это не макеты: ниже реальные PNG, которые упакованы в сборку.</p>
 <div class="row">
   <div class="card">
     <div class="wall">
       <div class="cell"><div class="fake"></div><span>Другое</span></div>
-      <div class="cell"><img class="widget" src="data:image/png;base64,${widget}" alt="виджет"><span>Новая трата</span></div>
       <div class="cell"><img class="icon" src="data:image/png;base64,${icon}" alt="иконка"><span>Сдача</span></div>
       <div class="cell"><div class="fake"></div><span>Другое</span></div>
+      <div class="cell"><div class="fake"></div><span>Другое</span></div>
     </div>
-    <p class="caption">Рабочий стол: виджет и иконка — одна семья, отличаются плюсом.</p>
+    <p class="caption">Рабочий стол: иконка приложения в окружении других.</p>
   </div>
   <div class="card">
     <div style="display:flex;gap:16px;align-items:center">
@@ -51,7 +49,7 @@ const html = `<!doctype html><meta charset="utf-8">
 </div>`
 
 const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: 1080, height: 700 }, deviceScaleFactor: 2 })
+const page = await browser.newPage({ viewport: { width: 780, height: 620 }, deviceScaleFactor: 2 })
 await page.setContent(html, { waitUntil: 'networkidle' })
 await page.screenshot({ path: 'docs/brand/applied.png', fullPage: true })
 await browser.close()

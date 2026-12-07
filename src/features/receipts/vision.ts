@@ -2,6 +2,7 @@ import type { ParsedItem, ParsedReceipt } from '@/features/receipts/parse'
 import { parseReceiptText } from '@/features/receipts/parse'
 import { AI_BASE_URL, AI_MODEL_HINT } from '@/config/ai'
 import { getAiKey, getAiModel, setAiModel } from '@/lib/settings'
+import { activeProvider } from '@/lib/providers'
 import { todayISO } from '@/lib/date'
 
 /**
@@ -38,11 +39,20 @@ export class AiError extends Error {
 
 const TIMEOUT_MS = 120_000
 
-function authHeaders(key: string): Record<string, string> {
-  return {
+/** Провайдер из настроек: свой endpoint и ключ */
+function providerConfig(): { baseUrl: string; key: string; model: string } | null {
+  const provider = activeProvider()
+  if (!provider?.apiKey) return null
+  return { baseUrl: provider.baseUrl, key: provider.apiKey, model: provider.model.id }
+}
+
+function authHeaders(key: string, type: 'openai' | 'anthropic' = 'openai'): Record<string, string> {
+  const headers: Record<string, string> = {
     Authorization: `Bearer ${key}`,
     'Content-Type': 'application/json',
   }
+  if (type === 'anthropic') headers['anthropic-version'] = '2023-06-01'
+  return headers
 }
 
 /** Blob → data URL, чтобы отдать картинку модели */
@@ -71,7 +81,7 @@ export async function resolveModel(key: string): Promise<string> {
       signal: controller.signal,
     })
     if (response.status === 401 || response.status === 403) {
-      throw new AiError('key', 'Ключ anymodel.org не подошёл')
+      throw new AiError('key', 'Ключ не подошёл: сервер ответил ' + response.status)
     }
     if (!response.ok) {
       throw new AiError('network', `Список моделей недоступен (${response.status})`)
@@ -217,20 +227,26 @@ export function parseAiAnswer(rawText: string): ParsedReceipt {
  * экран проверки дальше работает как раньше.
  */
 export async function recognizeReceiptWithAi(photo: Blob): Promise<ParsedReceipt> {
-  const key = getAiKey()
+  const provider = providerConfig()
+  const key = provider?.key ?? getAiKey()
   if (!key) {
-    throw new AiError('key', 'Нет ключа anymodel.org. Вставьте его в «Ещё → Распознавание чеков».')
+    throw new AiError(
+      'key',
+      'Провайдер не подключён. Добавьте его в «Ещё → Распознавание чеков → Другой провайдер».',
+    )
   }
 
-  const model = await resolveModel(key)
+  const baseUrl = provider?.baseUrl ?? AI_BASE_URL
+  const endpointType = activeProvider()?.type ?? 'openai'
+  const model = provider?.model || (await resolveModel(key))
   const dataUrl = await blobToDataUrl(photo)
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
-    const response = await fetch(`${AI_BASE_URL}/chat/completions`, {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
-      headers: authHeaders(key),
+      headers: authHeaders(key, endpointType),
       signal: controller.signal,
       body: JSON.stringify({
         model,

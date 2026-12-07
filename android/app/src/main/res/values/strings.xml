@@ -4,7 +4,4 @@
     <string name="title_activity_main">Сдача</string>
     <string name="package_name">ru.anton.sdacha</string>
     <string name="custom_url_scheme">ru.anton.sdacha</string>
-    <string name="widget_new_expense_label">Новая трата</string>
-    <string name="widget_new_expense_description">Логотип с плюсом: нажатие сразу открывает ввод траты</string>
-    <string name="widget_new_expense_action">Добавить трату</string>
 </resources>
