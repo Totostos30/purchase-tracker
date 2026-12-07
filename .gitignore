@@ -81,3 +81,7 @@ shots/apk-*.png
 
 # opencv.js для демо сканирования (12,7 МБ, не коммитим)
 public/vendor/
+
+# Сборки APK для GitHub Releases (не путать с release/)
+!dist-apk/
+!dist-apk/*.apk
