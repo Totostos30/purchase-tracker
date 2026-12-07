@@ -46,28 +46,31 @@ function appIconSvg(size, { tile = BASE, mark = ACCENT, radius = 22, padding = 0
 /** Иконка для виджета: плитка на всю клетку, марка крупнее */
 function widgetIconSvg(size) {
   /*
-   * Чек стоит с равными отступами от левого и верхнего края и растянут почти
-   * до плюса (он занимает правый нижний угол), поэтому клетка заполнена ровно.
+   * Клетка виджета на рабочем столе больше клетки иконки, поэтому рисуем плитку
+   * с прозрачными полями: визуально виджет совпадает с обычными иконками.
    */
-  const margin = size * 0.15
-  const corner = size * 0.76
-  const arm = size * 0.09
-  // Чек заметно крупнее прежнего, но не упирается в плюс
-  const span = size * 0.52
+  const inner = size * (1 - 0.09 * 2)
+  const pad = (size - inner) / 2
+  const margin = inner * 0.15
+  const corner = inner * 0.76
+  const arm = inner * 0.09
+  const span = inner * 0.52
   const scale = span / (MARK.right - MARK.left)
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
-    <rect width="${size}" height="${size}" rx="${Math.round((size * 22) / 100)}" fill="${BASE}"/>
-    <g transform="translate(${margin} ${margin}) scale(${scale}) translate(${-MARK.left} ${-MARK.top})"
-       fill="none" stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="${RECEIPT}"/>
-      <path d="${CHECK}"/>
-    </g>
-    <g stroke-linecap="round">
-      <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
-            stroke="${BASE}" stroke-width="${arm * 0.95}" fill="none"/>
-      <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
-            stroke="${ACCENT}" stroke-width="${arm * 0.52}" fill="none"/>
+    <g transform="translate(${pad} ${pad})">
+      <rect width="${inner}" height="${inner}" rx="${Math.round((inner * 22) / 100)}" fill="${BASE}"/>
+      <g transform="translate(${margin} ${margin}) scale(${scale}) translate(${-MARK.left} ${-MARK.top})"
+         fill="none" stroke="${ACCENT}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="${RECEIPT}"/>
+        <path d="${CHECK}"/>
+      </g>
+      <g stroke-linecap="round">
+        <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
+              stroke="${BASE}" stroke-width="${arm * 0.95}" fill="none"/>
+        <path d="M${corner} ${corner - arm}v${arm * 2}M${corner - arm} ${corner}h${arm * 2}"
+              stroke="${ACCENT}" stroke-width="${arm * 0.52}" fill="none"/>
+      </g>
     </g>
   </svg>`
 }
