@@ -534,6 +534,30 @@ export function buildStats(input: StatsInput): Stats {
   const saldoCents = incomeCents - expenseCents
   const avgCheckCents = purchaseCount > 0 ? Math.round(expenseCents / purchaseCount) : 0
 
+  /*
+   * Для легенды кольца и раскрытия позиций группа должна быть ОДНОЙ записью.
+   * Иначе покупки группы видны и под своей категорией, и под группой — визуальный дубль.
+   */
+  const effectiveExpenses: Entry[] = [
+    ...expenses.filter((entry) => !entry.groupId),
+    ...[...groupedTotals.entries()].map(([groupId, totalCents]) => {
+      const group = groupsById.get(groupId)
+      const members = expenses.filter((entry) => entry.groupId === groupId)
+      const newest = members.sort((a, b) => (a.date < b.date ? 1 : -1))[0]
+      return {
+        id: `group-${groupId}`,
+        kind: 'expense' as const,
+        amountCents: totalCents,
+        date: newest?.date ?? range.start,
+        createdAt: newest?.createdAt ?? Date.now(),
+        updatedAt: newest?.updatedAt ?? Date.now(),
+        categoryId: `group-${groupId}`,
+        title: group?.title ?? 'Группа покупок',
+        source: 'manual' as const,
+      }
+    }),
+  ]
+
   const slices = groupAwareSlices(expenses, categories, groupsById)
   const slicePercents = percentShares(slices.map((s) => s.totalCents))
 
@@ -568,7 +592,7 @@ export function buildStats(input: StatsInput): Stats {
     incomeDelta: makeDelta(incomeCents, prevTotals.incomeCents),
     slices,
     slicePercents,
-    expenses,
+    expenses: effectiveExpenses,
     bucketUnit: period === 'year' ? 'month' : 'day',
     buckets,
     peak,
