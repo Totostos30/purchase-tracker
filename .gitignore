@@ -85,3 +85,7 @@ public/vendor/
 # Сборки APK для GitHub Releases (не путать с release/)
 !dist-apk/
 !dist-apk/*.apk
+
+# Скриншоты для README (без отладочных)
+!docs/screens/
+docs/screens/_debug-*.png
