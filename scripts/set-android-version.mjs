@@ -15,9 +15,10 @@ const [major = 1, minor = 0, patch = 0] = String(pkg.version)
   .split('.')
   .map((part) => Number.parseInt(part, 10) || 0)
 
-const versionCode = major * 10_000 + minor * 100 + patch
+const versionCode = Number(process.env.ANDROID_VERSION_CODE ?? major * 10_000 + minor * 100 + patch)
+const versionName = process.env.ANDROID_VERSION_NAME ?? pkg.version
 const file = path.join('android', 'version.properties')
-const body = `# Сгенерировано scripts/set-android-version.mjs — не править вручную\nversionName=${pkg.version}\nversionCode=${versionCode}\n`
+const body = `# Сгенерировано scripts/set-android-version.mjs — не править вручную\nversionName=${versionName}\nversionCode=${versionCode}\n`
 
 fs.writeFileSync(file, body, 'utf8')
-console.log(`Android: versionName=${pkg.version}, versionCode=${versionCode}`)
+console.log(`Android: versionName=${versionName}, versionCode=${versionCode}`)

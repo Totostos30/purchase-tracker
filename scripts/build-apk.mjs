@@ -63,7 +63,8 @@ if (!fs.existsSync(source)) {
 }
 
 fs.mkdirSync('release', { recursive: true })
-const target = path.join('release', `sdacha-${pkg.version}${debug ? '-debug' : ''}.apk`)
+const versionName = process.env.ANDROID_VERSION_NAME ?? pkg.version
+const target = path.join('release', `sdacha-${versionName}${debug ? '-debug' : ''}.apk`)
 fs.copyFileSync(source, target)
 const sizeMb = (fs.statSync(target).size / 1024 / 1024).toFixed(1)
-console.log(`\nГотово: ${target} (${sizeMb} МБ, versionCode ${pkg.version})`)
+console.log(`\nГотово: ${target} (${sizeMb} МБ, versionName ${versionName})`)
