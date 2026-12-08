@@ -7,6 +7,7 @@ import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { Icon } from '@/ui/Icon'
 import { ProviderSheet } from '@/features/providers/ProviderSheet'
+import { UpdateBlock } from '@/features/updates/UpdateBlock'
 import { activeProvider, clearProvider } from '@/lib/providers'
 import { toast } from '@/ui/toastStore'
 
@@ -139,6 +140,8 @@ export function SettingsPage() {
           и настройки (тема и провайдер). Фото чеков в бэкап не входят — они лежат в «Документах».
         </p>
       </section>
+
+      <UpdateBlock />
 
       {/* Распознавание чеков: провайдер и ключ задаются в форме */}
       <section className="mt-5">
