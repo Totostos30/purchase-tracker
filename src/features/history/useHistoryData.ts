@@ -19,8 +19,14 @@ const MAX_MONTHS = 24
  * Лента истории окнами по месяцам: сначала текущий, затем «показать раньше».
  * Так мы не рендерим тысячи строк сразу и не тащим виртуализацию.
  */
-export function useHistoryData() {
+export interface HistoryFilters {
+  /** Показать только покупки этой группы */
+  groupId?: string | null
+}
+
+export function useHistoryData(filters: HistoryFilters = {}) {
   const [monthsBack, setMonthsBack] = useState(1)
+  const groupId = filters.groupId ?? null
   const today = todayISO()
 
   const range = useMemo(() => {
@@ -36,10 +42,16 @@ export function useHistoryData() {
 
   const categories = useLiveQuery(() => db.categories.toArray(), [], [] as Category[])
 
+  const filtered = useMemo<Entry[] | undefined>(() => {
+    if (!entries) return undefined
+    if (!groupId) return entries
+    return entries.filter((entry) => entry.groupId === groupId)
+  }, [entries, groupId])
+
   const months = useMemo<MonthSection[]>(() => {
-    if (!entries) return []
+    if (!filtered) return []
     const byMonth = new Map<string, Entry[]>()
-    for (const e of entries) {
+    for (const e of filtered) {
       const key = e.date.slice(0, 7)
       const list = byMonth.get(key) ?? []
       list.push(e)
@@ -63,7 +75,7 @@ export function useHistoryData() {
           incomeCents: income,
         }
       })
-  }, [entries])
+  }, [filtered])
 
   // Стабильная ссылка: иначе IntersectionObserver пересоздаётся на каждый рендер
   const loadMore = useCallback(() => setMonthsBack((n) => Math.min(n + 1, MAX_MONTHS)), [])

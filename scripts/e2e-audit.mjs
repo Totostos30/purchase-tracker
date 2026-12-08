@@ -86,9 +86,14 @@ await page.evaluate(async () => {
 })
 
 await go('/')
-const chips = await page.evaluate(() =>
-  [...document.querySelectorAll('[role="tablist"] [role="tab"]')].map((el) => el.textContent?.trim() ?? ''),
-)
+const chips = await page.evaluate(() => {
+  // Берём только ряд категорий: ряд групп начинается с чипа «Все группы»
+  const lists = [...document.querySelectorAll('[role="tablist"]')]
+  const categoryList = lists.find(
+    (list) => ![...list.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent?.includes('Все группы')),
+  )
+  return [...(categoryList?.querySelectorAll('[role="tab"]') ?? [])].map((el) => el.textContent?.trim() ?? '')
+})
 const usedCategories = await page.evaluate(async () => {
   const db = await new Promise((resolve) => {
     const req = indexedDB.open('purchase-tracker')
@@ -405,7 +410,7 @@ check('при фильтре день и месяц показывают 1 000 �
 check('при фильтре старая сумма дня не остаётся', !filteredText.includes('−6 000'))
 
 // H2. Доход нельзя редактировать формой покупки
-await page.getByRole('tab', { name: 'Все' }).click()
+await page.getByRole('tab', { name: 'Все', exact: true }).click()
 await page.waitForTimeout(400)
 await go('/money')
 await page.getByRole('button', { name: /Добавить доход/ }).first().click()

@@ -289,6 +289,53 @@ export function priciestEntry(entries: readonly Entry[]): Entry | null {
  * Доли в целых процентах, которые в сумме дают ровно 100
  * (метод наибольших остатков — иначе донат и легенда «не сходятся»).
  */
+/**
+ * Разбивка расходов: покупки внутри группы показываем ОДНОЙ позицией
+ * (название, иконка и цвет группы), остальное — по категориям.
+ * Так в кольце и списке видно «Готовка еды — 60 000 ₽», а не куски по категориям.
+ */
+function groupAwareSlices(
+  entries: readonly Entry[],
+  categories: readonly Category[],
+  groupsById: Map<string, Group>,
+): CategorySlice[] {
+  const categoriesSlices = byCategory(
+    entries.filter((entry) => !entry.groupId),
+    categories,
+    'expense',
+  )
+
+  const groupTotals = new Map<string, { total: number; count: number }>()
+  for (const entry of entries) {
+    if (!entry.groupId) continue
+    const row = groupTotals.get(entry.groupId) ?? { total: 0, count: 0 }
+    row.total += entry.amountCents
+    row.count += 1
+    groupTotals.set(entry.groupId, row)
+  }
+
+  const grand =
+    categoriesSlices.reduce((sum, slice) => sum + slice.totalCents, 0) +
+    [...groupTotals.values()].reduce((sum, row) => sum + row.total, 0)
+
+  const groupSlices: CategorySlice[] = [...groupTotals.entries()].map(([groupId, row]) => {
+    const group = groupsById.get(groupId)
+    return {
+      categoryId: `group-${groupId}`,
+      name: group?.title ?? 'Группа покупок',
+      icon: group?.icon ?? 'receipt',
+      color: group?.color ?? '#8a8f88',
+      totalCents: row.total,
+      count: row.count,
+      share: grand > 0 ? row.total / grand : 0,
+    }
+  })
+
+  return [...categoriesSlices, ...groupSlices]
+    .map((slice) => ({ ...slice, share: grand > 0 ? slice.totalCents / grand : 0 }))
+    .sort((a, b) => b.totalCents - a.totalCents)
+}
+
 export function percentShares(values: readonly number[]): number[] {
   const total = values.reduce((sum, v) => sum + v, 0)
   if (total <= 0) return values.map(() => 0)
@@ -487,7 +534,7 @@ export function buildStats(input: StatsInput): Stats {
   const saldoCents = incomeCents - expenseCents
   const avgCheckCents = purchaseCount > 0 ? Math.round(expenseCents / purchaseCount) : 0
 
-  const slices = byCategory(expenses, categories, 'expense')
+  const slices = groupAwareSlices(expenses, categories, groupsById)
   const slicePercents = percentShares(slices.map((s) => s.totalCents))
 
   const buckets = spendBuckets(period, range, current)
@@ -503,7 +550,7 @@ export function buildStats(input: StatsInput): Stats {
     daysElapsed > 0 ? Math.round(expenseCents / daysElapsed / 100) * 100 : 0
 
   const prevCategoryTotals = new Map<string, number>()
-  for (const slice of byCategory(prevExpenses, categories, 'expense')) {
+  for (const slice of groupAwareSlices(prevExpenses, categories, groupsById)) {
     prevCategoryTotals.set(slice.categoryId, slice.totalCents)
   }
 

@@ -88,7 +88,7 @@ const filtered = await page.locator('main').innerText()
 check('фильтр по категории работает', !filtered.includes('Шаурма на углу') || filtered.includes('Продукты'))
 
 // 5. Липкие заголовки при прокрутке
-await page.getByRole('tab', { name: 'Все' }).click()
+await page.getByRole('tab', { name: 'Все', exact: true }).click()
 await page.waitForTimeout(400)
 await page.evaluate(() => window.scrollTo(0, 900))
 await page.waitForTimeout(350)

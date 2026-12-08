@@ -47,6 +47,24 @@ describe('статистика и группы покупок', () => {
     expect(stats.priciest?.amountCents).toBe(60000)
   })
 
+  it('группа показывается отдельной позицией, а не размазана по категориям', () => {
+    // Продукты: только «Кафе» не входит, а продукты целиком ушли в группу
+    expect(stats.slices.map((slice) => slice.name)).toContain('Готовка еды')
+    const group = stats.slices.find((slice) => slice.name === 'Готовка еды')
+    expect(group?.totalCents).toBe(60000)
+    expect(group?.count).toBe(2)
+    expect(group?.icon).toBe('cooking-pot')
+
+    // Продукты отдельной позицией не появляются: их покупки внутри группы
+    expect(stats.slices.some((slice) => slice.name === 'Продукты')).toBe(false)
+
+    // Кафе остаётся обычной категорией
+    expect(stats.slices.find((slice) => slice.name === 'Кафе')?.totalCents).toBe(30000)
+
+    // Сумма долей = 100 %
+    expect(stats.slicePercents.reduce((sum, value) => sum + value, 0)).toBe(100)
+  })
+
   it('без групп ничего не меняется', () => {
     const plain = entries.map((item) => ({ ...item, groupId: undefined }))
     const withoutGroups = buildStats({

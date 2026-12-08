@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { createGroup } from '@/db/repo'
+import { assignToGroup, createGroup } from '@/db/repo'
+import { db } from '@/db/db'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { CATEGORY_COLORS } from '@/features/categories/palette'
 import { useSelectionStore } from '@/features/groups/selectionStore'
 import { dayMonth } from '@/lib/date'
@@ -54,6 +56,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
 
   const total = entries.reduce((sum, e) => sum + e.amountCents, 0)
   const suggestion = useMemo(() => suggestTitle(entries), [entries])
+  const groups = useLiveQuery(() => db.groups.orderBy('createdAt').reverse().toArray(), [], [])
 
   useEffect(() => {
     if (!open) return
@@ -61,6 +64,22 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
     setIcon(GROUP_ICONS[0]!)
     setSaving(false)
   }, [open, suggestion])
+
+  async function addToExisting(groupId: string, groupTitle: string) {
+    if (saving) return
+    setSaving(true)
+    try {
+      await assignToGroup(entries.map((e) => e.id), groupId)
+      clear()
+      onClose()
+      toast.show(`Добавлено в «${groupTitle}»`, {
+        label: 'Открыть',
+        onClick: () => navigate(`/group?id=${groupId}`),
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
 
   async function save() {
     if (saving) return
@@ -103,6 +122,29 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
           <p className="tnum text-[18px]">{formatMoney(total)}</p>
         </div>
       </div>
+
+      {groups.length > 0 && (
+        <div className="mt-4">
+          <span className="text-[13px] text-ink-muted">Добавить в существующую</span>
+          <div className="no-scrollbar mt-1.5 flex gap-1.5 overflow-x-auto pb-1">
+            {groups.map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                disabled={saving}
+                onClick={() => void addToExisting(group.id, group.title)}
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] text-ink disabled:opacity-50"
+              >
+                <Icon name={(group.icon ?? 'receipt') as IconName} size={14} />
+                <span className="max-w-[150px] truncate">{group.title}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-[12.5px] leading-[1.4] text-ink-faint">
+            Или создайте новую группу ниже.
+          </p>
+        </div>
+      )}
 
       <label className="mt-4 block">
         <span className="text-[13px] text-ink-muted">Название</span>

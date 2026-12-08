@@ -16,7 +16,8 @@ import { Icon, type IconName } from '@/ui/Icon'
 const MONTH_BAR = 34
 
 export function HistoryPage() {
-  const { months, categories, loading, canLoadMore, loadMore } = useHistoryData()
+  const [groupFilter, setGroupFilter] = useState<string | null>(null)
+  const { months, categories, loading, canLoadMore, loadMore } = useHistoryData({ groupId: groupFilter })
   const [filter, setFilter] = useState<string | null>(null)
   const [flashId, setFlashId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -48,12 +49,19 @@ export function HistoryPage() {
   const searchResults = useLiveQuery(
     async () => {
       if (!searchTerm) return [] as Entry[]
-      const entries = await db.entries.toArray()
+      const [entries, groups] = await Promise.all([db.entries.toArray(), db.groups.toArray()])
+      // Поиск по группе: слова из названия группы тоже находят её покупки
+      const matchedGroups = new Set(
+        groups
+          .filter((group) => group.title.toLowerCase().includes(searchTerm))
+          .map((group) => group.id),
+      )
       return entries
         .filter((entry) => {
           const title = (entry.title ?? '').toLowerCase()
           const amount = (entry.amountCents / 100).toFixed(2)
-          return title.includes(searchTerm) || amount.includes(searchTerm)
+          const inGroup = entry.groupId ? matchedGroups.has(entry.groupId) : false
+          return title.includes(searchTerm) || amount.includes(searchTerm) || inGroup
         })
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
         .slice(0, 60)
@@ -186,6 +194,29 @@ export function HistoryPage() {
           </Chip>
         ))}
         </div>
+
+      {groups.length > 0 && (
+        <div
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-3"
+          role="tablist"
+          aria-label="Фильтр по группам"
+        >
+          <span className="shrink-0 text-[13px] text-ink-faint">Группы</span>
+          <Chip active={groupFilter === null} onClick={() => setGroupFilter(null)}>
+            Все группы
+          </Chip>
+          {groups.map((group) => (
+            <Chip
+              key={group.id}
+              active={groupFilter === group.id}
+              onClick={() => setGroupFilter((prev) => (prev === group.id ? null : group.id))}
+            >
+              <Icon name={(group.icon ?? 'receipt') as IconName} size={14} />
+              <span className="max-w-[140px] truncate">{group.title}</span>
+            </Chip>
+          ))}
+        </div>
+      )}
 
       {loading && <Skeleton />}
 
