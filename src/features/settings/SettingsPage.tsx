@@ -10,6 +10,7 @@ import { ProviderSheet } from '@/features/providers/ProviderSheet'
 import { UpdateBlock } from '@/features/updates/UpdateBlock'
 import { activeProvider, clearProvider } from '@/lib/providers'
 import { toast } from '@/ui/toastStore'
+import { RELEASE_NOTE } from '@/config/release'
 
 const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'Системная' },
@@ -235,6 +236,12 @@ export function SettingsPage() {
       <section className="mt-6 text-center">
         <p className="text-[13px] text-ink-muted">
           Версия {__APP_VERSION__} · сборка {__BUILD_COMMIT__}
+          {RELEASE_NOTE ? (
+            <>
+              {' '}
+              · <span className="text-accent">{RELEASE_NOTE}</span>
+            </>
+          ) : null}
         </p>
       </section>
     </div>
