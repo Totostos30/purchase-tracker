@@ -148,9 +148,18 @@ export function UpdateBlock() {
         )}
 
         {error && (
-          <p className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-danger">
-            {error}
-          </p>
+          <>
+            <p className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-danger">
+              {error}
+            </p>
+            <button
+              type="button"
+              onClick={openReleasesPage}
+              className="mt-2 min-h-11 w-full rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+            >
+              Скачать APK вручную
+            </button>
+          </>
         )}
       </div>
     </section>

@@ -1,7 +1,7 @@
 {
   "name": "purchase-tracker",
   "private": true,
-  "version": "1.3.3",
+  "version": "1.3.4",
   "type": "module",
   "description": "Личный трекер покупок и денег: чеки, категории, группы, накопления, долги, статистика",
   "scripts": {

@@ -22,11 +22,20 @@ export interface DownloadProgress {
  * Скачивает APK релиза в кэш приложения.
  * Возвращает путь к файлу на устройстве (для установщика).
  */
+const UPDATE_DIR = 'updates'
+
 export async function downloadUpdate(
   release: ReleaseInfo,
   onProgress?: (progress: DownloadProgress) => void,
 ): Promise<string> {
   const name = `sdacha-${release.version}.apk`
+
+  // downloadFile не создаёт каталог сам — иначе ENOENT на …/cache/updates/…
+  try {
+    await Filesystem.mkdir({ path: UPDATE_DIR, directory: Directory.Cache, recursive: true })
+  } catch {
+    // папка уже есть
+  }
 
   const listener = await Filesystem.addListener('progress', (event) => {
     onProgress?.({ loaded: event.bytes, total: event.contentLength ?? 0 })
@@ -35,11 +44,11 @@ export async function downloadUpdate(
   try {
     const result = await Filesystem.downloadFile({
       url: release.apkUrl,
-      path: `updates/${name}`,
+      path: `${UPDATE_DIR}/${name}`,
       directory: Directory.Cache,
-      recursive: true,
     })
-    return result.path ?? `updates/${name}`
+    // Capacitor отдаёт абсолютный путь к файлу — он и нужен установщику
+    return result.path ?? `${UPDATE_DIR}/${name}`
   } finally {
     try {
       await listener.remove()
@@ -51,11 +60,16 @@ export async function downloadUpdate(
 
 /** Открыть системный установщик для скачанного APK */
 export async function installUpdate(path: string): Promise<void> {
-  const fileName = path.split('/').pop() ?? path
-  const { uri } = await Filesystem.getUri({
-    path: `updates/${fileName}`,
-    directory: Directory.Cache,
-  })
+  let absolute = path
+
+  // Если путь относительный — превращаем в абсолютный через Filesystem
+  if (!absolute.startsWith('/')) {
+    const { uri } = await Filesystem.getUri({
+      path: `${UPDATE_DIR}/${path.split('/').pop() ?? path}`,
+      directory: Directory.Cache,
+    })
+    absolute = uri.replace('file://', '')
+  }
 
   const allowed = await ApkInstaller.canInstall().catch(() => ({ allowed: true }))
   if (!allowed.allowed) {
@@ -63,7 +77,7 @@ export async function installUpdate(path: string): Promise<void> {
     throw new Error('Разрешите установку из «Сдачи» в настройках Android и нажмите ещё раз')
   }
 
-  await ApkInstaller.install({ path: uri.replace('file://', '') })
+  await ApkInstaller.install({ path: absolute })
 }
 
 /** Что делать в браузере: открыть страницу релизов */
