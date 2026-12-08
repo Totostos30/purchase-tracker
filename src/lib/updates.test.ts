@@ -27,6 +27,15 @@ describe('обновления из GitHub', () => {
       name: 'sdacha-1.4.0.apk',
     })
     expect(pickApk([{ name: 'readme.md' }])).toBeNull()
+
+    // Несколько APK: берём тот, что совпадает с версией релиза
+    const mixed = [
+      { name: 'sdacha-1.3.0.apk', browser_download_url: 'https://example.com/old.apk', size: 2_000_000 },
+      { name: 'sdacha-1.3.2.apk', browser_download_url: 'https://example.com/new.apk', size: 1_600_000 },
+    ]
+    expect(pickApk(mixed, 'v1.3.2')?.url).toBe('https://example.com/new.apk')
+    // Без совпадения по имени — самый крупный
+    expect(pickApk(mixed, 'v9.9.9')?.url).toBe('https://example.com/old.apk')
     expect(pickApk('нет')).toBeNull()
   })
 

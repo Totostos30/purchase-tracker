@@ -51,22 +51,40 @@ export function isNewer(candidate: string, current: string): boolean {
   return compareVersions(candidate, current) > 0
 }
 
-/** Выбрать APK из assets релиза: первый файл с расширением .apk */
-export function pickApk(assets: unknown): { url: string; size: number; name: string } | null {
+/**
+ * Выбрать APK из assets релиза.
+ * В старых релизах могло остаться несколько файлов, поэтому сначала ищем тот,
+ * в имени которого есть версия релиза, и только потом берём любой APK.
+ */
+export function pickApk(
+  assets: unknown,
+  version = '',
+): { url: string; size: number; name: string } | null {
   if (!Array.isArray(assets)) return null
+
+  const candidates: { url: string; size: number; name: string }[] = []
   for (const asset of assets) {
     if (!asset || typeof asset !== 'object') continue
     const record = asset as { name?: unknown; browser_download_url?: unknown; size?: unknown }
     const name = typeof record.name === 'string' ? record.name : ''
     if (!name.toLowerCase().endsWith('.apk')) continue
     if (typeof record.browser_download_url !== 'string') continue
-    return {
+    candidates.push({
       url: record.browser_download_url,
       size: typeof record.size === 'number' ? record.size : 0,
       name,
-    }
+    })
   }
-  return null
+  if (candidates.length === 0) return null
+
+  const wanted = version.replace(/^v/i, '')
+  if (wanted) {
+    const match = candidates.find((candidate) => candidate.name.includes(wanted))
+    if (match) return match
+  }
+
+  // Запасной путь: самый крупный файл — обычно это и есть APK нужной версии
+  return candidates.sort((a, b) => b.size - a.size)[0] ?? null
 }
 
 /** Разбор ответа GitHub в наш ReleaseInfo */
@@ -85,7 +103,7 @@ export function parseRelease(payload: unknown): ReleaseInfo | null {
 
   const tag = typeof data.tag_name === 'string' ? data.tag_name : ''
   if (!tag) return null
-  const apk = pickApk(data.assets)
+  const apk = pickApk(data.assets, tag)
   if (!apk) return null
 
   return {
