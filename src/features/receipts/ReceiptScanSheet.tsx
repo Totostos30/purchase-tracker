@@ -9,10 +9,10 @@ import {
 } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { navigate } from '@/lib/router'
-import { editor } from '@/features/entries/editorStore'
 import { activeProvider } from '@/lib/providers'
 import { scanQrImage } from '@/features/receipts/qrImage'
-import { describeQrReceipt } from '@/features/receipts/qr'
+import { fetchReceiptByQr, fnsErrorMessage } from '@/features/fns/client'
+import { hasFnsSession } from '@/features/fns/config'
 import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
@@ -127,35 +127,44 @@ export function ReceiptScanSheet() {
     return 'Не удалось распознать чек. Попробуйте другое фото или введите сумму вручную.'
   }
 
-  /** Второй метод: QR-код чека. Позиции из ФНС пока не запрашиваем — берём сумму и дату */
+  /**
+   * Второй метод: QR-код чека. Строку отправляем в ФНС и забираем полный чек:
+   * позиции, цены и продавца. Без входа в ЛК ФНС не работает.
+   */
   async function onPickQr(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
 
     setError(null)
-    try {
-      const result = await scanQrImage(file)
-      if (!result) {
-        toast.show('QR-код не найден на снимке — попробуйте ближе и без блика')
-        return
-      }
-      if (!result.receipt) {
-        toast.show('Это не QR кассового чека — нужен код ФНС')
-        return
-      }
+    const decoded = await scanQrImage(file).catch(() => null)
+    if (!decoded) {
+      toast.show('QR-код не найден на снимке — попробуйте ближе и без блика')
+      return
+    }
+    if (!decoded.receipt) {
+      toast.show('Это не QR кассового чека — нужен код ФНС')
+      return
+    }
 
-      const receipt = result.receipt
+    if (!hasFnsSession()) {
       close()
-      editor.openCreate({
-        amountCents: receipt.sumCents,
-        date: receipt.date,
-        title: 'Чек ФНС',
-        note: `ФНС: ФН ${receipt.fn}, ФД ${receipt.fd}, ФП ${receipt.fp}`,
+      toast.show('Войдите в ФНС в настройках — без этого чек не запросить')
+      navigate('/settings')
+      return
+    }
+
+    setStage('ai')
+    try {
+      const result = await fetchReceiptByQr(decoded.raw, {
+        onStatus: (message) => setError(message),
       })
-      toast.show(`${describeQrReceipt(receipt)} — позиции появятся, когда подключим ФНС`)
-    } catch {
-      toast.show('Не удалось прочитать QR-код')
+      if (!openRef.current) return
+      setDraft({ photo: file, source: 'qr', parsed: result.parsed })
+    } catch (failure) {
+      if (!openRef.current) return
+      setStage('error')
+      setError(failure instanceof Error ? fnsErrorMessage(failure) : 'Чек не получен')
     }
   }
 

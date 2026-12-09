@@ -8,6 +8,7 @@ import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { Icon } from '@/ui/Icon'
 import { ProviderSheet } from '@/features/providers/ProviderSheet'
 import { UpdateBlock } from '@/features/updates/UpdateBlock'
+import { FnsBlock } from '@/features/fns/FnsBlock'
 import { activeProvider, clearProvider } from '@/lib/providers'
 import { toast } from '@/ui/toastStore'
 import { RELEASE_NOTE } from '@/config/release'
@@ -143,6 +144,8 @@ export function SettingsPage() {
       </section>
 
       <UpdateBlock />
+
+      <FnsBlock />
 
       {/* Распознавание чеков: провайдер и ключ задаются в форме */}
       <section className="mt-5">
