@@ -2,6 +2,7 @@ import { db } from '@/db/db'
 import { parseFnsQr, type QrReceipt } from '@/features/receipts/qr'
 import type { ParsedItem, ParsedReceipt } from '@/features/receipts/parse'
 import { readFnsSettings, writeFnsSettings } from '@/features/fns/config'
+import { isNativeApp } from '@/lib/platform'
 
 /**
  * Адаптер неофициального API «Проверки чеков» ФНС.
@@ -21,6 +22,13 @@ const SESSION_STALE_MS = 12 * 60 * 60 * 1000
 
 /** Допуск сверки позиций с итогом: кассы округляют */
 const SUM_TOLERANCE_CENTS = 2
+
+import { fnsLog } from '@/features/fns/log'
+
+/** Диагностика: пишется в журнал настроек и в logcat */
+function log(...args: unknown[]): void {
+  fnsLog(args.map((value) => (typeof value === 'string' ? value : JSON.stringify(value))).join(' '))
+}
 
 export type FnsErrorCode =
   | 'auth'
@@ -67,6 +75,8 @@ export function fnsErrorMessage(error: unknown): string {
         return 'Заполните данные ФНС в настройках: ИНН и client_secret'
       case 'network':
         return 'Сервис ФНС недоступен, попробуйте позже'
+      case 'server':
+        return 'ФНС ответила неожиданно — откройте журнал ФНС в настройках'
       default:
         return 'Не удалось проверить чек. Попробуйте позже'
     }
@@ -112,7 +122,8 @@ async function send(method: 'GET' | 'POST', path: string, body?: unknown, useSes
     response = await fetch(`${FNS_HOST}${path}`, {
       method,
       headers: headers(useSession),
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      // CapacitorHttp в APK сериализует объект сам; строка может задвоиться в JSON
+      ...(body !== undefined ? { body: isNativeApp() ? (body as BodyInit) : JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(30_000),
     })
   } catch (error) {
@@ -122,7 +133,10 @@ async function send(method: 'GET' | 'POST', path: string, body?: unknown, useSes
     throw new FnsError('network', 'Нет связи с ФНС')
   }
 
-  if (!response.ok) throw mapHttpError(response.status)
+  if (!response.ok) {
+    log(`${method} ${path} → HTTP ${response.status}`)
+    throw mapHttpError(response.status)
+  }
 
   let text = ''
   try {
@@ -134,8 +148,11 @@ async function send(method: 'GET' | 'POST', path: string, body?: unknown, useSes
   if (!text.trim()) throw new FnsError('server', 'ФНС вернула пустой ответ')
 
   try {
-    return JSON.parse(text) as unknown
+    const parsed = JSON.parse(text) as unknown
+    log(`${method} ${path} → HTTP ${response.status} ok`)
+    return parsed
   } catch {
+    log(`${method} ${path} → не JSON:`, text.slice(0, 120))
     // Не JSON: по опыту это либо протухшая сессия, либо жалоба на заголовки
     if (/session/i.test(text)) throw new FnsError('session', 'Сессия не найдена')
     if (/header is missing/i.test(text)) throw new FnsError('request', 'ФНС не увидела обязательный заголовок')
@@ -171,12 +188,14 @@ export async function fnsLogin(inn: string, password: string): Promise<void> {
   if (!settings.clientSecret.trim()) throw new FnsError('config', 'Не указан client_secret')
 
   writeFnsSettings({ inn: inn.trim() })
+  log('вход в ФНС…')
   const data = await send('POST', '/v2/mobile/users/lkfl/auth', {
     inn: inn.trim(),
     password,
     client_secret: settings.clientSecret.trim(),
   })
   saveSession(data)
+  log('сессия получена')
 }
 
 /** Продление сессии: один общий промис, чтобы не было гонки refresh'ей */
@@ -192,6 +211,7 @@ export async function fnsRefresh(): Promise<void> {
       refresh_token: settings.refreshToken,
     })
     saveSession(data)
+    log('сессия обновлена')
   })()
 
   try {
@@ -238,7 +258,9 @@ async function createTicket(qr: string): Promise<TicketCreated> {
   }
 
   if (typeof data?.id !== 'string') throw new FnsError('server', 'ФНС не вернула id тикета')
-  return { id: data.id, status: typeof data.status === 'number' ? data.status : 0 }
+  const status = typeof data.status === 'number' ? data.status : 0
+  log(`тикет ${data.id}, статус ${status}`)
+  return { id: data.id, status }
 }
 
 function assertTicketStatus(status: number): void {
@@ -426,6 +448,7 @@ export async function fetchReceiptByQr(qrString: string, options: FetchOptions =
       )
 
       if (hasReceipt) {
+        log('чек получен', qr.key)
         const parsed = documentToParsed(payload, qr)
         await db.fnsCache
           .put({ key: qr.key, ticketId: ticket.id, payload: JSON.stringify(payload), createdAt: Date.now() })
@@ -449,5 +472,6 @@ export async function fetchReceiptByQr(qrString: string, options: FetchOptions =
   if (lastError instanceof FnsError && ['session', 'notreceipt', 'upgrade'].includes(lastError.code)) {
     throw lastError
   }
+  log('чек не появился за отведённое время')
   throw new FnsError('notfound', 'Чек ещё не дошёл до ФНС')
 }

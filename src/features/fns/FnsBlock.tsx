@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { fnsLogin, FnsError, fnsErrorMessage } from '@/features/fns/client'
 import { clearFnsSession, hasFnsSession, readFnsSettings, writeFnsSettings } from '@/features/fns/config'
 import { toast } from '@/ui/toastStore'
+import { clearFnsLog, readFnsLog } from '@/features/fns/log'
 
 const INPUT =
   'mt-1.5 min-h-11 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 text-[15px] outline-none focus:border-accent'
@@ -18,6 +19,13 @@ export function FnsBlock() {
   const [logged, setLogged] = useState(hasFnsSession())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [journal, setJournal] = useState(() => readFnsLog().slice(-6))
+  const [journalOpen, setJournalOpen] = useState(false)
+
+  function refreshJournal() {
+    setJournal(readFnsLog().slice(-6))
+    setJournalOpen(true)
+  }
 
   async function login() {
     if (busy) return
@@ -28,9 +36,11 @@ export function FnsBlock() {
       await fnsLogin(inn, password)
       setPassword('')
       setLogged(true)
+      refreshJournal()
       toast.show('Подключились к ФНС')
     } catch (failure) {
       setError(failure instanceof FnsError ? fnsErrorMessage(failure) : 'Не удалось войти')
+      refreshJournal()
     } finally {
       setBusy(false)
     }
@@ -124,6 +134,47 @@ export function FnsBlock() {
             </button>
           )}
         </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => (journalOpen ? setJournalOpen(false) : refreshJournal())}
+            className="min-h-11 rounded-full px-3 text-[13px] text-accent"
+          >
+            {journalOpen ? 'Скрыть журнал' : `Журнал ФНС${journal.length ? ` (${journal.length})` : ''}`}
+          </button>
+          {journalOpen && journal.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                clearFnsLog()
+                setJournal([])
+              }}
+              className="min-h-11 rounded-full px-3 text-[13px] text-ink-muted"
+            >
+              Очистить
+            </button>
+          )}
+        </div>
+
+        {journalOpen && (
+          <div className="mt-2 max-h-40 overflow-y-auto rounded-[var(--r-sm)] bg-base px-2.5 py-2">
+            {journal.length === 0 ? (
+              <p className="text-[13px] text-ink-faint">Пока пусто — попробуйте войти или отсканировать QR.</p>
+            ) : (
+              <ul className="space-y-1">
+                {journal.map((entry, index) => (
+                  <li key={`${entry.at}-${index}`} className="text-[13px] leading-[1.35] text-ink-muted">
+                    <span className="tnum text-ink-faint">
+                      {new Date(entry.at).toLocaleTimeString('ru-RU')}
+                    </span>{' '}
+                    {entry.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <p className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2.5 text-[13px] leading-[1.45] text-warning">
           Это неофициальное API «Проверки чеков». Запросы идут только из приложения (в браузере их блокирует

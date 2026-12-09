@@ -26,8 +26,16 @@ export const FNS_DEFAULTS = {
    * client_secret мобильного приложения ФНС (iOS-сборка — значение из открытых
    * разборов API). Пользователь может заменить его в настройках, если ФНС сменит.
    */
-  clientSecret: 'IyvrAbKt9h/8p6a7QPh8gpkXYQ4=',
+  clientSecretIOS: 'IyvrAbKt9h/8p6a7QPh8gpkXYQ4=',
+  clientSecretAndroid: 'mnALjKobrqT/sC9um4wXlamXnOo=',
 } as const
+
+/** В APK подставляем секрет Android-сборки ФНС, в остальных случаях — iOS */
+function defaultSecret(): string {
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+  const isAndroid = /Android/i.test(userAgent)
+  return isAndroid ? FNS_DEFAULTS.clientSecretAndroid : FNS_DEFAULTS.clientSecretIOS
+}
 
 function randomDeviceId(): string {
   const cryptoObject = typeof crypto !== 'undefined' ? crypto : undefined
@@ -52,7 +60,7 @@ export function readFnsSettings(): FnsSettings {
     deviceId: parsed.deviceId || randomDeviceId(),
     clientVersion: parsed.clientVersion || FNS_DEFAULTS.clientVersion,
     deviceOs: parsed.deviceOs || FNS_DEFAULTS.deviceOs,
-    clientSecret: parsed.clientSecret || FNS_DEFAULTS.clientSecret,
+    clientSecret: parsed.clientSecret || defaultSecret(),
     ...(parsed.sessionId ? { sessionId: parsed.sessionId } : {}),
     ...(parsed.refreshToken ? { refreshToken: parsed.refreshToken } : {}),
     ...(parsed.sessionSavedAt ? { sessionSavedAt: parsed.sessionSavedAt } : {}),

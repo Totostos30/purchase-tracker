@@ -1,5 +1,6 @@
 /** Работаем ли внутри APK (Capacitor), а не в обычном браузере */
 export function isNativeApp(): boolean {
+  if (typeof window === 'undefined') return false
   const capacitor = (window as unknown as {
     Capacitor?: { isNativePlatform?: () => boolean; platform?: string }
   }).Capacitor
