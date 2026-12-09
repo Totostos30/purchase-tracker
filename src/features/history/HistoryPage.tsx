@@ -385,24 +385,18 @@ function Chip({
   onClick: () => void
   children: ReactNode
 }) {
-  const reduced = useReducedMotion()
+  // Без общего layoutId: переезд плашки между рядами фильтров выглядел как
+  // «клон», который летит и прячется за соседнюю плитку. Просто цвет.
   return (
     <button
       type="button"
       onClick={onClick}
       role="tab"
       aria-selected={active}
-      className={`relative flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] transition-colors ${
+      className={`relative flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] transition-colors duration-150 ${
         active ? 'bg-accent text-accent-ink' : 'bg-surface text-ink-muted'
       }`}
     >
-      {active && (
-        <motion.span
-          layoutId="filter-chip"
-          className="absolute inset-0 rounded-full bg-accent"
-          transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
-        />
-      )}
       <span className="relative flex items-center gap-1.5">{children}</span>
     </button>
   )

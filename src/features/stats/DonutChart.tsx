@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { Entry } from '@/db/types'
 import type { CategorySlice } from '@/lib/ledger'
@@ -13,6 +13,8 @@ interface DonutChartProps {
   totalCents: number
   /** покупки периода, новые сверху */
   expenses: Entry[]
+  /** настоящие покупки групп: для раскрытия группы по датам */
+  groupEntries?: Record<string, Entry[]>
 }
 
 const CENTER = 100
@@ -42,10 +44,11 @@ function arcPath(a0: number, a1: number): string {
  * Донат расходов: свои дуги на `path` + анимация `pathLength`, без чарт-библиотек.
  * Сектор и строка легенды — один и тот же выбор: тап раскрывает покупки категории.
  */
-export function DonutChart({ slices, percents, totalCents, expenses }: DonutChartProps) {
+export function DonutChart({ slices, percents, totalCents, expenses, groupEntries }: DonutChartProps) {
   const reduced = useReducedMotion()
   const uid = useId()
   const [openId, setOpenId] = useState<string | null>(null)
+  const rootRef = useRef<HTMLUListElement>(null)
 
   const byCategory = useMemo(() => {
     const map = new Map<string, Entry[]>()
@@ -55,8 +58,25 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
       list.push(entry)
       map.set(key, list)
     }
+    // Группы раскрываем настоящими покупками: у каждой своя дата и сумма
+    for (const [groupId, list] of Object.entries(groupEntries ?? {})) {
+      map.set(`group-${groupId}`, list)
+    }
     return map
-  }, [expenses])
+  }, [expenses, groupEntries])
+
+  // Снимаем выделение по клику мимо кольца и легенды
+  useEffect(() => {
+    if (!openId) return
+    const onPointerDown = (event: PointerEvent) => {
+      const root = rootRef.current
+      if (!root) return
+      if (event.target instanceof Node && root.contains(event.target)) return
+      setOpenId(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [openId])
 
   const single = slices.length === 1
   const firstSlice = slices[0]
@@ -152,7 +172,7 @@ export function DonutChart({ slices, percents, totalCents, expenses }: DonutChar
         </div>
       </div>
 
-      <ul className="mt-4">
+      <ul ref={rootRef} className="mt-4">
         {slices.map((slice, index) => {
           const open = openId === slice.categoryId
           const listId = `${uid}-${slice.categoryId}`

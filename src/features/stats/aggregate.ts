@@ -463,6 +463,8 @@ export interface Stats {
   slicePercents: number[]
   /** покупки периода, новые сверху — для раскрытия категории в легенде */
   expenses: Entry[]
+  /** настоящие покупки групп по id — раскрытие группы по датам */
+  groupEntries: Record<string, Entry[]>
   bucketUnit: 'day' | 'month'
   buckets: Bucket[]
   peak: Bucket | null
@@ -558,6 +560,14 @@ export function buildStats(input: StatsInput): Stats {
     }),
   ]
 
+  // Для раскрытия группы в легенде показываем её настоящие покупки по датам
+  const groupEntries: Record<string, Entry[]> = {}
+  for (const [groupId] of groupedTotals) {
+    groupEntries[groupId] = expenses
+      .filter((entry) => entry.groupId === groupId)
+      .sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1))
+  }
+
   const slices = groupAwareSlices(expenses, categories, groupsById)
   const slicePercents = percentShares(slices.map((s) => s.totalCents))
 
@@ -593,6 +603,7 @@ export function buildStats(input: StatsInput): Stats {
     slices,
     slicePercents,
     expenses: effectiveExpenses,
+    groupEntries,
     bucketUnit: period === 'year' ? 'month' : 'day',
     buckets,
     peak,

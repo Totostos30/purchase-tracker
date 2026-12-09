@@ -59,6 +59,7 @@ export function StatsPage() {
             percents={stats.slicePercents}
             totalCents={stats.expenseCents}
             expenses={stats.expenses}
+          groupEntries={stats.groupEntries}
           />
 
           <BarsChart
