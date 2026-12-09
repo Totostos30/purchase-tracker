@@ -110,9 +110,20 @@ export function ReceiptReviewSheet() {
       }
 
       const receiptId = newId()
+      const fiscal = draft.parsed.fiscal
       const receiptBase = {
         id: receiptId,
         source: receiptSource,
+        ...(fiscal?.fn && fiscal?.fd && fiscal?.fp
+          ? {
+              fiscal: {
+                fn: fiscal.fn,
+                fd: fiscal.fd,
+                fp: fiscal.fp,
+                ...(draft.parsed.operationType ? { kind: String(draft.parsed.operationType) } : {}),
+              },
+            }
+          : {}),
         ...(receiptTotal ? { totalCents: receiptTotal } : {}),
         ...(draft.parsed.rawText ? { rawText: draft.parsed.rawText } : {}),
         ...(photoId ? { photoId } : {}),

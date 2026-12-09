@@ -69,7 +69,7 @@ export function FnsBlock() {
             }}
             spellCheck={false}
             autoComplete="off"
-            placeholder="введите строку"
+            placeholder="подставлен по умолчанию, можно заменить"
             className={INPUT}
           />
         </label>

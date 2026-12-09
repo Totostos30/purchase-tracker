@@ -53,6 +53,10 @@ export interface ParsedItem {
 export interface ParsedReceipt {
   totalCents?: number
   date?: string
+  /** 1 — приход, 2 — возврат прихода, 3 — расход, 4 — возврат расхода */
+  operationType?: number
+  /** фискальные данные из QR: нужны для проверки и дедупликации */
+  fiscal?: { fn?: string; fd?: string; fp?: string }
   items: ParsedItem[]
   rawText: string
   /** что не сошлось — показываем пользователю спокойным текстом */

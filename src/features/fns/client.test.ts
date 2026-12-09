@@ -89,6 +89,95 @@ describe('ФНС: клиент', () => {
     expect(calls.some((call) => call.includes('/v2/mobile/users/refresh'))).toBe(true)
   })
 
+  it('обновляет сессию, если сервер ответил 200 с текстом Session was not found', async () => {
+    writeFnsSettings({ sessionId: 'old', refreshToken: 'refresh' })
+
+    let attempts = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (String(url).includes('/v2/mobile/users/refresh')) {
+          return new Response(JSON.stringify({ sessionId: 'new', refresh_token: 'r2' }), { status: 200 })
+        }
+        if (String(url).endsWith('/v2/ticket')) {
+          attempts += 1
+          if (attempts === 1) return new Response('Session was not found', { status: 200 })
+          return new Response(JSON.stringify({ id: 't1', status: 2 }), { status: 200 })
+        }
+        return new Response(JSON.stringify(RECEIPT), { status: 200 })
+      }),
+    )
+
+    const result = await fetchReceiptByQr(QR, { delaysMs: [0] })
+    expect(result.parsed.items).toHaveLength(2)
+    expect(attempts).toBe(2)
+  })
+
+  it('не повторяет ожидание при статусе 8 и 15', async () => {
+    writeFnsSettings({ sessionId: 's', refreshToken: 'r' })
+
+    for (const [status, code] of [
+      [8, 'notfound'],
+      [15, 'notreceipt'],
+    ] as const) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify({ id: 't1', status }), { status: 200 })),
+      )
+
+      await expect(fetchReceiptByQr(QR, { delaysMs: [0] })).rejects.toMatchObject({ code })
+    }
+  })
+
+  it('берёт дату из operation.date с часовым поясом', () => {
+    const payload = { ...RECEIPT, operation: { date: '2020-07-26T04:41:00+03:00', type: 1 } }
+    const parsed = documentToParsed(payload, {
+      date: '2020-07-27',
+      sumCents: 125000,
+      fn: '9999078900012345',
+      fd: '12345',
+      fp: '1234567890',
+      operation: 1,
+      raw: QR,
+      key: 'k',
+    })
+    expect(parsed.date).toBe('2020-07-26')
+    expect(parsed.operationType).toBe(1)
+    expect(parsed.fiscal?.fn).toBe('9999078900012345')
+  })
+
+  it('берёт чек из ticket.document (как в реальном ответе)', () => {
+    const payload = { ticket: { document: RECEIPT.document } }
+    const parsed = documentToParsed(payload, {
+      date: '2026-01-15',
+      sumCents: 125000,
+      fn: '9999078900012345',
+      fd: '12345',
+      fp: '1234567890',
+      operation: 1,
+      raw: QR,
+      key: 'k',
+    })
+    expect(parsed.items).toHaveLength(2)
+    expect(parsed.totalCents).toBe(125000)
+  })
+
+  it('предупреждает про возврат', () => {
+    const payload = { ...RECEIPT, operation: { type: 2, date: '2026-01-15T14:30:00+03:00' } }
+    const parsed = documentToParsed(payload, {
+      date: '2026-01-15',
+      sumCents: 125000,
+      fn: '9999078900012345',
+      fd: '12345',
+      fp: '1234567890',
+      operation: 2,
+      raw: QR,
+      key: 'k',
+    })
+    expect(parsed.operationType).toBe(2)
+    expect(parsed.warnings.some((warning) => warning.includes('возврат'))).toBe(true)
+  })
+
   it('возвращает кэш без повторных запросов', async () => {
     writeFnsSettings({ sessionId: 's', refreshToken: 'r' })
     await db.fnsCache.put({ key: '9999078900012345-12345-1234567890', payload: JSON.stringify(RECEIPT), createdAt: Date.now() })

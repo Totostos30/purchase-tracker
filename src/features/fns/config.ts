@@ -22,6 +22,11 @@ export interface FnsSettings {
 export const FNS_DEFAULTS = {
   clientVersion: '2.9.0',
   deviceOs: 'Android 14',
+  /**
+   * client_secret мобильного приложения ФНС (iOS-сборка — значение из открытых
+   * разборов API). Пользователь может заменить его в настройках, если ФНС сменит.
+   */
+  clientSecret: 'IyvrAbKt9h/8p6a7QPh8gpkXYQ4=',
 } as const
 
 function randomDeviceId(): string {
@@ -47,7 +52,7 @@ export function readFnsSettings(): FnsSettings {
     deviceId: parsed.deviceId || randomDeviceId(),
     clientVersion: parsed.clientVersion || FNS_DEFAULTS.clientVersion,
     deviceOs: parsed.deviceOs || FNS_DEFAULTS.deviceOs,
-    clientSecret: parsed.clientSecret ?? '',
+    clientSecret: parsed.clientSecret || FNS_DEFAULTS.clientSecret,
     ...(parsed.sessionId ? { sessionId: parsed.sessionId } : {}),
     ...(parsed.refreshToken ? { refreshToken: parsed.refreshToken } : {}),
     ...(parsed.sessionSavedAt ? { sessionSavedAt: parsed.sessionSavedAt } : {}),
