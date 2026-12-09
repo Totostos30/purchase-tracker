@@ -25,6 +25,7 @@ function formatAmountTyping(value: string): string {
 export function EntryEditor() {
   const open = useEditorStore((s) => s.open)
   const entry = useEditorStore((s) => s.entry)
+  const draft = useEditorStore((s) => s.draft)
   const close = useEditorStore((s) => s.close)
   const reduced = useReducedMotion()
 
@@ -60,14 +61,15 @@ export function EntryEditor() {
 
   useEffect(() => {
     if (!open) return
-    setAmount(entry ? String(entry.amountCents / 100).replace('.', ',') : '')
+    const amountCents = entry?.amountCents ?? draft?.amountCents
+    setAmount(amountCents ? String(amountCents / 100).replace('.', ',') : '')
     setCategoryId(entry?.categoryId ?? 'exp-other')
-    setDate(entry?.date ?? todayISO())
-    setTitle(entry?.title ?? '')
+    setDate(entry?.date ?? draft?.date ?? todayISO())
+    setTitle(entry?.title ?? draft?.title ?? '')
     setSaving(false)
     // сразу вводим сумму — это первое, что нужно
     setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 250)
-  }, [open, entry])
+  }, [open, entry, draft])
 
   const cents = parseMoneyInput(amount)
   const valid = cents !== null && cents > 0
@@ -109,6 +111,7 @@ export function EntryEditor() {
           categoryId,
           date: safeDate,
           ...(name ? { title: name } : {}),
+          ...(draft?.note ? { note: draft.note } : {}),
           source: 'manual',
         })
         toast.show('Покупка добавлена', {

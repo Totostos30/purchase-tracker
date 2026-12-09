@@ -9,7 +9,10 @@ import {
 } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { navigate } from '@/lib/router'
+import { editor } from '@/features/entries/editorStore'
 import { activeProvider } from '@/lib/providers'
+import { scanQrImage } from '@/features/receipts/qrImage'
+import { describeQrReceipt } from '@/features/receipts/qr'
 import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
@@ -37,6 +40,7 @@ export function ReceiptScanSheet() {
   const [hasKey, setHasKey] = useState(() => Boolean(activeProvider()?.apiKey))
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
+  const qrRef = useRef<HTMLInputElement>(null)
   const openRef = useRef(open)
   openRef.current = open
 
@@ -121,6 +125,38 @@ export function ReceiptScanSheet() {
       return 'Нет связи с сервисом распознавания. Проверьте интернет.'
     }
     return 'Не удалось распознать чек. Попробуйте другое фото или введите сумму вручную.'
+  }
+
+  /** Второй метод: QR-код чека. Позиции из ФНС пока не запрашиваем — берём сумму и дату */
+  async function onPickQr(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setError(null)
+    try {
+      const result = await scanQrImage(file)
+      if (!result) {
+        toast.show('QR-код не найден на снимке — попробуйте ближе и без блика')
+        return
+      }
+      if (!result.receipt) {
+        toast.show('Это не QR кассового чека — нужен код ФНС')
+        return
+      }
+
+      const receipt = result.receipt
+      close()
+      editor.openCreate({
+        amountCents: receipt.sumCents,
+        date: receipt.date,
+        title: 'Чек ФНС',
+        note: `ФНС: ФН ${receipt.fn}, ФД ${receipt.fd}, ФП ${receipt.fp}`,
+      })
+      toast.show(`${describeQrReceipt(receipt)} — позиции появятся, когда подключим ФНС`)
+    } catch {
+      toast.show('Не удалось прочитать QR-код')
+    }
   }
 
   function onPick(event: React.ChangeEvent<HTMLInputElement>) {
@@ -211,6 +247,17 @@ export function ReceiptScanSheet() {
           tabIndex={-1}
         />
         <input
+          ref={qrRef}
+          data-testid="receipt-qr-input"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={(event) => void onPickQr(event)}
+          className="sr-only"
+          aria-hidden
+          tabIndex={-1}
+        />
+        <input
           ref={galleryRef}
           type="file"
           accept="image/*"
@@ -250,14 +297,27 @@ export function ReceiptScanSheet() {
             Открыть камеру
           </button>
 
-          <button
-            type="button"
-            disabled={busy || !hasKey}
-            onClick={() => galleryRef.current?.click()}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 text-[15px] text-ink disabled:opacity-40"
-          >
-            Выбрать фото из галереи
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={busy || !hasKey}
+              onClick={() => galleryRef.current?.click()}
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 px-2 text-[14px] text-ink disabled:opacity-40"
+            >
+              <Icon name="upload" size={18} />
+              Из галереи
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => qrRef.current?.click()}
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 px-2 text-[14px] text-ink disabled:opacity-40"
+            >
+              <Icon name="scan" size={18} />
+              QR-код чека
+            </button>
+          </div>
         </div>
 
         {folderName && (
