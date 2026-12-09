@@ -75,21 +75,26 @@ export function HistoryPage() {
   const groups = useLiveQuery(() => db.groups.toArray(), [], [] as Group[])
   const groupsById = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups])
 
-  /** Записи групп: в ленте группа рисуется одним блоком, а не строками по дням */
-  const groupedEntries = useMemo(() => {
+  /**
+   * Покупки одной группы, разложенные по дням.
+   * В каждом дне группа рисуется отдельным блоком (со своей шапкой и суммой дня),
+   * а в статистике вся группа по-прежнему считается одной тратой.
+   */
+  const groupEntriesByDay = useMemo(() => {
     const map = new Map<string, Entry[]>()
     for (const month of months) {
       for (const day of month.days) {
         for (const entry of day.entries) {
           if (!entry.groupId) continue
-          const list = map.get(entry.groupId) ?? []
+          const key = `${day.date}|${entry.groupId}`
+          const list = map.get(key) ?? []
           list.push(entry)
-          map.set(entry.groupId, list)
+          map.set(key, list)
         }
       }
     }
     for (const list of map.values()) {
-      list.sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1))
+      list.sort((a, b) => b.createdAt - a.createdAt)
     }
     return map
   }, [months])
@@ -303,12 +308,12 @@ export function HistoryPage() {
                       />
                     )
                   }
-                  // группу показываем один раз — там, где её самая свежая запись
-                  const groupItems = groupedEntries.get(entry.groupId)
+                  // группу показываем один раз в этом дне — у её самой свежей записи
+                  const groupItems = groupEntriesByDay.get(`${entry.date}|${entry.groupId}`)
                   if (!groupItems || groupItems[0]?.id !== entry.id) return null
                   return (
                     <GroupBlock
-                      key={`group-${entry.groupId}`}
+                      key={`group-${entry.date}-${entry.groupId}`}
                       group={groupsById.get(entry.groupId)}
                       entries={groupItems}
                       categories={byId}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
+import { addEntry, assignToGroup, deleteEntry, updateEntry } from '@/db/repo'
 import { useEditorStore } from '@/features/entries/editorStore'
 import { markSaved } from '@/features/entries/recentSave'
 import { receiptFlow } from '@/features/receipts/receiptStore'
@@ -37,10 +37,26 @@ export function EntryEditor() {
   const [amount, setAmount] = useState('')
   const [categoryId, setCategoryId] = useState<string>('exp-other')
   const [date, setDate] = useState(todayISO())
+  const [groupTitle, setGroupTitle] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const amountRef = useRef<HTMLInputElement>(null)
+
+  // Название группы для подписи «В группе «…»»
+  useEffect(() => {
+    let cancelled = false
+    if (!open || !entry?.groupId) {
+      setGroupTitle(null)
+      return
+    }
+    void db.groups.get(entry.groupId).then((group) => {
+      if (!cancelled) setGroupTitle(group?.title ?? 'Группа покупок')
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, entry?.groupId, entry?.id])
 
   useEffect(() => {
     if (!open) return
@@ -224,6 +240,27 @@ export function EntryEditor() {
           })}
         </div>
       </div>
+
+      {/* Группа: показываем, если покупка входит в группу */}
+      {isEdit && entry?.groupId && groupTitle && (
+        <div className="mt-3 flex items-center gap-2 rounded-[var(--r-sm)] bg-surface px-3.5 py-2.5">
+          <Icon name="receipt" size={16} className="shrink-0 text-ink-muted" />
+          <span className="min-w-0 flex-1 truncate text-[13px] text-ink-muted">
+            В группе «{groupTitle}»
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void assignToGroup([entry.id], null)
+              toast.show('Покупка убрана из группы')
+              close()
+            }}
+            className="min-h-9 shrink-0 rounded-full px-3 text-[13px] text-ink-muted active:bg-surface-2"
+          >
+            Убрать из группы
+          </button>
+        </div>
+      )}
 
       {/* Дата */}
       <div className="mb-3 mt-3">

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { Category, Entry } from '@/db/types'
 import { selection, useSelectionStore } from '@/features/groups/selectionStore'
 import { timeOf } from '@/lib/date'
@@ -10,6 +10,8 @@ interface EntryRowProps {
   onPress?: (entry: Entry) => void
   /** Подсветить строку: она только что сохранена */
   flash?: boolean
+  /** Кнопка действия справа (например, «Убрать» из группы) */
+  action?: ReactNode
 }
 
 /** Куда идут деньги для не-покупок: подпись и цвет */
@@ -36,7 +38,7 @@ const LONG_PRESS_MS = 380
  * Строка таблицы: время · что · сумма.
  * Долгое нажатие включает режим выбора покупок (для групп), обычный тап — правка.
  */
-export function EntryRow({ entry, category, onPress, flash = false }: EntryRowProps) {
+export function EntryRow({ entry, category, onPress, flash = false, action }: EntryRowProps) {
   const selectionActive = useSelectionStore((s) => s.active)
   const selected = useSelectionStore((s) => s.items.some((e) => e.id === entry.id))
   const timer = useRef<number | undefined>(undefined)
@@ -75,7 +77,7 @@ export function EntryRow({ entry, category, onPress, flash = false }: EntryRowPr
   }
 
   return (
-    <li className={`${selected ? 'bg-accent/10' : ''} ${flash ? 'pt-flash' : ''}`}>
+    <li className={`relative ${selected ? 'bg-accent/10' : ''} ${flash ? 'pt-flash' : ''}`}>
       <button
         type="button"
         onClick={handleClick}
@@ -85,7 +87,7 @@ export function EntryRow({ entry, category, onPress, flash = false }: EntryRowPr
         onPointerCancel={cancelLongPress}
         onContextMenu={(e) => e.preventDefault()}
         aria-pressed={selectionActive ? selected : undefined}
-        className={`grid w-full items-start gap-x-2.5 px-3.5 py-2.5 text-left active:bg-surface-2 ${
+        className={`grid w-full items-start gap-x-2.5 px-3.5 py-2.5 text-left active:bg-surface-2 ${action ? 'pr-[86px] ' : ''}${
           selectionActive
             ? 'grid-cols-[20px_44px_minmax(0,1fr)_auto]'
             : 'grid-cols-[48px_minmax(0,1fr)_auto]'
@@ -125,6 +127,9 @@ export function EntryRow({ entry, category, onPress, flash = false }: EntryRowPr
           <span className="ml-0.5 text-[13px] text-ink-faint">₽</span>
         </span>
       </button>
+      {action && (
+        <span className="absolute inset-y-0 right-2 flex items-center">{action}</span>
+      )}
     </li>
   )
 }

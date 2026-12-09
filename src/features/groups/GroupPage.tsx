@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
-import { dissolveGroup, updateGroup } from '@/db/repo'
+import { assignToGroup, dissolveGroup, updateGroup } from '@/db/repo'
 import type { Entry } from '@/db/types'
 import { editor } from '@/features/entries/editorStore'
 import { EntryRow } from '@/features/history/EntryRow'
@@ -38,6 +38,12 @@ export function GroupPage({ id }: GroupPageProps) {
   const total = entries.reduce((sum, e) => sum + e.amountCents, 0)
   const days = useMemo(() => groupByDay(entries), [entries])
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+
+  /** Убрать покупку из группы: сама покупка остаётся в истории */
+  async function removeFromGroup(entry: Entry) {
+    await assignToGroup([entry.id], null)
+    toast.show('Покупка убрана из группы')
+  }
 
   const breakdown = useMemo(() => {
     const map = new Map<string, number>()
@@ -173,6 +179,16 @@ export function GroupPage({ id }: GroupPageProps) {
                   entry={entry}
                   category={byId.get(entry.categoryId ?? '')}
                   onPress={(e) => editor.openEdit(e)}
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => void removeFromGroup(entry)}
+                      aria-label={`Убрать «${entry.title ?? 'покупку'}» из группы`}
+                      className="min-h-9 rounded-full px-2.5 text-[13px] text-ink-muted active:bg-surface-2"
+                    >
+                      Убрать
+                    </button>
+                  }
                 />
               ))}
             </ul>
