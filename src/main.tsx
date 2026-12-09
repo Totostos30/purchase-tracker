@@ -4,6 +4,7 @@ import App from '@/app/App'
 import { installDevHooks } from '@/app/devHooks'
 import { initTheme } from '@/lib/theme'
 import { isNativeApp } from '@/lib/platform'
+import { applySystemInsets } from '@/lib/insets'
 import '@/styles/global.css'
 
 const BUILD_KEY = 'pt.build'
@@ -79,6 +80,9 @@ async function boot() {
     window.location.reload()
     return
   }
+
+  // Отступы системных панелей: без них липкие плашки уезжают под часы
+  await applySystemInsets()
 
   void registerWebServiceWorker()
 

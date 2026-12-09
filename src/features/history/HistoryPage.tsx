@@ -269,8 +269,12 @@ export function HistoryPage() {
           {/* Липкая плашка месяца */}
           <div
             data-month-bar
-            className="sticky top-0 z-20 flex items-baseline justify-between border-b border-line bg-base/92 px-4 pt-2 pb-1.5 backdrop-blur-md"
-            style={{ height: MONTH_BAR }}
+            className="sticky top-0 z-20 flex items-baseline justify-between border-b border-line bg-base/92 px-4 pb-1.5 backdrop-blur-md"
+            style={{
+              // плашка уходит под системную строку только своим фоном, текст — ниже
+              paddingTop: 'calc(var(--safe-top) + 8px)',
+              height: `calc(var(--safe-top) + ${MONTH_BAR}px)`,
+            }}
           >
             <h2 className="text-[13px] font-semibold capitalize tracking-[0.01em] text-ink">
               {month.label}
@@ -290,7 +294,8 @@ export function HistoryPage() {
                 data-day-header
                 className="sticky z-10 flex items-baseline justify-between px-4 py-1.5"
                 style={{
-                  top: MONTH_BAR,
+                  // под плашкой месяца с учётом системного отступа
+                  top: `calc(var(--safe-top) + ${MONTH_BAR}px)`,
                   background: 'var(--c-day-tint)',
                   boxShadow: 'inset 0 -1px 0 var(--c-line)',
                 }}

@@ -3,6 +3,8 @@ package ru.anton.sdacha;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 
 import androidx.core.content.FileProvider;
@@ -19,8 +21,9 @@ import java.io.File;
  * Запуск системного установщика APK.
  *
  * Файл уже скачан приложением (Filesystem.downloadFile), здесь мы отдаём его
- * установщику через FileProvider. Android покажет свой диалог и, если нужно,
- * предложит разрешить установку из этого приложения.
+ * установщику через FileProvider. После открытия установщика приложение
+ * закрывается: иначе WebView остаётся в памяти со старыми файлами, и после
+ * обновления пользователь видит старую версию до перезапуска.
  */
 @CapacitorPlugin(name = "ApkInstaller")
 public class ApkInstallerPlugin extends Plugin {
@@ -77,6 +80,20 @@ public class ApkInstallerPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("opened", true);
             call.resolve(result);
+
+            // Даём установщику подняться и закрываем приложение:
+            // следующий запуск должен читать уже новые файлы, а не кэш WebView
+            boolean exitAfter = call.getBoolean("exitAfter", true) == Boolean.TRUE;
+            if (exitAfter) {
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    try {
+                        getActivity().finishAndRemoveTask();
+                    } catch (Throwable ignored) {
+                        // активность уже закрыта
+                    }
+                    System.exit(0);
+                }, 900);
+            }
         } catch (Exception error) {
             call.reject("Не удалось открыть установщик: " + error.getMessage());
         }

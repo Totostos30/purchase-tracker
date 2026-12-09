@@ -8,7 +8,7 @@ import { checkForUpdate, RELEASES_PAGE, type ReleaseInfo, type UpdateStatus } fr
 interface ApkInstallerPlugin {
   canInstall(): Promise<{ allowed: boolean }>
   openSettings(): Promise<void>
-  install(options: { path: string }): Promise<{ opened: boolean }>
+  install(options: { path: string; exitAfter?: boolean }): Promise<{ opened: boolean }>
 }
 
 const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller')
@@ -77,7 +77,9 @@ export async function installUpdate(path: string): Promise<void> {
     throw new Error('Разрешите установку из «Сдачи» в настройках Android и нажмите ещё раз')
   }
 
-  await ApkInstaller.install({ path: absolute })
+  // exitAfter: приложение закроется само — иначе WebView останется в памяти
+  // со старыми файлами и следующий запуск покажет старую версию
+  await ApkInstaller.install({ path: absolute, exitAfter: true })
 }
 
 /** Что делать в браузере: открыть страницу релизов */
