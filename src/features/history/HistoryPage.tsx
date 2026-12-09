@@ -24,6 +24,7 @@ export function HistoryPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [empty, setEmpty] = useState(false)
   const sentinel = useRef<HTMLDivElement>(null)
+  const [showTop, setShowTop] = useState(false)
 
   const hasAny = useLiveQuery(() => db.entries.count().then((n) => n > 0), [], null)
   useEffect(() => {
@@ -153,6 +154,14 @@ export function HistoryPage() {
   }, [months, filter])
 
   const nothingFound = !loading && view.every((m) => m.days.length === 0)
+
+  // Кнопка «наверх» появляется, когда лента прокручена
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 480)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   // «Показать раньше» — бесконечная подгрузка предыдущего месяца
   useEffect(() => {
@@ -327,6 +336,18 @@ export function HistoryPage() {
       ))}
       </div>
       )}
+
+      <button
+        type="button"
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        aria-label="Наверх"
+        className={`fixed right-4 grid size-11 place-items-center rounded-full bg-surface text-ink shadow-[var(--shadow-fab)] transition-opacity duration-150 ${
+          showTop ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        style={{ bottom: 'calc(var(--tabbar-h) + var(--safe-bottom) + 16px)', zIndex: 'var(--z-fab)' }}
+      >
+        <Icon name="chevron-up" size={20} />
+      </button>
 
       <div ref={sentinel} className="h-10" aria-hidden />
       {!canLoadMore && !loading && (

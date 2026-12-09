@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { ensureData } from '@/db/ensureData'
 import { postDueRegulars } from '@/features/regulars/regulars'
 import { toast } from '@/ui/toastStore'
+import { trackScrollForSheets } from '@/lib/scrollMemory'
 import { motion, useReducedMotion } from 'motion/react'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
@@ -49,6 +50,9 @@ export default function App() {
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [path])
+
+  // Запоминаем позицию ленты до открытия шита
+  useEffect(() => trackScrollForSheets(), [])
 
   // Старые эмодзи → иконки Lucide, новые категории и регулярные платежи
   useEffect(() => {

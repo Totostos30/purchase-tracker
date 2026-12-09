@@ -66,7 +66,7 @@ export function EntryEditor() {
     setTitle(entry?.title ?? '')
     setSaving(false)
     // сразу вводим сумму — это первое, что нужно
-    setTimeout(() => amountRef.current?.focus(), 250)
+    setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 250)
   }, [open, entry])
 
   const cents = parseMoneyInput(amount)

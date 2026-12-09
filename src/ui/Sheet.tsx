@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { restoreScroll } from '@/lib/scrollMemory'
 
 interface SheetProps {
   open: boolean
@@ -55,12 +56,12 @@ export function Sheet({ open, onClose, title, size = 'auto', footer, children }:
     }
   }, [open])
 
+  // Закрылись (или шит размонтирован) — возвращаем ленту на место:
+  // WebView мог обнулить прокрутку страницы при открытии
   useEffect(() => {
     if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = prev
+      restoreScroll()
     }
   }, [open])
 
