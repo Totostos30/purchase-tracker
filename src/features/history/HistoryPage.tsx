@@ -11,6 +11,7 @@ import { dayHeading, dayMonth } from '@/lib/date'
 import { formatAmount } from '@/lib/money'
 import { navigate } from '@/lib/router'
 import { Icon, type IconName } from '@/ui/Icon'
+import { currencySymbol } from '@/lib/currency'
 
 /** Высота липкой плашки месяца — на неё опирается липкий заголовок дня */
 const MONTH_BAR = 34
@@ -297,7 +298,7 @@ export function HistoryPage() {
               {month.incomeCents > 0 && (
                 <span className="mr-2 text-income">+{formatAmount(month.incomeCents)}</span>
               )}
-              <span>−{formatAmount(month.spentCents)} ₽</span>
+              <span>−{formatAmount(month.spentCents)} {currencySymbol()}</span>
             </p>
           </div>
 
@@ -319,7 +320,7 @@ export function HistoryPage() {
                   {day.incomeCents > 0 && (
                     <span className="mr-2 text-income">+{formatAmount(day.incomeCents)}</span>
                   )}
-                  {day.spentCents > 0 && <span>−{formatAmount(day.spentCents)} ₽</span>}
+                  {day.spentCents > 0 && <span>−{formatAmount(day.spentCents)} {currencySymbol()}</span>}
                 </p>
               </div>
 
@@ -479,7 +480,7 @@ function GroupBlock({
               {entries.length} поз.{oldest ? ` · ${dayMonth(oldest.date)}` : ''}
             </span>
           </span>
-          <span className="tnum shrink-0 text-[14px] text-ink">−{formatAmount(total)} ₽</span>
+          <span className="tnum shrink-0 text-[14px] text-ink">−{formatAmount(total)} {currencySymbol()}</span>
           <Icon name="chevron-right" size={15} className="shrink-0 text-ink-faint" />
         </button>
         <ul className="divide-y divide-line/50">

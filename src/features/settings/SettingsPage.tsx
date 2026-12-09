@@ -5,10 +5,10 @@ import { db } from '@/db/db'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
+import { CURRENCIES, setCurrency, useCurrency } from '@/lib/currency'
 import { Icon } from '@/ui/Icon'
 import { ProviderSheet } from '@/features/providers/ProviderSheet'
 import { UpdateBlock } from '@/features/updates/UpdateBlock'
-import { FnsBlock } from '@/features/fns/FnsBlock'
 import { activeProvider, clearProvider } from '@/lib/providers'
 import { toast } from '@/ui/toastStore'
 import { RELEASE_NOTE } from '@/config/release'
@@ -21,6 +21,7 @@ const THEMES: { value: ThemeMode; label: string }[] = [
 
 
 export function SettingsPage() {
+  const currency = useCurrency()
   const reduced = useReducedMotion()
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
   const [busy, setBusy] = useState(false)
@@ -65,6 +66,34 @@ export function SettingsPage() {
 
   return (
     <div className="gutter pb-4">
+      {/* Валюта: ИИ не всегда понимает, в чём чек, поэтому задаём заранее */}
+      <section className="mt-5">
+        <h2 className="pb-2 text-[13px] text-ink-muted">Валюта</h2>
+        <p className="pb-2 text-[13px] leading-[1.45] text-ink-muted">
+          Символ подставляется в историю, статистику и суммы. Сами числа не пересчитываются.
+        </p>
+        <ul className="flex flex-wrap gap-1.5">
+          {CURRENCIES.map((item) => {
+            const active = currency.code === item.code
+            return (
+              <li key={item.code}>
+                <button
+                  type="button"
+                  onClick={() => setCurrency(item.code)}
+                  aria-pressed={active}
+                  className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[14px] transition-colors duration-150 ${
+                    active ? 'bg-accent text-accent-ink' : 'bg-surface text-ink-muted'
+                  }`}
+                >
+                  <span className="tnum">{item.symbol}</span>
+                  {item.code}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
       {/* Внешний вид */}
       <section>
         <h2 className="pb-2 text-[13px] text-ink-muted">Оформление</h2>
@@ -145,7 +174,6 @@ export function SettingsPage() {
 
       <UpdateBlock />
 
-      <FnsBlock />
 
       {/* Распознавание чеков: провайдер и ключ задаются в форме */}
       <section className="mt-5">

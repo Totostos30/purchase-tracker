@@ -6,7 +6,6 @@ import type {
   AiCacheRow,
   Category,
   Entry,
-  FnsCacheRow,
   Group,
   Loan,
   Photo,
@@ -31,7 +30,6 @@ export class PurchaseDB extends Dexie {
   settings!: Table<SettingRow, string>
   regulars!: Table<Regular, string>
   aiCache!: Table<AiCacheRow, string>
-  fnsCache!: Table<FnsCacheRow, string>
 
   constructor(name = DB_NAME) {
     super(name)
@@ -71,7 +69,6 @@ export class PurchaseDB extends Dexie {
       ...SCHEMA_V1,
       regulars: 'id, active, createdAt',
       aiCache: 'hash, createdAt',
-      fnsCache: 'key, createdAt',
     })
   }
 }

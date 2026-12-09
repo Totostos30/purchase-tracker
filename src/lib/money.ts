@@ -3,6 +3,8 @@
  * Форматирование — только на границе отображения.
  */
 
+import { currencySymbol } from '@/lib/currency'
+
 const ruNumber = new Intl.NumberFormat('ru-RU', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
@@ -21,7 +23,7 @@ export function formatMoney(cents: number, opts: { sign?: boolean; compact?: boo
   const abs = Math.abs(cents)
   const body = opts.compact && abs >= 100_000_00 ? compactRuble(value) : formatAmount(cents)
   const sign = opts.sign && cents > 0 ? '+' : ''
-  return `${sign}${body}\u00a0₽`
+  return `${sign}${body}\u00a0${currencySymbol()}`
 }
 
 function compactRuble(value: number): string {

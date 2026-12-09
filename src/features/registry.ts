@@ -39,7 +39,7 @@ export const FEATURES: readonly FeatureMeta[] = [
   { id: 'groups', title: 'Группы покупок', route: '/groups', enabled: true },
   { id: 'savings', title: 'Накопления', enabled: true },
   { id: 'loans', title: 'Долги', enabled: true },
-  { id: 'receipts', title: 'Чеки (OCR/QR)', enabled: true },
+  { id: 'receipts', title: 'Распознавание чеков', enabled: true },
 ]
 
 export function featureById(id: FeatureId): FeatureMeta {

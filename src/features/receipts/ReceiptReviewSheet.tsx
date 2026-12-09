@@ -13,6 +13,7 @@ import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
 import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
+import { currencySymbol } from '@/lib/currency'
 
 /**
  * Экран проверки чека.
@@ -314,10 +315,10 @@ export function ReceiptReviewSheet() {
                         </div>
                         <div className="shrink-0 text-right">
                           <p className={`tnum text-[15px] ${item.split > 1 || !included ? 'text-ink-faint line-through' : 'text-ink'}`}>
-                            {formatAmount(item.sumCents)} ₽
+                            {formatAmount(item.sumCents)} {currencySymbol()}
                           </p>
                           {included && item.split > 1 && (
-                            <p className="tnum text-[15px] text-accent">{formatAmount(shareCents(item.sumCents, item.split))} ₽</p>
+                            <p className="tnum text-[15px] text-accent">{formatAmount(shareCents(item.sumCents, item.split))} {currencySymbol()}</p>
                           )}
                         </div>
                       </div>

@@ -15,6 +15,7 @@ import {
   toggleRegular,
   type RegularDraft,
 } from '@/features/regulars/regulars'
+import { currencySymbol } from '@/lib/currency'
 
 interface RegularSheetProps {
   open: boolean
@@ -95,7 +96,7 @@ export function RegularSheet({ open, onClose, regular, categories }: RegularShee
         </label>
 
         <label className={`${LABEL_CLASS} mt-3`}>
-          Сумма, ₽
+          Сумма, {currencySymbol()}
           <input
             value={(draft.amountCents / 100).toString()}
             onChange={(event) => {
@@ -222,13 +223,13 @@ export function RegularsTab({ categories }: RegularsTabProps) {
       <div className="mt-2">
         <p className="text-[13px] text-ink-muted">Регулярные в месяц</p>
         <p className="tnum mt-2 text-[clamp(30px,8.5vw,34px)] leading-[1.12] tracking-[-0.02em] text-ink">
-          {formatAmount(monthly + weekly * 4)} ₽
+          {formatAmount(monthly + weekly * 4)} {currencySymbol()}
         </p>
         <p className="mt-1 text-[13px] leading-[18px] text-ink-muted">
           {active.length
-            ? `${active.length} ${plural(active.length, 'платёж', 'платежа', 'платежей')} · ${formatAmount(monthly)} ₽ в месяц`
+            ? `${active.length} ${plural(active.length, 'платёж', 'платежа', 'платежей')} · ${formatAmount(monthly)} ${currencySymbol()} в месяц`
             : 'Добавьте первый — и он появится в истории в день списания'}
-          {active.length && weekly ? ` + ${formatAmount(weekly)} ₽ в неделю` : ''}
+          {active.length && weekly ? ` + ${formatAmount(weekly)} ${currencySymbol()} в неделю` : ''}
         </p>
       </div>
 
@@ -265,7 +266,7 @@ export function RegularsTab({ categories }: RegularsTabProps) {
                     {regular.title}
                   </span>
                   <span className="mt-0.5 block text-[13px] text-ink-muted">
-                    {describeSchedule(regular)} · {formatAmount(regular.amountCents)} ₽
+                    {describeSchedule(regular)} · {formatAmount(regular.amountCents)} {currencySymbol()}
                   </span>
                 </button>
                 <button

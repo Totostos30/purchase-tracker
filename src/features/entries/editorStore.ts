@@ -1,15 +1,12 @@
 import { create } from 'zustand'
 import type { Entry } from '@/db/types'
-import type { EditorDraft } from '@/features/entries/editorDraft'
 import { toast } from '@/ui/toastStore'
 
 interface EditorState {
   open: boolean
   /** null — создание новой покупки */
   entry: Entry | null
-  /** Заполнение формы по умолчанию: приходит из QR-кода чека */
-  draft: EditorDraft | null
-  openCreate: (draft?: EditorDraft | null) => void
+  openCreate: () => void
   openEdit: (entry: Entry) => void
   close: () => void
 }
@@ -21,8 +18,7 @@ interface EditorState {
 export const useEditorStore = create<EditorState>((set) => ({
   open: false,
   entry: null,
-  draft: null,
-  openCreate: (draft = null) => set({ open: true, entry: null, draft }),
+  openCreate: () => set({ open: true, entry: null }),
   openEdit: (entry) => {
     // Форма покупки умеет работать только с расходами: у дохода/копилки/долга
     // свои поля, и правка «как покупки» сломала бы отчёты
@@ -30,13 +26,13 @@ export const useEditorStore = create<EditorState>((set) => ({
       toast.show('Это операция, а не покупка — изменить её пока нельзя')
       return
     }
-    set({ open: true, entry, draft: null })
+    set({ open: true, entry })
   },
-  close: () => set({ open: false, entry: null, draft: null }),
+  close: () => set({ open: false, entry: null }),
 }))
 
 export const editor = {
-  openCreate: (draft?: EditorDraft | null) => useEditorStore.getState().openCreate(draft),
+  openCreate: () => useEditorStore.getState().openCreate(),
   openEdit: (entry: Entry) => useEditorStore.getState().openEdit(entry),
   close: () => useEditorStore.getState().close(),
 }

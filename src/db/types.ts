@@ -170,12 +170,4 @@ export interface AiCacheRow {
   createdAt: number
 }
 
-/** Кэш чека ФНС по ключу (fn, i, fp): повторный запрос не нужен */
-export interface FnsCacheRow {
-  key: string
-  /** id тикета на стороне ФНС */
-  ticketId?: string
-  /** готовый ответ ФНС в JSON */
-  payload: string
-  createdAt: number
-}
+

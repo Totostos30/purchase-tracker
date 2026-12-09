@@ -16,6 +16,7 @@ import {
 import { potBalance } from '@/lib/ledger'
 import { formatAmount, formatMoney } from '@/lib/money'
 import { Icon, type IconName } from '@/ui/Icon'
+import { currencySymbol } from '@/lib/currency'
 
 export function SavingsTab() {
   const [editOpen, setEditOpen] = useState(false)
@@ -222,8 +223,7 @@ function PotCard({
           <p className="mt-1.5 text-[13px] leading-[18px] text-ink-muted">
             <span className="tnum">{percent}%</span> ·{' '}
             <span className="tnum">{formatAmount(balance)}</span> из{' '}
-            <span className="tnum">{formatAmount(target)}</span> ₽
-          </p>
+            <span className="tnum">{formatAmount(target)}</span>{currencySymbol()}</p>
         </>
       )}
 

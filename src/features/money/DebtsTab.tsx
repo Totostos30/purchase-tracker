@@ -21,6 +21,7 @@ import { dayMonth, todayISO } from '@/lib/date'
 import { loanState, type LoanState } from '@/lib/ledger'
 import { formatAmount, formatMoney } from '@/lib/money'
 import { Icon } from '@/ui/Icon'
+import { currencySymbol } from '@/lib/currency'
 
 interface LoanRow {
   loan: Loan
@@ -207,8 +208,7 @@ function LoanCard({
       </div>
       <p className="mt-1.5 text-[13px] leading-[18px] text-ink-muted">
         Возвращено <span className="tnum">{formatAmount(repaid)}</span> из{' '}
-        <span className="tnum">{formatAmount(loan.principalCents)}</span> ₽
-      </p>
+        <span className="tnum">{formatAmount(loan.principalCents)}</span>{currencySymbol()}</p>
 
       <SecondaryButton className="mt-3 w-full" onClick={() => onRepay(row)}>
         Вернуть часть

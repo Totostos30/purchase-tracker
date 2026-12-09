@@ -3,6 +3,7 @@ import type { Category, Entry } from '@/db/types'
 import { selection, useSelectionStore } from '@/features/groups/selectionStore'
 import { timeOf } from '@/lib/date'
 import { formatAmount } from '@/lib/money'
+import { currencySymbol } from '@/lib/currency'
 
 interface EntryRowProps {
   entry: Entry
@@ -124,7 +125,7 @@ export function EntryRow({ entry, category, onPress, flash = false, action }: En
         <span className={`tnum whitespace-nowrap pt-[1px] text-[16px] ${extra?.className ?? 'text-ink'}`}>
           {extra?.sign ?? '−'}
           {formatAmount(entry.amountCents)}
-          <span className="ml-0.5 text-[13px] text-ink-faint">₽</span>
+          <span className="ml-0.5 text-[13px] text-ink-faint">{currencySymbol()}</span>
         </span>
       </button>
       {action && (

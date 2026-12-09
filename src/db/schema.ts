@@ -15,7 +15,6 @@ export const SCHEMA_V1 = {
   settings: 'key',
   regulars: 'id, active, createdAt',
   aiCache: 'hash, createdAt',
-  fnsCache: 'key, createdAt',
 } as const
 
 export const DB_NAME = 'purchase-tracker'

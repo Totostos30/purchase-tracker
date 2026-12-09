@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { ensureData } from '@/db/ensureData'
 import { postDueRegulars } from '@/features/regulars/regulars'
 import { toast } from '@/ui/toastStore'
+import { currencySymbol } from '@/lib/currency'
 import { trackScrollForSheets } from '@/lib/scrollMemory'
 import { motion, useReducedMotion } from 'motion/react'
 import { StubPage } from '@/app/StubPage'
@@ -65,7 +66,7 @@ export default function App() {
       toast.show(
         posted.length === 1
           ? `Регулярный платёж: ${posted[0]?.title ?? ''}`
-          : `Добавлено регулярных: ${posted.length} на ${(total / 100).toLocaleString('ru-RU')} ₽`,
+          : `Добавлено регулярных: ${posted.length} на ${(total / 100).toLocaleString('ru-RU')} ${currencySymbol()}`,
       )
     })()
     return () => {

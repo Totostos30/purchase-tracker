@@ -10,9 +10,6 @@ import {
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { navigate } from '@/lib/router'
 import { activeProvider } from '@/lib/providers'
-import { scanQrImage } from '@/features/receipts/qrImage'
-import { fetchReceiptByQr, fnsErrorMessage } from '@/features/fns/client'
-import { hasFnsSession } from '@/features/fns/config'
 import { Icon } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
@@ -40,7 +37,6 @@ export function ReceiptScanSheet() {
   const [hasKey, setHasKey] = useState(() => Boolean(activeProvider()?.apiKey))
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
-  const qrRef = useRef<HTMLInputElement>(null)
   const openRef = useRef(open)
   openRef.current = open
 
@@ -125,47 +121,6 @@ export function ReceiptScanSheet() {
       return 'Нет связи с сервисом распознавания. Проверьте интернет.'
     }
     return 'Не удалось распознать чек. Попробуйте другое фото или введите сумму вручную.'
-  }
-
-  /**
-   * Второй метод: QR-код чека. Строку отправляем в ФНС и забираем полный чек:
-   * позиции, цены и продавца. Без входа в ЛК ФНС не работает.
-   */
-  async function onPickQr(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-
-    setError(null)
-    const decoded = await scanQrImage(file).catch(() => null)
-    if (!decoded) {
-      toast.show('QR-код не найден на снимке — попробуйте ближе и без блика')
-      return
-    }
-    if (!decoded.receipt) {
-      toast.show('Это не QR кассового чека — нужен код ФНС')
-      return
-    }
-
-    if (!hasFnsSession()) {
-      close()
-      toast.show('Войдите в ФНС в настройках — без этого чек не запросить')
-      navigate('/settings')
-      return
-    }
-
-    setStage('ai')
-    try {
-      const result = await fetchReceiptByQr(decoded.raw, {
-        onStatus: (message) => setError(message),
-      })
-      if (!openRef.current) return
-      setDraft({ photo: file, source: 'qr', parsed: result.parsed })
-    } catch (failure) {
-      if (!openRef.current) return
-      setStage('error')
-      setError(failure instanceof Error ? fnsErrorMessage(failure) : 'Чек не получен')
-    }
   }
 
   function onPick(event: React.ChangeEvent<HTMLInputElement>) {
@@ -256,17 +211,6 @@ export function ReceiptScanSheet() {
           tabIndex={-1}
         />
         <input
-          ref={qrRef}
-          data-testid="receipt-qr-input"
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={(event) => void onPickQr(event)}
-          className="sr-only"
-          aria-hidden
-          tabIndex={-1}
-        />
-        <input
           ref={galleryRef}
           type="file"
           accept="image/*"
@@ -306,27 +250,15 @@ export function ReceiptScanSheet() {
             Открыть камеру
           </button>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              disabled={busy || !hasKey}
-              onClick={() => galleryRef.current?.click()}
-              className="flex min-h-[52px] items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 px-2 text-[14px] text-ink disabled:opacity-40"
-            >
-              <Icon name="upload" size={18} />
-              Из галереи
-            </button>
+          <button
+            type="button"
+            disabled={busy || !hasKey}
+            onClick={() => galleryRef.current?.click()}
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 text-[15px] text-ink disabled:opacity-40"
+          >
+            Выбрать фото из галереи
+          </button>
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => qrRef.current?.click()}
-              className="flex min-h-[52px] items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 px-2 text-[14px] text-ink disabled:opacity-40"
-            >
-              <Icon name="scan" size={18} />
-              QR-код чека
-            </button>
-          </div>
         </div>
 
         {folderName && (

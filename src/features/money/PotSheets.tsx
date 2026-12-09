@@ -15,6 +15,7 @@ import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
 import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
+import { currencySymbol } from '@/lib/currency'
 
 /* --------------------------- Создание и правка -------------------------- */
 
@@ -205,9 +206,7 @@ export function PotSheet({
               placeholder="Необязательно"
               className="mt-1.5 min-h-[52px] w-full rounded-[var(--r-sm)] border border-line bg-surface px-3.5 py-3 pr-10 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
             />
-            <span className="pointer-events-none absolute right-3.5 bottom-3.5 text-[13px] text-ink-muted">
-              ₽
-            </span>
+            <span className="pointer-events-none absolute right-3.5 bottom-3.5 text-[13px] text-ink-muted">{currencySymbol()}</span>
           </div>
           <span className="mt-1 block text-[13px] text-ink-faint">
             Появится полоса прогресса. Можно оставить пустым.

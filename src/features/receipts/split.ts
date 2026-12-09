@@ -5,6 +5,8 @@
  * Сама запись в тратах — это доля человека: 33,89 при делении на 2 → 16,95.
  */
 
+import { currencySymbol } from '@/lib/currency'
+
 export interface DraftItem {
   name: string
   qty: number
@@ -94,5 +96,5 @@ export function totalsOf(items: DraftItem[]): {
 }
 
 function formatCents(cents: number): string {
-  return (cents / 100).toFixed(2).replace('.', ',') + ' ₽'
+  return `${(cents / 100).toFixed(2).replace('.', ',')} ${currencySymbol()}`
 }

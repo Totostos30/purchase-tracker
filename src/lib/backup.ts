@@ -32,6 +32,7 @@ export const EXPORT_VERSION = 2
 /** Настройки, которые живут в localStorage и тоже должны переезжать */
 export interface BackupPrefs {
   theme?: string
+  currency?: string
   disabledSections?: string[]
   provider?: Provider | null
 }
@@ -119,6 +120,13 @@ function readPrefs(): BackupPrefs {
   }
 
   try {
+    const currency = localStorage.getItem('pt.currency')
+    if (currency && /^[A-Z]{3}$/.test(currency)) prefs.currency = currency
+  } catch {
+    /* приватный режим — пропускаем */
+  }
+
+  try {
     const raw = localStorage.getItem('pt.disabledSections')
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
@@ -144,9 +152,18 @@ function readPrefs(): BackupPrefs {
 const PROVIDER_KEY = 'pt.provider'
 
 /** Применяем настройки из бэкапа (только то, что реально сериализуется) */
-function writePrefs(prefs: unknown): { provider: boolean; theme: boolean } {
-  const result = { provider: false, theme: false }
+function writePrefs(prefs: unknown): { provider: boolean; theme: boolean; currency: boolean } {
+  const result = { provider: false, theme: false, currency: false }
   if (!isRecord(prefs)) return result
+
+  try {
+    if (typeof prefs.currency === 'string' && /^[A-Z]{3}$/.test(prefs.currency)) {
+      localStorage.setItem('pt.currency', prefs.currency)
+      result.currency = true
+    }
+  } catch {
+    /* приватный режим */
+  }
 
   try {
     if (typeof prefs.theme === 'string' && /^(system|light|dark)$/.test(prefs.theme)) {

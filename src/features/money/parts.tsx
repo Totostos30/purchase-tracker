@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
+import { currencySymbol } from '@/lib/currency'
 
 /**
  * Общие детали экрана «Деньги»: сегмент-контрол, крупная сумма, прогресс,
@@ -258,7 +259,7 @@ export function AmountField({
         aria-describedby={describedBy}
         className="tnum min-w-0 flex-1 bg-transparent text-[34px] leading-[38px] tracking-[-0.02em] outline-none placeholder:text-ink-faint"
       />
-      <span className="tnum shrink-0 text-[22px] text-ink-muted">₽</span>
+      <span className="tnum shrink-0 text-[22px] text-ink-muted">{currencySymbol()}</span>
     </div>
   )
 }
