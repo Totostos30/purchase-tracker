@@ -178,6 +178,23 @@ describe('ФНС: клиент', () => {
     expect(parsed.warnings.some((warning) => warning.includes('возврат'))).toBe(true)
   })
 
+  it('403 на входе означает неверные ИНН/пароль, а не протухшую сессию', async () => {
+    writeFnsSettings({ inn: '770123456789', clientSecret: 'secret' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ code: 403, message: 'the user was not found or the specified password was not correct' }),
+            { status: 403 },
+          ),
+      ),
+    )
+
+    await expect(fnsLogin('770123456789', 'пароль')).rejects.toMatchObject({ code: 'credentials' })
+    expect(fnsErrorMessage(Object.assign(new Error(), { code: 'credentials' }))).toBeDefined()
+  })
+
   it('возвращает кэш без повторных запросов', async () => {
     writeFnsSettings({ sessionId: 's', refreshToken: 'r' })
     await db.fnsCache.put({ key: '9999078900012345-12345-1234567890', payload: JSON.stringify(RECEIPT), createdAt: Date.now() })

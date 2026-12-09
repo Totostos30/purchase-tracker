@@ -39,6 +39,7 @@ export type FnsErrorCode =
   | 'limit'
   | 'invalid'
   | 'request'
+  | 'credentials'
   | 'server'
   | 'upgrade'
   | 'config'
@@ -59,6 +60,8 @@ export function fnsErrorMessage(error: unknown): string {
       case 'auth':
       case 'session':
         return 'Сессия ФНС истекла — войдите заново в настройках'
+      case 'credentials':
+        return 'ФНС не приняла ИНН или пароль. Проверьте данные личного кабинета и client_secret'
       case 'notfound':
         return 'Чек ещё не дошёл до ФНС. Попробуйте через несколько минут'
       case 'notreceipt':
@@ -101,9 +104,15 @@ function headers(useSession = false): Record<string, string> {
   return main
 }
 
-function mapHttpError(status: number): FnsError {
+function mapHttpError(status: number, body = ''): FnsError {
   if (status === 400) return new FnsError('request', 'ФНС отклонила запрос')
-  if (status === 401 || status === 403) return new FnsError('session', 'Сессия недействительна')
+  if (status === 401 || status === 403) {
+    // На /lkfl/auth 403 означает «пользователь не найден или пароль неверный»
+    if (/password|not correct|not found|user was not/i.test(body)) {
+      return new FnsError('credentials', 'Неверный ИНН или пароль')
+    }
+    return new FnsError('session', 'Сессия недействительна')
+  }
   if (status === 404) return new FnsError('notfound', 'Чек не найден')
   if (status === 426) return new FnsError('upgrade', 'API ФНС обновилось')
   if (status === 429) return new FnsError('limit', 'Слишком много запросов')
@@ -133,16 +142,17 @@ async function send(method: 'GET' | 'POST', path: string, body?: unknown, useSes
     throw new FnsError('network', 'Нет связи с ФНС')
   }
 
-  if (!response.ok) {
-    log(`${method} ${path} → HTTP ${response.status}`)
-    throw mapHttpError(response.status)
-  }
-
   let text = ''
   try {
     text = await response.text()
   } catch {
     throw new FnsError('server', 'Не удалось прочитать ответ ФНС')
+  }
+
+  if (!response.ok) {
+    // Тело ошибки ФНС объясняет причину — пишем в журнал и в текст ошибки
+    log(`${method} ${path} → HTTP ${response.status}: ${text.slice(0, 160)}`)
+    throw mapHttpError(response.status, text)
   }
 
   if (!text.trim()) throw new FnsError('server', 'ФНС вернула пустой ответ')
@@ -189,11 +199,20 @@ export async function fnsLogin(inn: string, password: string): Promise<void> {
 
   writeFnsSettings({ inn: inn.trim() })
   log('вход в ФНС…')
-  const data = await send('POST', '/v2/mobile/users/lkfl/auth', {
-    inn: inn.trim(),
-    password,
-    client_secret: settings.clientSecret.trim(),
-  })
+  let data: unknown
+  try {
+    data = await send('POST', '/v2/mobile/users/lkfl/auth', {
+      inn: inn.trim(),
+      password,
+      client_secret: settings.clientSecret.trim(),
+    })
+  } catch (error) {
+    // На входе любой отказ 401/403 — это неверные данные, а не протухшая сессия
+    if (error instanceof FnsError && (error.code === 'session' || error.code === 'auth')) {
+      throw new FnsError('credentials', 'Неверный ИНН или пароль')
+    }
+    throw error
+  }
   saveSession(data)
   log('сессия получена')
 }
@@ -276,6 +295,8 @@ async function readTicket(ticketId: string): Promise<{ document?: unknown; ticke
     const data = await withSession(() =>
       send('GET', `/v2/tickets/${encodeURIComponent(ticketId)}`, undefined, true),
     )
+    const status = (data as { status?: unknown }).status
+    log(`GET тикета ${ticketId} → статус ${typeof status === 'number' ? status : '—'}`)
     return data as { document?: unknown; ticket?: unknown }
   } catch (error) {
     if (error instanceof FnsError && error.code === 'notfound') return null
@@ -415,14 +436,21 @@ export async function fetchReceiptByQr(qrString: string, options: FetchOptions =
   const qr = parseFnsQr(qrString)
   if (!qr) throw new FnsError('invalid', 'Это не QR кассового чека')
 
+  let ticketId: string | null = null
+
   const cached = await db.fnsCache.get(qr.key).catch(() => undefined)
   if (cached) {
-    try {
-      const payload = JSON.parse(cached.payload) as unknown
-      const parsed = documentToParsed(payload, qr)
-      return { qr, payload, parsed, operationType: parsed.operationType ?? 1 }
-    } catch {
-      await db.fnsCache.delete(qr.key).catch(() => {})
+    if (!cached.payload) {
+      // Остался только тикет от прошлой попытки — продолжаем опрашивать его
+      ticketId = cached.ticketId ?? null
+    } else {
+      try {
+        const payload = JSON.parse(cached.payload) as unknown
+        const parsed = documentToParsed(payload, qr)
+        return { qr, payload, parsed, operationType: parsed.operationType ?? 1 }
+      } catch {
+        await db.fnsCache.delete(qr.key).catch(() => {})
+      }
     }
   }
 
@@ -436,10 +464,17 @@ export async function fetchReceiptByQr(qrString: string, options: FetchOptions =
     }
 
     try {
-      const ticket = await createTicket(qr.raw)
-      assertTicketStatus(ticket.status)
+      if (!ticketId) {
+        const ticket = await createTicket(qr.raw)
+        assertTicketStatus(ticket.status)
+        ticketId = ticket.id
+        // Запоминаем тикет: если приложение закроют, продолжим с него
+        await db.fnsCache
+          .put({ key: qr.key, ticketId, payload: '', createdAt: Date.now() })
+          .catch(() => {})
+      }
 
-      const payload = await readTicket(ticket.id)
+      const payload = await readTicket(ticketId)
       const receipt = (payload as FnsPayload | null)?.ticket ?? null
       const data = payload as FnsPayload | null
 
@@ -451,10 +486,12 @@ export async function fetchReceiptByQr(qrString: string, options: FetchOptions =
         log('чек получен', qr.key)
         const parsed = documentToParsed(payload, qr)
         await db.fnsCache
-          .put({ key: qr.key, ticketId: ticket.id, payload: JSON.stringify(payload), createdAt: Date.now() })
+          .put({ key: qr.key, ticketId: ticketId ?? undefined, payload: JSON.stringify(payload), createdAt: Date.now() })
           .catch(() => {})
         return { qr, payload, parsed, operationType: parsed.operationType ?? 1 }
       }
+
+      log(`чек ещё не готов (тикет ${ticketId})`)
 
       void receipt
       lastError = new FnsError('notfound', 'Чек пока недоступен')

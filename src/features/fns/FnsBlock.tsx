@@ -55,6 +55,12 @@ export function FnsBlock() {
           кабинет налогоплательщика — пароль не сохраняется, только сессия.
         </p>
 
+        <p className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
+          ИНН — 12 цифр для физлица (10 для организации). Пароль — от{' '}
+          <span className="text-ink">личного кабинета на lkfl2.nalog.ru</span>, а не от Госуслуг: это разные
+          пароли. Если ФНС ответила отказом несколько раз подряд, подождите 10–15 минут.
+        </p>
+
         <label className="mt-3 block">
           <span className="text-[13px] text-ink-muted">ИНН</span>
           <input
