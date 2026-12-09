@@ -3,6 +3,7 @@ import { useReducedMotion } from 'motion/react'
 import { checkForUpdate, humanSize, type ReleaseInfo, type UpdateStatus } from '@/lib/updates'
 import { canInstallApk, downloadUpdate, installUpdate, openReleasesPage } from '@/features/updates/install'
 import { toast } from '@/ui/toastStore'
+import { isNativeApp } from '@/lib/platform'
 
 const CURRENT = __APP_VERSION__
 
@@ -38,6 +39,7 @@ export function UpdateBlock() {
   // Тихая проверка при открытии настроек: не мешает, но сразу видно обновление
   useEffect(() => {
     let cancelled = false
+    if (!isNativeApp()) return
     void (async () => {
       const result = await checkForUpdate(CURRENT, false)
       if (cancelled) return
