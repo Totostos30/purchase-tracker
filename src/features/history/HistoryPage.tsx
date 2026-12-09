@@ -181,6 +181,20 @@ export function HistoryPage() {
 
   return (
     <div className="pb-2">
+      {/* Системная строка: когда лента уезжает наверх, её перекрывает эта полоса.
+          В обычном положении она прозрачна для глаза — фон тот же, что у страницы. */}
+      <div
+        aria-hidden
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 'var(--safe-top)',
+          background: 'var(--c-base)',
+          zIndex: 'var(--z-tabbar)',
+        }}
+      />
       {/* Поиск */}
       <div className="px-4 pb-2">
         <input
@@ -269,11 +283,11 @@ export function HistoryPage() {
           {/* Липкая плашка месяца */}
           <div
             data-month-bar
-            className="sticky top-0 z-20 flex items-baseline justify-between border-b border-line bg-base/92 px-4 pb-1.5 backdrop-blur-md"
+            className="sticky z-20 flex items-baseline justify-between border-b border-line bg-base/92 px-4 pt-2 pb-1.5 backdrop-blur-md"
             style={{
-              // плашка уходит под системную строку только своим фоном, текст — ниже
-              paddingTop: 'calc(var(--safe-top) + 8px)',
-              height: `calc(var(--safe-top) + ${MONTH_BAR}px)`,
+              // липнет под системной строкой; отступ сверху появляется только в липком состоянии
+              top: 'var(--safe-top)',
+              height: MONTH_BAR,
             }}
           >
             <h2 className="text-[13px] font-semibold capitalize tracking-[0.01em] text-ink">
