@@ -5,10 +5,12 @@ import { installDevHooks } from '@/app/devHooks'
 import { initTheme } from '@/lib/theme'
 import { isNativeApp } from '@/lib/platform'
 import { applySystemInsets } from '@/lib/insets'
+import { buildId, BUILD_KEY, planRefresh } from '@/lib/buildRefresh'
+import { logError } from '@/lib/errorLog'
+import { requestPersistentStorage } from '@/lib/storage'
 import '@/styles/global.css'
 
-const BUILD_KEY = 'pt.build'
-const BUILD_ID = `${__APP_VERSION__}|${__BUILD_COMMIT__}`
+const BUILD_ID = buildId(__APP_VERSION__, __BUILD_COMMIT__)
 
 /**
  * В APK service worker не нужен: файлы уже лежат внутри приложения.
@@ -18,8 +20,6 @@ const BUILD_ID = `${__APP_VERSION__}|${__BUILD_COMMIT__}`
  * service worker и кэши и перезагружаемся ровно один раз.
  */
 async function refreshNativeAssets(): Promise<boolean> {
-  if (!isNativeApp()) return false
-
   let stored: string | null = null
   try {
     stored = localStorage.getItem(BUILD_KEY)
@@ -27,7 +27,8 @@ async function refreshNativeAssets(): Promise<boolean> {
     return false
   }
 
-  if (stored === BUILD_ID) return false
+  const plan = planRefresh(stored, BUILD_ID, isNativeApp())
+  if (!plan.remember && !plan.reload) return false
 
   try {
     localStorage.setItem(BUILD_KEY, BUILD_ID)
@@ -35,8 +36,7 @@ async function refreshNativeAssets(): Promise<boolean> {
     /* приватный режим — не критично */
   }
 
-  // Первый запуск после установки: чистить нечего
-  if (!stored) return false
+  if (!plan.reload) return false
 
   try {
     if ('serviceWorker' in navigator) {
@@ -70,9 +70,37 @@ async function registerWebServiceWorker(): Promise<void> {
   }
 }
 
+/**
+ * Ошибки, которые не проходит через ErrorBoundary: упавший обработчик события,
+ * отказ промиса. Пишем в тот же журнал, что и белый экран, — чтобы в настройках
+ * было что показать, когда «просто ничего не произошло».
+ */
+function watchGlobalErrors(): void {
+  window.addEventListener('error', (event) => {
+    const error = event.error
+    logError({
+      where: 'window.error',
+      message: error instanceof Error ? error.message : String(event.message || 'Ошибка скрипта'),
+      ...(error instanceof Error && error.stack ? { stack: error.stack } : {}),
+    })
+  })
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason
+    logError({
+      where: 'window.unhandledrejection',
+      message: reason instanceof Error ? reason.message : String(reason ?? 'Отказ промиса'),
+      ...(reason instanceof Error && reason.stack ? { stack: reason.stack } : {}),
+    })
+  })
+}
+
 async function boot() {
   initTheme()
   installDevHooks()
+  watchGlobalErrors()
+
+  // Постоянное хранилище: иначе система вправе вытеснить IndexedDB
+  void requestPersistentStorage()
 
   const needsReload = await refreshNativeAssets()
   if (needsReload) {

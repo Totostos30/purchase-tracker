@@ -5,6 +5,7 @@ import { toast } from '@/ui/toastStore'
 import { currencySymbol } from '@/lib/currency'
 import { trackScrollForSheets } from '@/lib/scrollMemory'
 import { motion, useReducedMotion } from 'motion/react'
+import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { StubPage } from '@/app/StubPage'
 import { TabBar } from '@/app/TabBar'
 const HistoryPage = lazy(() => import('@/features/history/HistoryPage').then((m) => ({ default: m.HistoryPage })))
@@ -110,18 +111,22 @@ export default function App() {
         className="flex-1 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+24px)]"
         id="main"
       >
-        <Suspense fallback={<PageSkeleton />}>
-          <motion.div
-            key={path}
-            initial={reduced ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {page?.element ?? (
-              <StubPage title="Такой страницы нет" intro="Возможно, функция отключена в реестре." />
-            )}
-          </motion.div>
-        </Suspense>
+        {/* Ошибка рендера раздела не должна оставлять пустой экран:
+            показываем объяснение вместо белой страницы */}
+        <ErrorBoundary key={path} where={`маршрут ${path}`}>
+          <Suspense fallback={<PageSkeleton />}>
+            <motion.div
+              key={path}
+              initial={reduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {page?.element ?? (
+                <StubPage title="Такой страницы нет" intro="Возможно, функция отключена в реестре." />
+              )}
+            </motion.div>
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       <TabBar
