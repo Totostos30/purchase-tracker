@@ -157,6 +157,34 @@ await page.waitForTimeout(700)
 const dup = (await dbAll('entries')).filter((e) => e.amountCents === 7700)
 check('двойной тап не создаёт вторую покупку', dup.length === 1, `записей: ${dup.length}`)
 
+// Черновик: случайно закрыли заполненную форму — 10 секунд можно вернуться
+await page.getByRole('button', { name: 'Добавить покупку' }).click()
+await page.waitForTimeout(400)
+let draftDialog = page.getByRole('dialog')
+await draftDialog.getByLabel('Сумма покупки').fill('321')
+await draftDialog.getByPlaceholder('Молоко, обед, метро…').fill('Черновик')
+await draftDialog.getByRole('button', { name: 'Закрыть' }).click()
+await page.waitForTimeout(400)
+const restoreButton = page.getByRole('button', { name: 'Вернуться к черновику' })
+const dismissButton = page.getByRole('button', { name: 'Сбросить черновик' })
+check(
+  'закрытая форма предлагает вернуться',
+  (await restoreButton.count()) === 1 && (await dismissButton.count()) === 1,
+)
+await restoreButton.click()
+await page.waitForTimeout(500)
+draftDialog = page.getByRole('dialog')
+const restoredAmount = await draftDialog.getByLabel('Сумма покупки').inputValue()
+check('черновик восстановлен', restoredAmount.replace(/\s/g, '').startsWith('321'), restoredAmount)
+await draftDialog.getByRole('button', { name: 'Закрыть' }).click()
+await page.waitForTimeout(400)
+await page.getByRole('button', { name: 'Сбросить черновик' }).click()
+await page.waitForTimeout(400)
+check(
+  'крестик сбрасывает черновик',
+  (await page.getByRole('button', { name: 'Добавить покупку' }).count()) === 1,
+)
+
 // Сумма 0 не даёт сохранить
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(400)
@@ -329,6 +357,10 @@ const path = await download.path()
 check('бэкап скачивается файлом', Boolean(path), download.suggestedFilename())
 
 const before = (await dbAll('entries')).length
+check(
+  'у экспорта есть кнопка папки с бэкапами',
+  (await page.getByRole('button', { name: 'Открыть папку с бэкапами' }).count()) === 1,
+)
 await page.locator('input[type=file]').setInputFiles(path)
 await page.waitForTimeout(900)
 const afterPick = (await dbAll('entries')).length

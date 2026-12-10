@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { addEntry, assignToGroup, deleteEntry, updateEntry } from '@/db/repo'
-import { useEditorStore } from '@/features/entries/editorStore'
+import { editor, useEditorStore } from '@/features/entries/editorStore'
+import { recovery } from '@/features/entries/recoveryStore'
 import { markSaved } from '@/features/entries/recentSave'
 import { receiptFlow } from '@/features/receipts/receiptStore'
 import { addDays, todayISO } from '@/lib/date'
@@ -62,10 +63,12 @@ export function EntryEditor() {
 
   useEffect(() => {
     if (!open) return
-    setAmount(entry ? String(entry.amountCents / 100).replace('.', ',') : '')
-    setCategoryId(entry?.categoryId ?? 'exp-other')
-    setDate(entry?.date ?? todayISO())
-    setTitle(entry?.title ?? '')
+    // При восстановлении формы подставляем сохранённый черновик
+    const draft = entry ? null : editor.takeDraft()
+    setAmount(draft?.amount ?? (entry ? String(entry.amountCents / 100).replace('.', ',') : ''))
+    setCategoryId(draft?.categoryId ?? entry?.categoryId ?? 'exp-other')
+    setDate(draft?.date ?? entry?.date ?? todayISO())
+    setTitle(draft?.title ?? entry?.title ?? '')
     setSaving(false)
     // сразу вводим сумму — это первое, что нужно
     setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 250)
@@ -121,6 +124,7 @@ export function EntryEditor() {
         })
       }
       tapHaptic('medium')
+      recovery.clear()
       close()
     } finally {
       savingRef.current = false
@@ -128,11 +132,25 @@ export function EntryEditor() {
     }
   }
 
+  /**
+   * Закрытие мимо сохранения (фон, Esc, свайп, крестик). Если в форме уже что-то
+   * введено, 10 секунд на таббаре можно вернуться и не набирать заново.
+   */
+  function accidentalClose() {
+    const hasData = amount.trim() !== '' || title.trim() !== ''
+    if (!entry && hasData && !saving) {
+      const snapshot = { amount, categoryId, date, title }
+      recovery.arm('purchase', () => editor.openCreate(snapshot), () => {})
+    }
+    close()
+  }
+
   async function remove() {
     if (!entry) return
     const snapshot = { ...entry }
     await deleteEntry(entry.id)
     tapHaptic('medium')
+    recovery.clear()
     close()
     toast.show('Покупка удалена', {
       label: 'Вернуть',
@@ -145,7 +163,7 @@ export function EntryEditor() {
   return (
     <Sheet
       open={open}
-      onClose={close}
+      onClose={accidentalClose}
       size="full"
       title={isEdit ? 'Покупка' : 'Новая покупка'}
       footer={

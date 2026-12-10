@@ -2,23 +2,36 @@ import { create } from 'zustand'
 import type { Entry } from '@/db/types'
 import { toast } from '@/ui/toastStore'
 
+/** Снимок незаполненной формы: что вернуть, если её закрыли случайно */
+export interface EntryDraftSnapshot {
+  amount: string
+  categoryId: string
+  date: string
+  title: string
+}
+
 interface EditorState {
   open: boolean
   /** null — создание новой покупки */
   entry: Entry | null
-  openCreate: () => void
+  /** черновик, который надо подставить при следующем открытии */
+  pendingDraft: EntryDraftSnapshot | null
+  openCreate: (draft?: EntryDraftSnapshot) => void
   openEdit: (entry: Entry) => void
   close: () => void
+  /** забрать черновик и очистить, чтобы он не применился дважды */
+  takeDraft: () => EntryDraftSnapshot | null
 }
 
 /**
  * Состояние формы покупки вынесено в стор: открыть её можно откуда угодно —
  * из ленты, из группы, из статистики — без протаскивания колбэков через всё дерево.
  */
-export const useEditorStore = create<EditorState>((set) => ({
+export const useEditorStore = create<EditorState>((set, get) => ({
   open: false,
   entry: null,
-  openCreate: () => set({ open: true, entry: null }),
+  pendingDraft: null,
+  openCreate: (draft) => set({ open: true, entry: null, pendingDraft: draft ?? null }),
   openEdit: (entry) => {
     // Форма покупки умеет работать только с расходами: у дохода/копилки/долга
     // свои поля, и правка «как покупки» сломала бы отчёты
@@ -30,13 +43,19 @@ export const useEditorStore = create<EditorState>((set) => ({
       )
       return
     }
-    set({ open: true, entry })
+    set({ open: true, entry, pendingDraft: null })
   },
-  close: () => set({ open: false, entry: null }),
+  close: () => set({ open: false, entry: null, pendingDraft: null }),
+  takeDraft: () => {
+    const draft = get().pendingDraft
+    if (draft) set({ pendingDraft: null })
+    return draft
+  },
 }))
 
 export const editor = {
-  openCreate: () => useEditorStore.getState().openCreate(),
+  openCreate: (draft?: EntryDraftSnapshot) => useEditorStore.getState().openCreate(draft),
   openEdit: (entry: Entry) => useEditorStore.getState().openEdit(entry),
   close: () => useEditorStore.getState().close(),
+  takeDraft: () => useEditorStore.getState().takeDraft(),
 }

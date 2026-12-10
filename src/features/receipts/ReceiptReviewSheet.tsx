@@ -5,7 +5,8 @@ import { addEntriesBulk, addEntry, updateEntry } from '@/db/repo'
 import type { Category, Receipt, ReceiptItem } from '@/db/types'
 import { guessCategoryId } from '@/features/receipts/dictionary'
 import { downloadPhoto, sharePhoto } from '@/features/receipts/photoFolder'
-import { useReceiptStore } from '@/features/receipts/receiptStore'
+import { receiptFlow, useReceiptStore } from '@/features/receipts/receiptStore'
+import { recovery } from '@/features/entries/recoveryStore'
 import { buildEntries, clampSplit, isIncluded, MAX_SPLIT, shareCents, totalsOf, type DraftItem } from '@/features/receipts/split'
 import { todayISO } from '@/lib/date'
 import { newId } from '@/lib/ids'
@@ -24,7 +25,24 @@ import { currencySymbol } from '@/lib/currency'
  */
 export function ReceiptReviewSheet() {
   const draft = useReceiptStore((s) => s.draft)
+  const reviewOpen = useReceiptStore((s) => s.reviewOpen)
+  const closeReview = useReceiptStore((s) => s.closeReview)
   const reset = useReceiptStore((s) => s.reset)
+
+  /**
+   * Закрыли проверку чека, не сохранив: 10 секунд можно вернуться через
+   * стрелку на таббаре. Крестик рядом выбрасывает черновик.
+   */
+  function accidentalClose() {
+    closeReview()
+    recovery.arm('receipt', () => receiptFlow.openReview(), () => receiptFlow.reset())
+  }
+
+  /** Полный отказ от черновика: сохранение, «Отменить распознавание», крестик */
+  function discard() {
+    recovery.clear()
+    reset()
+  }
 
   const categories = useLiveQuery(
     () => db.categories.where('kind').equals('expense').toArray(),
@@ -171,7 +189,7 @@ export function ReceiptReviewSheet() {
         }
         if (rows.length > 0) await db.receiptItems.bulkAdd(rows)
 
-        reset()
+        discard()
         toast.show(`Сохранено позиций: ${ids.length}`)
       } else {
         // QR даёт только сумму, ручной ввод — тоже: сохраняем одной покупкой
@@ -187,7 +205,7 @@ export function ReceiptReviewSheet() {
         })
         await db.receipts.add({ ...receiptBase, entryId })
         await updateEntry(entryId, { receiptId })
-        reset()
+        discard()
         toast.show('Чек сохранён как покупка')
       }
     } catch (e) {
@@ -204,8 +222,8 @@ export function ReceiptReviewSheet() {
 
   return (
     <Sheet
-      open={draft !== null}
-      onClose={reset}
+      open={draft !== null && reviewOpen}
+      onClose={accidentalClose}
       size="full"
       title="Проверьте чек"
       footer={
@@ -463,7 +481,7 @@ export function ReceiptReviewSheet() {
 
             <button
               type="button"
-              onClick={reset}
+              onClick={discard}
               className="min-h-11 w-full rounded-sm text-small text-ink-muted"
             >
               Отменить распознавание

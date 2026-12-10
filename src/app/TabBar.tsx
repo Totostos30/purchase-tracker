@@ -4,6 +4,7 @@ import { useFeatureStore } from '@/features/settings/featureStore'
 import { Icon } from '@/ui/Icon'
 import { navigate } from '@/lib/router'
 import { tapHaptic } from '@/lib/haptics'
+import { recovery, useRecoveryStore } from '@/features/entries/recoveryStore'
 
 interface TabBarProps {
   currentPath: string
@@ -21,6 +22,8 @@ const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.8 } as con
 export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
   const reduced = useReducedMotion()
   const disabled = useFeatureStore((s) => s.disabled)
+  /** Есть ли черновик, к которому можно вернуться (10 секунд после закрытия) */
+  const recoverable = useRecoveryStore((s) => s.kind)
   const visible = navItems.filter((f) => !disabled.includes(f.id))
   const left = visible.filter((f) => f.nav?.slot === 'left')
   const right = visible.filter((f) => f.nav?.slot === 'right')
@@ -69,26 +72,54 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
         {left.map(item)}
 
         <div className="relative flex items-center justify-center">
-          <motion.button
-            type="button"
-            onClick={() => {
-              tapHaptic('light')
-              onAdd()
-            }}
-            aria-label={addOpen ? 'Закрыть форму' : 'Добавить покупку'}
-            aria-expanded={addOpen}
-            className="grid size-[52px] place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-fab)] active:scale-95"
-            style={{ marginTop: -18 }}
-            whileTap={reduced ? undefined : { scale: 0.93 }}
-          >
-            <motion.span
-              className="grid place-items-center"
-              animate={{ rotate: addOpen ? 45 : 0 }}
-              transition={reduced ? { duration: 0 } : SPRING}
+          {recoverable && !addOpen ? (
+            // Черновик закрыт случайно: стрелка возвращает, серый крестик выбрасывает
+            <div className="flex items-center gap-1.5" style={{ marginTop: -18 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  tapHaptic('light')
+                  recovery.restoreNow()
+                }}
+                aria-label="Вернуться к черновику"
+                className="grid size-[52px] shrink-0 place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-fab)] active:scale-95"
+              >
+                <Icon name="arrow-left" size={24} strokeWidth={1.9} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  tapHaptic('light')
+                  recovery.dismissNow()
+                }}
+                aria-label="Сбросить черновик"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-muted shadow-[var(--shadow-fab)] active:scale-95"
+              >
+                <Icon name="close" size={18} strokeWidth={2} />
+              </button>
+            </div>
+          ) : (
+            <motion.button
+              type="button"
+              onClick={() => {
+                tapHaptic('light')
+                onAdd()
+              }}
+              aria-label={addOpen ? 'Закрыть форму' : 'Добавить покупку'}
+              aria-expanded={addOpen}
+              className="grid size-[52px] place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-fab)] active:scale-95"
+              style={{ marginTop: -18 }}
+              whileTap={reduced ? undefined : { scale: 0.93 }}
             >
-              <Icon name="plus" size={26} strokeWidth={1.9} />
-            </motion.span>
-          </motion.button>
+              <motion.span
+                className="grid place-items-center"
+                animate={{ rotate: addOpen ? 45 : 0 }}
+                transition={reduced ? { duration: 0 } : SPRING}
+              >
+                <Icon name="plus" size={26} strokeWidth={1.9} />
+              </motion.span>
+            </motion.button>
+          )}
         </div>
 
         {right.map(item)}
