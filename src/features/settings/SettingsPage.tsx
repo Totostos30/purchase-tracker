@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
@@ -7,9 +7,19 @@ import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { CURRENCIES, setCurrency, useCurrency } from '@/lib/currency'
 import { Icon } from '@/ui/Icon'
+import { HScrollRow } from '@/ui/HScrollRow'
 import { ProviderSheet } from '@/features/providers/ProviderSheet'
 import { UpdateBlock } from '@/features/updates/UpdateBlock'
-import { activeProvider, clearProvider } from '@/lib/providers'
+import { activeProvider, clearProvider, maskKey } from '@/lib/providers'
+import { clearErrors, readErrors, type ErrorRecord } from '@/lib/errorLog'
+import {
+  clearOldPhotos,
+  humanBytes,
+  photoUsage,
+  storageStatus,
+  type PhotoUsage,
+  type StorageStatus,
+} from '@/lib/storage'
 import { toast } from '@/ui/toastStore'
 import { RELEASE_NOTE } from '@/config/release'
 
@@ -17,6 +27,12 @@ const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'Системная' },
   { value: 'light', label: 'Светлая' },
   { value: 'dark', label: 'Тёмная' },
+]
+
+/** Сколько месяцев хранить фото: «старше — можно удалить» */
+const PHOTO_AGES: { months: number; label: string }[] = [
+  { months: 6, label: 'старше 6 мес.' },
+  { months: 12, label: 'старше года' },
 ]
 
 
@@ -28,8 +44,29 @@ export function SettingsPage() {
   const [providerSheetOpen, setProviderSheetOpen] = useState(false)
   const [active, setActive] = useState(() => activeProvider())
 
+  /* Место на устройстве и фото чеков */
+  const [storage, setStorage] = useState<StorageStatus | null>(null)
+  const [photos, setPhotos] = useState<PhotoUsage | null>(null)
+  const [pendingMonths, setPendingMonths] = useState<number | null>(null)
+  const [cleaning, setCleaning] = useState(false)
+
+  /* Журнал ошибок: показываем, только если что-то падало */
+  const [errors, setErrors] = useState<ErrorRecord[]>(() => readErrors())
 
   const count = useLiveQuery(() => db.entries.count(), [], 0)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const [status, usage] = await Promise.all([storageStatus(), photoUsage()])
+      if (cancelled) return
+      setStorage(status)
+      setPhotos(usage)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function exportData() {
     setBusy(true)
@@ -42,7 +79,9 @@ export function SettingsPage() {
       if (stats.pots) parts.push(`${stats.pots} копилок`)
       if (stats.loans) parts.push(`${stats.loans} долгов`)
       if (stats.productAliases) parts.push(`${stats.productAliases} алиасов`)
-      toast.show(`Бэкап сохранён: ${parts.join(', ')}${stats.photosSkipped ? ` · фото не входят (${stats.photosSkipped})` : ''}`)
+      toast.show(
+        `Бэкап сохранён: ${parts.join(', ')}${stats.photosSkipped ? ` · фото не входят (${stats.photosSkipped})` : ''} · ключ ИИ не входит`,
+      )
     } finally {
       setBusy(false)
     }
@@ -55,7 +94,8 @@ export function SettingsPage() {
       toast.show(
         `Импортировано: ${result.entries} записей, ${result.categories} категорий` +
           (result.productAliases ? `, ${result.productAliases} алиасов` : '') +
-          (result.providerRestored ? ' · провайдер восстановлен' : ''),
+          (result.providerRestored ? ' · провайдер восстановлен' : '') +
+          (result.providerKeyDropped ? ' · ключ введите заново' : ''),
       )
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Не удалось импортировать бэкап')
@@ -64,34 +104,66 @@ export function SettingsPage() {
     }
   }
 
+  async function cleanPhotos(months: number) {
+    setCleaning(true)
+    try {
+      const result = await clearOldPhotos(months)
+      toast.show(
+        result.removed === 0
+          ? 'Фото старше этого срока нет'
+          : `Удалено фото: ${result.removed} · освобождено ${humanBytes(result.freedBytes)}`,
+      )
+      setPhotos(await photoUsage())
+      setStorage(await storageStatus())
+    } catch {
+      toast.show('Не удалось удалить фото')
+    } finally {
+      setCleaning(false)
+      setPendingMonths(null)
+    }
+  }
+
+  const lastError = errors[0]
+
   return (
     <div className="gutter pb-4">
-      {/* Валюта: ИИ не всегда понимает, в чём чек, поэтому задаём заранее */}
+      {/* Валюта: ИИ не всегда понимает, в чём чек, поэтому задаём заранее.
+          Шестнадцать валют в одну строку с горизонтальной прокруткой — колесом и пальцем. */}
       <section className="mt-5">
         <h2 className="pb-2 text-[13px] text-ink-muted">Валюта</h2>
         <p className="pb-2 text-[13px] leading-[1.45] text-ink-muted">
           Символ подставляется в историю, статистику и суммы. Сами числа не пересчитываются.
         </p>
-        <ul className="flex flex-wrap gap-1.5">
-          {CURRENCIES.map((item) => {
-            const active = currency.code === item.code
-            return (
-              <li key={item.code}>
-                <button
-                  type="button"
-                  onClick={() => setCurrency(item.code)}
-                  aria-pressed={active}
-                  className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[14px] transition-colors duration-150 ${
-                    active ? 'bg-accent text-accent-ink' : 'bg-surface text-ink-muted'
-                  }`}
-                >
-                  <span className="tnum">{item.symbol}</span>
-                  {item.code}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+        <HScrollRow
+          label="Валюта"
+          style={{
+            marginInline: 'calc(var(--gutter) * -1)',
+            paddingInline: 'var(--gutter)',
+            paddingBottom: 4,
+          }}
+        >
+          <ul className="flex w-max flex-nowrap gap-1.5">
+            {CURRENCIES.map((item) => {
+              const isActive = currency.code === item.code
+              return (
+                <li key={item.code} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setCurrency(item.code)}
+                    aria-pressed={isActive}
+                    aria-label={`${item.title} (${item.code})`}
+                    className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[14px] transition-colors duration-150 ${
+                      isActive ? 'bg-accent text-accent-ink' : 'bg-surface text-ink-muted'
+                    }`}
+                  >
+                    <span className="tnum">{item.symbol}</span>
+                    {item.code}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </HScrollRow>
       </section>
 
       {/* Внешний вид */}
@@ -166,10 +238,73 @@ export function SettingsPage() {
           </li>
         </ul>
         <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
-          Всё хранится только на этом устройстве. Бэкап — единственный способ перенести данные.
-          В JSON попадают записи, категории, группы, копилки, долги, чеки, позиции, алиасы товаров
-          и настройки (тема и провайдер). Фото чеков в бэкап не входят — они лежат в «Документах».
+          Всё хранится только на этом устройстве: данные не уходят в облако Google (бэкап Android
+          для приложения отключён). Перенос возможен только вручную — файлом. В JSON попадают
+          записи, категории, группы, копилки, долги, чеки, позиции, алиасы товаров и настройки
+          (тема, валюта, провайдер). Фото чеков и ключ ИИ в бэкап не входят.
         </p>
+      </section>
+
+      {/* Память и фото чеков */}
+      <section className="mt-5">
+        <h2 className="pb-2 text-[13px] text-ink-muted">Память и фото</h2>
+        <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
+          <p className="text-[15px] text-ink">
+            {storage?.supported
+              ? `Занято ${humanBytes(storage.usageBytes)}${storage.quotaBytes ? ` из ${humanBytes(storage.quotaBytes)}` : ''}`
+              : 'Размер хранилища недоступен'}
+          </p>
+          <p className="mt-0.5 text-[13px] leading-[1.45] text-ink-muted">
+            {storage?.persisted
+              ? 'Хранилище закреплено: система не удалит данные, чтобы освободить место.'
+              : 'Хранилище не закреплено — при нехватке места система может удалить данные. Держите бэкап.'}
+          </p>
+
+          <p className="mt-3 text-[13px] text-ink">
+            Фото чеков: {photos ? `${photos.count} · ${humanBytes(photos.bytes)}` : 'считаем…'}
+          </p>
+
+          {pendingMonths === null ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {PHOTO_AGES.map((age) => (
+                <button
+                  key={age.months}
+                  type="button"
+                  disabled={cleaning || !photos?.count}
+                  onClick={() => setPendingMonths(age.months)}
+                  className="min-h-11 rounded-full bg-surface-2 px-3.5 text-[13px] text-ink disabled:opacity-50"
+                >
+                  Очистить {age.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2.5">
+              <p className="text-[13px] leading-[1.45] text-ink">
+                Удалить фото чеков {PHOTO_AGES.find((a) => a.months === pendingMonths)?.label ?? ''}? Сами
+                покупки и чеки останутся — освободится место.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  disabled={cleaning}
+                  onClick={() => void cleanPhotos(pendingMonths)}
+                  className="min-h-11 flex-1 rounded-full bg-accent px-3 text-[14px] font-medium text-accent-ink disabled:opacity-50"
+                >
+                  {cleaning ? 'Удаляем…' : 'Удалить'}
+                </button>
+                <button
+                  type="button"
+                  disabled={cleaning}
+                  onClick={() => setPendingMonths(null)}
+                  className="min-h-11 rounded-full px-4 text-[14px] text-ink-muted disabled:opacity-50"
+                >
+                  Отмена
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       <UpdateBlock />
@@ -189,6 +324,9 @@ export function SettingsPage() {
                     {active.type === 'anthropic' ? 'Anthropic' : 'OpenAI'} ·{' '}
                     {active.model.id || 'модель подберётся при проверке'}
                   </p>
+                  <p className="mt-0.5 text-[13px] text-ink-faint">
+                    Ключ: <span className="tnum">{maskKey(active.apiKey) || 'не задан'}</span>
+                  </p>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -205,7 +343,7 @@ export function SettingsPage() {
             <>
               <p className="text-[13px] leading-[1.45] text-ink-muted">
                 Добавьте провайдера: ID, тип endpoint, базовый URL, ключ и модель. Ключ отправляется с
-                заголовком Authorization: Bearer.
+                заголовком Authorization: Bearer и хранится только на этом устройстве.
               </p>
               <button
                 type="button"
@@ -251,6 +389,39 @@ export function SettingsPage() {
           </li>
         </ul>
       </section>
+
+      {/* Журнал ошибок: если приложение падало, здесь есть что показать */}
+      {lastError && (
+        <section className="mt-5">
+          <h2 className="pb-2 text-[13px] text-ink-muted">Журнал ошибок</h2>
+          <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
+            <p className="text-[13px] leading-[1.45] text-ink">
+              {lastError.message}
+            </p>
+            <p className="mt-1 text-[12.5px] text-ink-faint">
+              {lastError.where} ·{' '}
+              {new Date(lastError.at).toLocaleString('ru-RU', {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+              {errors.length > 1 ? ` · всего записей: ${errors.length}` : ''}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                clearErrors()
+                setErrors([])
+                toast.show('Журнал ошибок очищен')
+              }}
+              className="mt-2 min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+            >
+              Очистить журнал
+            </button>
+          </div>
+        </section>
+      )}
 
 
       <ProviderSheet
