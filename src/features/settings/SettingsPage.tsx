@@ -203,8 +203,10 @@ export function SettingsPage() {
         </HScrollRow>
       </section>
 
-      {/* Внешний вид */}
-      <section>
+      {/* Внешний вид. mt-4, а не mt-5: у ряда валют 4px своего нижнего отступа
+          (там живёт focus-ring), вместе с ним зазор до заголовка = 20px — как
+          между плашкой тем и заголовком «Данные». */}
+      <section className="mt-4">
         <h2 className="pb-2 text-[13px] text-ink-muted">Оформление</h2>
         <div className="grid grid-cols-3 gap-1 rounded-[var(--r-sm)] bg-surface-2 p-1">
           {THEMES.map((t) => (
