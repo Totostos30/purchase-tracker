@@ -57,15 +57,10 @@ export class PurchaseDB extends Dexie {
         await migrateTable('groups', 'receipt')
       })
 
-    // v3: регулярные расходы и кэш распознавания чеков
+    // v3: регулярные расходы и кэш распознавания чеков.
+    // Четвёртой версии нет: кэш ФНС (fn, i, fp) удалён вместе с QR-разделом,
+    // а version(4) была копией v3 и только увеличивала номер схемы.
     this.version(3).stores({
-      ...SCHEMA_V1,
-      regulars: 'id, active, createdAt',
-      aiCache: 'hash, createdAt',
-    })
-
-    // v4: кэш чеков ФНС по ключу (fn, i, fp)
-    this.version(4).stores({
       ...SCHEMA_V1,
       regulars: 'id, active, createdAt',
       aiCache: 'hash, createdAt',
