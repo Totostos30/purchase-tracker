@@ -5,7 +5,7 @@
  * Сама запись в тратах — это доля человека: 33,89 при делении на 2 → 16,95.
  */
 
-import { currencySymbol } from '@/lib/currency'
+import { formatMoney } from '@/lib/money'
 
 export interface DraftItem {
   name: string
@@ -59,7 +59,8 @@ export function buildEntries(items: DraftItem[]): BuiltEntry[] {
     }
     if (split > 1) {
       entry.split = split
-      entry.note = `1/${split} от ${formatCents(item.sumCents)}`
+      // Один форматтер суммы на всё приложение: смена валюты подхватится здесь тоже
+      entry.note = `1/${split} от ${formatMoney(item.sumCents)}`
     }
     if (item.categoryId) entry.categoryId = item.categoryId
     return entry
@@ -93,8 +94,4 @@ export function totalsOf(items: DraftItem[]): {
   }
 
   return { itemsCents: itemsTotal, excludedCents: excludedTotal, shareCents: shareTotal, includedCount }
-}
-
-function formatCents(cents: number): string {
-  return `${(cents / 100).toFixed(2).replace('.', ',')} ${currencySymbol()}`
 }

@@ -5,8 +5,8 @@ import { db } from '@/db/db'
 import { assignToGroup, dissolveGroup, updateGroup } from '@/db/repo'
 import type { Entry } from '@/db/types'
 import { editor } from '@/features/entries/editorStore'
+import { groupBreakdown, groupPeriod } from '@/features/groups/groupInfo'
 import { EntryRow } from '@/features/history/EntryRow'
-import { dayMonth, monthKey } from '@/lib/date'
 import { groupByDay } from '@/lib/ledger'
 import { formatMoney } from '@/lib/money'
 import { countLabel } from '@/lib/plural'
@@ -45,16 +45,7 @@ export function GroupPage({ id }: GroupPageProps) {
     toast.show('Покупка убрана из группы')
   }
 
-  const breakdown = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const e of entries) {
-      const key = e.categoryId ?? 'unknown'
-      map.set(key, (map.get(key) ?? 0) + e.amountCents)
-    }
-    return [...map.entries()]
-      .map(([categoryId, sum]) => ({ category: byId.get(categoryId), sum, key: categoryId }))
-      .sort((a, b) => b.sum - a.sum)
-  }, [entries, byId])
+  const breakdown = useMemo(() => groupBreakdown(entries, categories), [entries, categories])
 
   if (!id) {
     return <p className="px-5 py-16 text-center text-[14px] text-ink-muted">Группа не выбрана.</p>
@@ -79,17 +70,7 @@ export function GroupPage({ id }: GroupPageProps) {
     )
   }
 
-  const dates = [...new Set(entries.map((e) => e.date))].sort()
-  const first = dates[0]
-  const last = dates[dates.length - 1]
-  const period =
-    !first || !last
-      ? ''
-      : first === last
-        ? dayMonth(first)
-        : monthKey(first) === monthKey(last)
-          ? `${dayMonth(first)} – ${last.slice(8, 10)} ${last.slice(5, 7) === first.slice(5, 7) ? '' : dayMonth(last)}`
-          : `${dayMonth(first)} – ${dayMonth(last)}`
+  const period = groupPeriod(entries.map((e) => e.date))
 
   return (
     <div className="pb-4">

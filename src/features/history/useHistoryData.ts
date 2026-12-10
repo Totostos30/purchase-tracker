@@ -1,17 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/db'
-import { addMonths, endOfMonth, monthLabel, startOfMonth, todayISO } from '@/lib/date'
-import { groupByDay, type DayBucket } from '@/lib/ledger'
+import { addMonths, endOfMonth, startOfMonth, todayISO } from '@/lib/date'
+import { buildMonthSections, type MonthSection } from '@/features/history/months'
 import type { Category, Entry } from '@/db/types'
 
-export interface MonthSection {
-  key: string
-  label: string
-  days: DayBucket[]
-  spentCents: number
-  incomeCents: number
-}
+export type { MonthSection }
 
 const MAX_MONTHS = 24
 
@@ -48,34 +42,7 @@ export function useHistoryData(filters: HistoryFilters = {}) {
     return entries.filter((entry) => entry.groupId === groupId)
   }, [entries, groupId])
 
-  const months = useMemo<MonthSection[]>(() => {
-    if (!filtered) return []
-    const byMonth = new Map<string, Entry[]>()
-    for (const e of filtered) {
-      const key = e.date.slice(0, 7)
-      const list = byMonth.get(key) ?? []
-      list.push(e)
-      byMonth.set(key, list)
-    }
-
-    return [...byMonth.entries()]
-      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-      .map(([key, list]) => {
-        let spent = 0
-        let income = 0
-        for (const e of list) {
-          if (e.kind === 'expense') spent += e.amountCents
-          else if (e.kind === 'income') income += e.amountCents
-        }
-        return {
-          key,
-          label: monthLabel(`${key}-01`),
-          days: groupByDay(list),
-          spentCents: spent,
-          incomeCents: income,
-        }
-      })
-  }, [filtered])
+  const months = useMemo<MonthSection[]>(() => (filtered ? buildMonthSections(filtered) : []), [filtered])
 
   // Стабильная ссылка: иначе IntersectionObserver пересоздаётся на каждый рендер
   const loadMore = useCallback(() => setMonthsBack((n) => Math.min(n + 1, MAX_MONTHS)), [])
