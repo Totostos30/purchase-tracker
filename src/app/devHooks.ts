@@ -21,5 +21,53 @@ export function installDevHooks(): void {
     target.__clearAll = async () => {
       await demo.clearAllData()
     }
+
+    // Диагностика для e2e: состояние формы, черновика и восстановления
+    const extra = target as unknown as {
+      __stores?: () => Promise<Record<string, unknown>>
+      __seedReceiptDraft?: () => Promise<void>
+    }
+    extra.__stores = async () => {
+      const [{ useEditorStore }, { useRecoveryStore }, { useReceiptStore }] = await Promise.all([
+        import('@/features/entries/editorStore'),
+        import('@/features/entries/recoveryStore'),
+        import('@/features/receipts/receiptStore'),
+      ])
+      const editorState = useEditorStore.getState()
+      const recoveryState = useRecoveryStore.getState()
+      const receipt = useReceiptStore.getState()
+      return {
+        editor: {
+          open: editorState.open,
+          entry: Boolean(editorState.entry),
+          pending: Boolean(editorState.pendingDraft),
+        },
+        recovery: { kind: recoveryState.kind },
+        receipt: {
+          scanOpen: receipt.scanOpen,
+          reviewOpen: receipt.reviewOpen,
+          hasDraft: Boolean(receipt.draft),
+          items: receipt.draft?.parsed.items.length ?? 0,
+        },
+      }
+    }
+    // Открыть проверку чека с фейковым распознаванием: e2e восстановления
+    extra.__seedReceiptDraft = async () => {
+      const { receiptFlow } = await import('@/features/receipts/receiptStore')
+      receiptFlow.setDraft({
+        photo: new Blob(['x'], { type: 'image/jpeg' }),
+        source: 'ocr',
+        parsed: {
+          totalCents: 12_345,
+          date: new Date().toLocaleDateString('sv'),
+          items: [
+            { name: 'Молоко', qty: 1, unitCents: 5_000, sumCents: 5_000, confidence: 0.9 },
+            { name: 'Хлеб', qty: 1, unitCents: 7_345, sumCents: 7_345, confidence: 0.9 },
+          ],
+          warnings: [],
+          rawText: 'сырой текст',
+        },
+      })
+    }
   })
 }

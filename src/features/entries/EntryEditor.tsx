@@ -29,6 +29,8 @@ export function EntryEditor() {
   const open = useEditorStore((s) => s.open)
   const entry = useEditorStore((s) => s.entry)
   const close = useEditorStore((s) => s.close)
+  /** Крестик на таббаре просит закрыть форму: сохраним снимок в историю */
+  const closeRequest = useEditorStore((s) => s.closeRequest)
   const reduced = useReducedMotion()
 
   const categories = useLiveQuery(
@@ -44,6 +46,7 @@ export function EntryEditor() {
   const [title, setTitle] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
+  const accidentalRef = useRef<() => void>(() => {})
   const amountRef = useRef<HTMLInputElement>(null)
 
   // Название группы для подписи «В группе «…»»
@@ -73,6 +76,14 @@ export function EntryEditor() {
     // сразу вводим сумму — это первое, что нужно
     setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 250)
   }, [open, entry])
+
+  // Таббар попросил закрыть форму своим крестиком: закрываем «как пользователь»,
+  // чтобы сработало окно возврата к черновику
+  useEffect(() => {
+    if (!closeRequest) return
+    editor.clearCloseRequest()
+    if (open) accidentalRef.current()
+  }, [closeRequest, open])
 
   const cents = parseMoneyInput(amount)
   const valid = cents !== null && cents > 0
@@ -144,6 +155,9 @@ export function EntryEditor() {
     }
     close()
   }
+
+  // Актуальная версия закрытия для эффекта выше
+  accidentalRef.current = accidentalClose
 
   async function remove() {
     if (!entry) return

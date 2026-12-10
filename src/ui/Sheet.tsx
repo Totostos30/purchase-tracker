@@ -23,6 +23,17 @@ const SPRING = { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 } as con
 export function Sheet({ open, onClose, title, size = 'auto', footer, children }: SheetProps) {
   const reduced = useReducedMotion()
   const panelRef = useRef<HTMLDivElement>(null)
+  const overlayRef = useRef<HTMLDivElement>(null)
+
+  /*
+   * Закрывающийся шит ещё ~300 мс висит в DOM (анимация выхода) и иначе
+   * перехватывает тапы по таббару: пользователь жмёт «вернуться к черновику»,
+   * а попадает в уходящую подложку. Гасим pointer-events сразу при закрытии.
+   */
+  useEffect(() => {
+    const node = overlayRef.current
+    if (node) node.style.pointerEvents = open ? 'auto' : 'none'
+  }, [open])
 
   // Фокус уходит в шит, Tab не выходит за его пределы, при закрытии — возвращается
   useEffect(() => {
@@ -81,7 +92,7 @@ export function Sheet({ open, onClose, title, size = 'auto', footer, children }:
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0" style={{ zIndex: 'var(--z-sheet)' }}>
+        <div ref={overlayRef} className="fixed inset-0" style={{ zIndex: 'var(--z-sheet)' }}>
           <motion.div
             className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
             style={{ zIndex: 'var(--z-sheet-backdrop)' }}

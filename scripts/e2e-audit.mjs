@@ -164,24 +164,56 @@ let draftDialog = page.getByRole('dialog')
 await draftDialog.getByLabel('Сумма покупки').fill('321')
 await draftDialog.getByPlaceholder('Молоко, обед, метро…').fill('Черновик')
 await draftDialog.getByRole('button', { name: 'Закрыть' }).click()
-await page.waitForTimeout(400)
+
+// Тап сразу после закрытия: уходящая подложка не должна перехватывать нажатие
+const arrowBox = await page.getByRole('button', { name: 'Вернуться к черновику' }).boundingBox()
+if (arrowBox) {
+  await page.mouse.click(arrowBox.x + arrowBox.width / 2, arrowBox.y + arrowBox.height / 2)
+}
+await page.waitForTimeout(600)
+check('возврат срабатывает сразу после закрытия', (await page.getByRole('dialog').count()) === 1)
+draftDialog = page.getByRole('dialog')
+const restoredAmountInput = draftDialog.getByLabel('Сумма покупки')
+const restoredAmount = await restoredAmountInput.inputValue()
+check('черновик восстановлен', restoredAmount.replace(/\s/g, '').startsWith('321'), restoredAmount)
+
+// Второе закрытие тоже оставляет черновик (Escape, как системный «назад»)
+await page.keyboard.press('Escape')
+await page.waitForTimeout(500)
 const restoreButton = page.getByRole('button', { name: 'Вернуться к черновику' })
 const dismissButton = page.getByRole('button', { name: 'Сбросить черновик' })
 check(
-  'закрытая форма предлагает вернуться',
+  'крестик таббара оставляет возврат к черновику',
   (await restoreButton.count()) === 1 && (await dismissButton.count()) === 1,
 )
-await restoreButton.click()
+await dismissButton.click()
+await page.waitForTimeout(400)
+check(
+  'крестик сбрасывает черновик',
+  (await page.getByRole('button', { name: 'Добавить покупку' }).count()) === 1,
+)
+
+// Проверка чека: закрыли и вернулись так же
+await page.evaluate(async () => {
+  await window.__seedReceiptDraft?.()
+})
+await page.waitForTimeout(700)
+check('экран проверки чека открылся', (await page.getByRole('dialog').count()) === 1)
+await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click()
 await page.waitForTimeout(500)
-draftDialog = page.getByRole('dialog')
-const restoredAmount = await draftDialog.getByLabel('Сумма покупки').inputValue()
-check('черновик восстановлен', restoredAmount.replace(/\s/g, '').startsWith('321'), restoredAmount)
-await draftDialog.getByRole('button', { name: 'Закрыть' }).click()
+check(
+  'закрытая проверка предлагает вернуться',
+  (await page.getByRole('button', { name: 'Вернуться к черновику' }).count()) === 1,
+)
+await page.getByRole('button', { name: 'Вернуться к черновику' }).click()
+await page.waitForTimeout(600)
+check('проверка чека открылась снова', (await page.getByRole('dialog').count()) === 1)
+await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click()
 await page.waitForTimeout(400)
 await page.getByRole('button', { name: 'Сбросить черновик' }).click()
 await page.waitForTimeout(400)
 check(
-  'крестик сбрасывает черновик',
+  'после сброса чека снова доступен плюс',
   (await page.getByRole('button', { name: 'Добавить покупку' }).count()) === 1,
 )
 

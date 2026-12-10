@@ -140,7 +140,7 @@ export default function App() {
       <TabBar
         currentPath={path}
         addOpen={editorOpen || selectionActive}
-        onAdd={() => (editorOpen ? editor.close() : editor.openCreate())}
+        onAdd={() => (editorOpen ? editor.requestClose() : editor.openCreate())}
       />
       <SelectionBar />
       <Toaster />
