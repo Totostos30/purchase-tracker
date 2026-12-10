@@ -25,13 +25,15 @@ interface BackupSheetProps {
   onRestore: (file: File) => void
   /** «Сделать бэкап» — тот же экспорт, что и кнопка в настройках */
   onExport: () => void
+  /** Выбор файла в системном хранилище (Android SAF / файловый диалог) */
+  onPickDevice: () => void
 }
 
 /**
  * Папка бэкапов: список файлов, которые сохранило приложение.
  * В APK — «Документы/Сдача»; в вебе — папка, выбранная один раз.
  */
-export function BackupSheet({ open, onClose, onRestore, onExport }: BackupSheetProps) {
+export function BackupSheet({ open, onClose, onRestore, onExport, onPickDevice }: BackupSheetProps) {
   const native = isNativeApp()
   const [entries, setEntries] = useState<BackupEntry[]>([])
   const [folder, setFolder] = useState<string | null>(null)
@@ -86,6 +88,10 @@ export function BackupSheet({ open, onClose, onRestore, onExport }: BackupSheetP
               ? `Папка: «${folder}»`
               : 'Папка не выбрана — экспорт скачивает файл в «Загрузки»'}
         </p>
+        <p className="mt-1 text-caption leading-[1.4] text-ink-faint">
+          Файл, выбранный с устройства, копируется сюда — список и хранилище остаются
+          синхронными.
+        </p>
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button
@@ -97,6 +103,16 @@ export function BackupSheet({ open, onClose, onRestore, onExport }: BackupSheetP
             className="min-h-11 rounded-full bg-accent px-4 text-small font-medium text-accent-ink"
           >
             Сделать бэкап
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClose()
+              onPickDevice()
+            }}
+            className="min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
+          >
+            Файл с устройства
           </button>
           {!native && supportsBackupFolderPicker() && (
             <button

@@ -30,11 +30,25 @@ export function backupFileName(now = new Date()): string {
   return `backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.json`
 }
 
-/** «backup-2026-12-10-2105.json» → «10.12.2026, 21:05» */
+/** «backup-2026-12-10-2105.json» → «10.12.2026, 21:05»; старый формат тоже понимаем */
 export function backupLabel(name: string): string {
-  const match = name.match(/^backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})\.json$/i)
-  if (!match) return name
-  return `${match[3]}.${match[2]}.${match[1]}, ${match[4]}:${match[5]}`
+  const current = name.match(/^backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})\.json$/i)
+  if (current) return `${current[3]}.${current[2]}.${current[1]}, ${current[4]}:${current[5]}`
+  const legacy = name.match(/^purchase-tracker-(\d{4})-(\d{2})-(\d{2})\.json$/i)
+  if (legacy) return `${legacy[3]}.${legacy[2]}.${legacy[1]}`
+  return name
+}
+
+/** Имя бэкапа, совместимое с папкой приложения */
+export function backupFileFilter(name: string): boolean {
+  return /^(backup|purchase-tracker)-.*\.json$/i.test(name)
+}
+
+/** Имя для копии файла, выбранного вручную: сохраняем исходное, если оно наше */
+export function importCopyName(originalName: string): string {
+  const base = originalName.split(/[\\/]/).pop()?.trim() ?? ''
+  if (base && backupFileFilter(base)) return base
+  return backupFileName()
 }
 
 export function humanFileSize(bytes: number | undefined): string {
@@ -87,7 +101,7 @@ export async function listNativeBackups(): Promise<BackupEntry[]> {
   try {
     const listing = await Filesystem.readdir({ path: NATIVE_FOLDER, directory: Directory.Documents })
     return listing.files
-      .filter((file) => /^backup-.*\.json$/i.test(file.name))
+      .filter((file) => backupFileFilter(file.name))
       .map((file) => ({ name: file.name, label: backupLabel(file.name), size: file.size }))
       .sort((a, b) => b.name.localeCompare(a.name))
   } catch {
@@ -183,7 +197,7 @@ export async function listWebBackups(): Promise<BackupEntry[]> {
   const names: BackupEntry[] = []
   try {
     for await (const entry of handle.values()) {
-      if (entry.kind !== 'file' || !/^backup-.*\.json$/i.test(entry.name)) continue
+      if (entry.kind !== 'file' || !backupFileFilter(entry.name)) continue
       names.push({ name: entry.name, label: backupLabel(entry.name) })
     }
   } catch {
@@ -241,11 +255,20 @@ function downloadBlob(json: string, name: string): void {
 }
 
 /**
+ * Положить файл в папку бэкапов приложения без скачивания.
+ * Нужно при импорте файла «с устройства»: копия сразу появляется в списке
+ * «Бэкапы», чтобы хранилище и папка приложения не расходились.
+ */
+export async function saveBackupToFolder(name: string, json: string): Promise<boolean> {
+  if (isNativeApp()) return saveNativeBackup(name, json)
+  return saveWebBackup(name, json)
+}
+
+/**
  * Куда сохранить бэкап: в APK — в «Документы/Сдача» (иначе системный лист),
  * в вебе — в выбранную папку, а если её нет — обычное скачивание.
  */
-export async function deliverBackup(json: string): Promise<BackupDelivery> {
-  const name = backupFileName()
+export async function deliverBackup(json: string): Promise<BackupDelivery> {  const name = backupFileName()
 
   if (isNativeApp()) {
     if (await saveNativeBackup(name, json)) return 'folder'

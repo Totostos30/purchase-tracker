@@ -104,7 +104,7 @@ npm run apk        # → release/sdacha-<версия>.apk
 ## Проверки
 
 ```bash
-npm test           # 231 юнит-тест (vitest)
+npm test           # 233 юнит-теста (vitest)
 npm run audit      # вёрстка на 360 / 390 / 412 px + Tab-обход и состояния
 npm run audit:dark # то же в тёмной теме
 npm run e2e        # сценарии в браузере (Playwright)

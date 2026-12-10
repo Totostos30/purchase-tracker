@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { resetAllData } from '@/db/reset'
 import { buildBackup, inspectBackup, restoreBackup, type BackupPreview } from '@/lib/backup'
-import { backupFolderName, deliverBackup } from '@/lib/backupFiles'
+import { backupFolderName, deliverBackup, importCopyName, saveBackupToFolder } from '@/lib/backupFiles'
 import { BackupSheet } from '@/features/settings/BackupSheet'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
@@ -48,7 +48,13 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false)
   const [backupSheetOpen, setBackupSheetOpen] = useState(false)
   /** Выбранный бэкап: сначала показываем, что он заменит */
-  const [pendingImport, setPendingImport] = useState<{ file: File; preview: BackupPreview } | null>(null)
+  const [pendingImport, setPendingImport] = useState<{
+    file: File
+    preview: BackupPreview
+    /** файл уже лежит в папке приложения — копировать не нужно */
+    fromFolder: boolean
+  } | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
   const [providerSheetOpen, setProviderSheetOpen] = useState(false)
   const [active, setActive] = useState(() => activeProvider())
@@ -120,10 +126,10 @@ export function SettingsPage() {
   }
 
   /** Файл выбран: читаем его и показываем предупреждение, а не заменяем сразу */
-  async function pickImport(file: File) {
+  async function pickImport(file: File, fromFolder = false) {
     try {
       const preview = await inspectBackup(file)
-      setPendingImport({ file, preview })
+      setPendingImport({ file, preview, fromFolder })
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Не удалось прочитать бэкап')
     }
@@ -133,14 +139,28 @@ export function SettingsPage() {
     if (!pendingImport || importing) return
     setImporting(true)
     try {
-      const result = await restoreBackup(pendingImport.file)
+      const { file, fromFolder } = pendingImport
+      const result = await restoreBackup(file)
+
+      // Импорт «с устройства»: кладём копию в папку приложения, чтобы список
+      // бэкапов и хранилище не расходились
+      let copied = false
+      if (!fromFolder) {
+        try {
+          copied = await saveBackupToFolder(importCopyName(file.name), await file.text())
+        } catch {
+          copied = false
+        }
+      }
+
       tapHaptic('light')
       setPendingImport(null)
       toast.show(
         `Импортировано: ${result.entries} записей, ${result.categories} категорий` +
           (result.productAliases ? `, ${result.productAliases} алиасов` : '') +
           (result.providerRestored ? ' · провайдер восстановлен' : '') +
-          (result.providerKeyDropped ? ' · ключ введите заново' : ''),
+          (result.providerKeyDropped ? ' · ключ введите заново' : '') +
+          (copied ? ' · копия в папке' : ''),
       )
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Не удалось импортировать бэкап')
@@ -300,27 +320,36 @@ export function SettingsPage() {
             </button>
           </li>
           <li>
-            <label className="flex cursor-pointer items-center gap-3 px-3.5 py-3.5 active:bg-surface-2">
+            <button
+              type="button"
+              onClick={() => setBackupSheetOpen(true)}
+              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
+            >
               <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
                 <Icon name="upload" size={16} />
               </span>
               <span className="flex-1">
                 <span className="block text-body">Импорт из файла</span>
-                <span className="block text-caption text-ink-muted">Заменит текущие данные бэкапом</span>
+                <span className="block text-caption text-ink-muted">
+                  Папка бэкапов или файл с устройства
+                </span>
               </span>
-              <input
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) void pickImport(file)
-                  e.target.value = ''
-                }}
-              />
-            </label>
+            </button>
           </li>
         </ul>
+
+        {/* Системный выбор файла: используется кнопкой «Файл с устройства» в шите бэкапов */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) void pickImport(file, false)
+            e.target.value = ''
+          }}
+        />
 
         {/* Импорт: сначала показываем, что именно заменит текущие данные */}
         {pendingImport && (
@@ -601,9 +630,14 @@ export function SettingsPage() {
         onClose={() => setBackupSheetOpen(false)}
         onRestore={(file) => {
           setBackupSheetOpen(false)
-          void pickImport(file)
+          void pickImport(file, true)
         }}
         onExport={() => void exportData()}
+        onPickDevice={() => {
+          // Клик по скрытому input — внутри жеста, иначе Android не откроет выбор
+          fileInputRef.current?.click()
+          setBackupSheetOpen(false)
+        }}
       />
 
       <ProviderSheet
