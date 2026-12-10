@@ -230,7 +230,6 @@ export function HistoryPage() {
           role="tablist"
           aria-label="Фильтр по группам"
         >
-          <span className="shrink-0 text-[13px] text-ink-faint">Группы</span>
           <Chip active={groupFilter === null} onClick={() => setGroupFilter(null)}>
             Все группы
           </Chip>
