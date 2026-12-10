@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
+import { resetAllData } from '@/db/reset'
 import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
@@ -33,6 +34,9 @@ const THEMES: { value: ThemeMode; label: string }[] = [
 const PHOTO_MAX_AGE_MONTHS = 6
 const PHOTO_MAX_AGE_LABEL = 'старше 6 месяцев'
 
+/** Сколько секунд кнопка сброса остаётся заблокированной: защита от случайного тапа */
+const RESET_COUNTDOWN = 5
+
 
 export function SettingsPage() {
   const currency = useCurrency()
@@ -51,7 +55,22 @@ export function SettingsPage() {
   /* Журнал ошибок: показываем, только если что-то падало */
   const [errors, setErrors] = useState<ErrorRecord[]>(() => readErrors())
 
+  /* Сброс данных: сначала предупреждение, потом таймер, потом кнопка активна */
+  const [resetStep, setResetStep] = useState<'idle' | 'warn'>('idle')
+  const [resetLeft, setResetLeft] = useState(RESET_COUNTDOWN)
+  const [resetting, setResetting] = useState(false)
+
   const count = useLiveQuery(() => db.entries.count(), [], 0)
+
+  // Обратный отсчёт: кнопка «Сбросить данные» оживает через 5 секунд
+  useEffect(() => {
+    if (resetStep !== 'warn') return
+    setResetLeft(RESET_COUNTDOWN)
+    const timer = setInterval(() => {
+      setResetLeft((left) => (left > 0 ? left - 1 : 0))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [resetStep])
 
   useEffect(() => {
     let cancelled = false
@@ -118,6 +137,26 @@ export function SettingsPage() {
     } finally {
       setCleaning(false)
       setPendingMonths(null)
+    }
+  }
+
+  /** Сброс всех данных: кнопка активна только после обратного отсчёта */
+  async function resetData() {
+    if (resetLeft > 0 || resetting) return
+    setResetting(true)
+    try {
+      const result = await resetAllData()
+      setResetStep('idle')
+      toast.show(
+        `Данные сброшены: удалено ${result.entries} записей` +
+          (result.photos ? ` и ${result.photos} фото` : ''),
+      )
+      setPhotos(await photoUsage())
+      setStorage(await storageStatus())
+    } catch {
+      toast.show('Не удалось сбросить данные')
+    } finally {
+      setResetting(false)
     }
   }
 
@@ -241,6 +280,55 @@ export function SettingsPage() {
           записи, категории, группы, копилки, долги, чеки, позиции, алиасы товаров и настройки
           (тема, валюта, провайдер). Фото чеков и ключ ИИ в бэкап не входят.
         </p>
+
+        {/* Сброс: первый тап — предупреждение, второй — только после отсчёта */}
+        {resetStep === 'idle' ? (
+          <button
+            type="button"
+            onClick={() => setResetStep('warn')}
+            disabled={busy}
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--r-md)] border border-danger/40 px-4 text-[14px] text-danger active:bg-danger/10 disabled:opacity-50"
+          >
+            <Icon name="trash" size={17} />
+            Сбросить данные
+          </button>
+        ) : (
+          <div
+            role="alert"
+            className="mt-3 rounded-[var(--r-md)] border border-danger/40 bg-surface px-3.5 py-3"
+          >
+            <p className="text-[14px] font-medium text-ink">Удалить все данные?</p>
+            <p className="mt-1 text-[13px] leading-[1.45] text-ink-muted">
+              Записи, группы, копилки, долги, чеки, позиции и фото удалятся безвозвратно.
+              Категории вернутся к стандартным. Тема, валюта и провайдер останутся.
+            </p>
+            <p className="mt-1 text-[12.5px] leading-[1.4] text-ink-faint">
+              Действие необратимо — сначала лучше сделать бэкап.
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                disabled={resetLeft > 0 || resetting}
+                onClick={() => void resetData()}
+                className="min-h-11 flex-1 rounded-full bg-danger px-3 text-[14px] font-medium text-ink-inverse disabled:opacity-50"
+              >
+                {resetting
+                  ? 'Сбрасываем…'
+                  : resetLeft > 0
+                    ? `Сбросить через ${resetLeft} с`
+                    : 'Сбросить данные'}
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setResetStep('idle')}
+                className="min-h-11 rounded-full px-4 text-[14px] text-ink-muted disabled:opacity-50"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Память и фото чеков */}

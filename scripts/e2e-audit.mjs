@@ -573,6 +573,59 @@ check(
   (await page.evaluate(() => localStorage.getItem('pt.currency'))) === 'RUB',
 )
 
+// ─── J. Сброс данных: предупреждение и таймер на 5 секунд ────────────────
+// Кладём одну запись, чтобы сброс было на чём проверить
+await page.evaluate(async () => {
+  const db = await new Promise((resolve) => {
+    const req = indexedDB.open('purchase-tracker')
+    req.onsuccess = () => resolve(req.result)
+  })
+  await new Promise((resolve) => {
+    const tx = db.transaction('entries', 'readwrite')
+    tx.objectStore('entries').put({
+      id: 'entry-before-reset',
+      kind: 'expense',
+      amountCents: 12345,
+      date: new Date().toLocaleDateString('sv'),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      title: 'До сброса',
+      source: 'manual',
+    })
+    tx.oncomplete = () => resolve(null)
+    tx.onerror = () => resolve(null)
+  })
+  db.close()
+})
+await go('/settings')
+const entriesBeforeReset = (await dbAll('entries')).length
+await page.getByRole('button', { name: 'Сбросить данные', exact: true }).click()
+await page.waitForTimeout(300)
+
+const warningText = await page.locator('main').innerText()
+check('предупреждение о сбросе показано', /Удалить все данные\?/.test(warningText))
+const countdown = page.getByRole('button', { name: /Сбросить через \d+ с/ })
+check('кнопка сброса ждёт таймер', (await countdown.count()) === 1)
+check('до конца таймера кнопка неактивна', await countdown.isDisabled(), await countdown.innerText())
+
+await page.waitForTimeout(5300)
+const armedReset = page.getByRole('button', { name: 'Сбросить данные', exact: true })
+check(
+  'через 5 секунд кнопка активна',
+  (await armedReset.count()) === 1 && !(await armedReset.isDisabled()),
+)
+await armedReset.click()
+await page.waitForTimeout(1500)
+
+const entriesAfterReset = await dbAll('entries')
+const categoriesAfterReset = await dbAll('categories')
+check(
+  'сброс удалил записи',
+  entriesAfterReset.length === 0,
+  `${entriesBeforeReset} → ${entriesAfterReset.length}`,
+)
+check('категории вернулись к стандартным', categoriesAfterReset.length >= 18, String(categoriesAfterReset.length))
+
 // ─── G. Узкий экран 320px ────────────────────────────────────────────────
 const narrow = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true })
 const np = await narrow.newPage()
