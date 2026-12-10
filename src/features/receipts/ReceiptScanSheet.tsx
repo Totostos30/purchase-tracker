@@ -8,6 +8,7 @@ import {
   type FolderPhoto,
 } from '@/features/receipts/photoFolder'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
+import { makePreviewUrl, releasePreview } from '@/features/receipts/preview'
 import { navigate } from '@/lib/router'
 import { activeProvider } from '@/lib/providers'
 import { Icon } from '@/ui/Icon'
@@ -15,6 +16,9 @@ import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 
 type Stage = 'idle' | 'read' | 'ai' | 'error'
+
+/** Фото из папки + уменьшенное превью для сетки */
+type FolderThumb = FolderPhoto & { thumbUrl?: string }
 
 /**
  * Скан чека: фото → подготовка (кроп, выравнивание) → облачное распознавание →
@@ -32,15 +36,22 @@ export function ReceiptScanSheet() {
   const [progress, setProgress] = useState(0)
   const [slow, setSlow] = useState(false)
   const [folderName, setFolderName] = useState<string | null>(null)
-  const [folderPhotos, setFolderPhotos] = useState<FolderPhoto[] | null>(null)
+  const [folderPhotos, setFolderPhotos] = useState<FolderThumb[] | null>(null)
   /** Есть ли подключённый провайдер с ключом */
   const [hasKey, setHasKey] = useState(() => Boolean(activeProvider()?.apiKey))
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   /** Текущий запрос распознавания: кнопка «Остановить» гасит его */
   const abortRef = useRef<AbortController | null>(null)
+  /** Blob-URL уменьшенных превью, чтобы освободить память при закрытии */
+  const thumbsRef = useRef<string[]>([])
   const openRef = useRef(open)
   openRef.current = open
+
+  function resetThumbs(): void {
+    for (const url of thumbsRef.current) releasePreview(url)
+    thumbsRef.current = []
+  }
 
   // Каждое открытие — с чистого листа: не тащим старую ошибку и старое фото
   useEffect(() => {
@@ -48,8 +59,9 @@ export function ReceiptScanSheet() {
     setStage('idle')
     setError(null)
     setFolderPhotos(null)
+    resetThumbs()
     setPreviewUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev)
+      releasePreview(prev)
       return null
     })
     setHasKey(Boolean(activeProvider()?.apiKey))
@@ -63,27 +75,41 @@ export function ReceiptScanSheet() {
 
   useEffect(() => {
     return () => {
+      resetThumbs()
       setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev)
+        releasePreview(prev)
         return null
       })
     }
   }, [])
 
   async function openFolder() {
+    resetThumbs()
     const photos = await listPhotoFolder()
     if (photos.length === 0) {
       toast.show('В папке нет фотографий')
       return
     }
+
+    // Сначала показываем сетку с заглушками, превью досоздаём по мере готовности:
+    // уменьшенные копии декодируются быстро и не грузят память оригиналами
     setFolderPhotos(photos)
+    const shown = photos.slice(0, 12)
+    const ready: FolderThumb[] = []
+    for (const photo of shown) {
+      if (!openRef.current) break
+      const thumbUrl = await makePreviewUrl(photo.file, { maxSize: 320, quality: 0.7 })
+      thumbsRef.current.push(thumbUrl)
+      ready.push({ ...photo, thumbUrl })
+      if (openRef.current) setFolderPhotos([...ready, ...photos.slice(ready.length)])
+    }
   }
 
   async function processFile(file: File) {
     setError(null)
     setStage('read')
     setProgress(0.1)
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    releasePreview(previewUrl)
 
     const controller = new AbortController()
     abortRef.current?.abort()
@@ -91,8 +117,18 @@ export function ReceiptScanSheet() {
 
     let slowTimer: ReturnType<typeof setTimeout> | undefined
     try {
-      // Никаких операций с изображением: показываем и отправляем оригинал
-      setPreviewUrl(URL.createObjectURL(file))
+      // Показываем уменьшенную копию: оригинал нужен только модели и архиву.
+      // Превью готовится параллельно, распознавание не ждёт.
+      void makePreviewUrl(file, { maxSize: 1080, quality: 0.82 }).then((url) => {
+        if (!openRef.current) {
+          releasePreview(url)
+          return
+        }
+        setPreviewUrl((prev) => {
+          releasePreview(prev)
+          return url
+        })
+      })
 
       // Архив фото: если выбрана папка — складываем туда оригинал, чтобы снимок
       // можно было найти в проводнике/галерее
@@ -317,13 +353,16 @@ export function ReceiptScanSheet() {
                       onClick={() => void processFile(photo.file)}
                       className="block w-full overflow-hidden rounded-sm bg-surface-2 active:opacity-80"
                     >
-                      <span className="block aspect-square overflow-hidden">
-                        <img
-                          src={URL.createObjectURL(photo.file)}
-                          alt={photo.name}
-                          loading="lazy"
-                          className="size-full object-cover"
-                        />
+                      <span className="block aspect-square overflow-hidden bg-surface-2">
+                        {photo.thumbUrl && (
+                          <img
+                            src={photo.thumbUrl}
+                            alt={photo.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="size-full object-cover"
+                          />
+                        )}
                       </span>
                     </button>
                   </li>
