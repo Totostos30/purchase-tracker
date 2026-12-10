@@ -54,6 +54,10 @@ export function Sheet({ open, onClose, title, size = 'auto', footer, children }:
   // Закрытие: сдвигаем вниз, DOM убираем после анимации
   useEffect(() => {
     if (open) return
+    // Снимаем фокус с полей сразу: иначе клавиатура остаётся открытой и
+    // первый тап по таббару уходит на её закрытие (кнопка «не нажимается»)
+    const active = document.activeElement
+    if (active instanceof HTMLElement && panelRef.current?.contains(active)) active.blur()
     setVisible(false)
     if (!alive) return
     const timer = setTimeout(() => setAlive(false), reduced ? 0 : SLIDE_MS + 60)
@@ -88,7 +92,13 @@ export function Sheet({ open, onClose, title, size = 'auto', footer, children }:
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      previous?.focus?.({ preventScroll: true })
+      // Возвращаем фокус только если элемент ещё в документе: триггер
+      // (например, «плюс») мог быть заменён на «вернуть черновик»
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
+      else {
+        const active = document.activeElement
+        if (active instanceof HTMLElement && panelRef.current?.contains(active)) active.blur()
+      }
     }
   }, [open])
 

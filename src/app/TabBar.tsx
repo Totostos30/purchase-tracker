@@ -1,3 +1,4 @@
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { navItems } from '@/features/registry'
 import { useFeatureStore } from '@/features/settings/featureStore'
@@ -28,6 +29,55 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
   const visible = navItems.filter((f) => !disabled.includes(f.id))
   const left = visible.filter((f) => f.nav?.slot === 'left')
   const right = visible.filter((f) => f.nav?.slot === 'right')
+
+  const pointerStart = useRef<{ x: number; y: number } | null>(null)
+  const suppressClickUntil = useRef(0)
+
+  /**
+   * «Вернуть/сбросить черновик» срабатывает по pointerup, а не click.
+   *
+   * Шит закрывается вместе с клавиатурой: между pointerdown и click layout
+   * успевает сдвинуться, и click отменяется — отсюда был второй тап.
+   * pointerup приходит всегда (pointer capture), а синтетический click мы
+   * гасим, чтобы он не попал в подложку уже открытого шита.
+   */
+  function touchAction(action: () => void) {
+    return {
+      onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        pointerStart.current = { x: event.clientX, y: event.clientY }
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        } catch {
+          // старый WebView без pointer capture — сработает обычный click
+        }
+      },
+      onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        const start = pointerStart.current
+        pointerStart.current = null
+        if (!start || event.button !== 0) return
+        // Палец уехал — это не тап, а жест
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 16) return
+        suppressClickUntil.current = Date.now() + 600
+        const swallow = (click: Event) => {
+          click.stopPropagation()
+          click.preventDefault()
+        }
+        window.addEventListener('click', swallow, true)
+        setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+        tapHaptic('light')
+        action()
+      },
+      onClick: () => {
+        // Клавиатура и мышь: касание уже обработано в pointerup
+        if (Date.now() < suppressClickUntil.current) return
+        tapHaptic('light')
+        action()
+      },
+      onPointerCancel: () => {
+        pointerStart.current = null
+      },
+    }
+  }
 
   const item = (
     f: (typeof navItems)[number],
@@ -104,10 +154,7 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
             <div className="flex items-center gap-1" style={{ marginTop: -18 }}>
               <button
                 type="button"
-                onClick={() => {
-                  tapHaptic('light')
-                  recovery.restoreNow()
-                }}
+                {...touchAction(() => recovery.restoreNow())}
                 aria-label="Вернуться к черновику"
                 className="grid size-[52px] shrink-0 place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-fab)] active:scale-95"
               >
@@ -115,10 +162,7 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  tapHaptic('light')
-                  recovery.dismissNow()
-                }}
+                {...touchAction(() => recovery.dismissNow())}
                 aria-label="Сбросить черновик"
                 className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-ink-muted shadow-[var(--shadow-fab)] active:scale-95"
               >
