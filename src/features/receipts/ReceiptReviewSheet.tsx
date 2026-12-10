@@ -324,14 +324,20 @@ export function ReceiptReviewSheet() {
                           <Icon name={(category?.icon ?? 'tag') as IconName} size={20} />
                         </button>
                         <div className="min-w-0 flex-1">
-                          <p className={`text-body leading-snug ${included ? '' : 'line-through'}`}>{item.name}</p>
-                          <p className="mt-0.5 text-caption leading-snug text-ink-muted">
+                          <p
+                            className={`text-body leading-snug [overflow-wrap:anywhere] ${
+                              included ? '' : 'line-through'
+                            }`}
+                          >
+                            {item.name}
+                          </p>
+                          <p className="mt-0.5 text-caption leading-snug text-ink-muted [overflow-wrap:anywhere]">
                             {item.qty !== 1 ? `${formatQty(item.qty)} × ${formatAmount(item.unitCents)} · ` : ''}
                             {category?.name ?? 'Без категории'}
                             {!included && ' · не сохраняем'}
                           </p>
                         </div>
-                        <div className="shrink-0 text-right">
+                        <div className="shrink-0 whitespace-nowrap text-right">
                           <p className={`tnum text-body ${item.split > 1 || !included ? 'text-ink-faint line-through' : 'text-ink'}`}>
                             {formatAmount(item.sumCents)} {currencySymbol()}
                           </p>
