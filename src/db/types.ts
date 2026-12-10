@@ -170,4 +170,18 @@ export interface AiCacheRow {
   createdAt: number
 }
 
+/**
+ * Миниатюра фото чека из папки. Живёт в IndexedDB, поэтому переживает
+ * перезапуск приложения: превью не пересобираются из оригиналов каждый раз.
+ */
+export interface Thumbnail {
+  /** имя файла фото — по нему же ищем миниатюру */
+  key: string
+  name: string
+  blob: Blob
+  width: number
+  height: number
+  createdAt: number
+}
+
 

@@ -501,6 +501,8 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
       // осиротевшими бинарниками и кэшем для уже не существующих чеков
       db.photos,
       db.aiCache,
+      // Миниатюры могли относиться к другим фото — после восстановления кэш чист
+      db.thumbnails,
     ],
     async () => {
       await Promise.all([
@@ -515,6 +517,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.regulars.clear(),
         db.photos.clear(),
         db.aiCache.clear(),
+        db.thumbnails.clear(),
       ])
       await Promise.all([
         db.entries.bulkPut(entries),

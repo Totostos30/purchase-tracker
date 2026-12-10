@@ -5,6 +5,7 @@ import { db } from '@/db/db'
 import { addEntry, assignToGroup, deleteEntry, updateEntry } from '@/db/repo'
 import { editor, useEditorStore } from '@/features/entries/editorStore'
 import { recovery } from '@/features/entries/recoveryStore'
+import { warmReceiptThumbs } from '@/features/receipts/thumbCache'
 import { markSaved } from '@/features/entries/recentSave'
 import { receiptFlow } from '@/features/receipts/receiptStore'
 import { addDays, todayISO } from '@/lib/date'
@@ -85,6 +86,16 @@ export function EntryEditor() {
     editor.clearCloseRequest()
     if (open) accidentalRef.current()
   }, [closeRequest, open])
+
+  // Превью чеков греются заранее: через 0,5 с после открытия формы покупки.
+  // К моменту «Скан чека → Из папки» миниатюры уже в кэше и не дёргают интерфейс.
+  useEffect(() => {
+    if (!open || entry) return
+    const timer = setTimeout(() => {
+      void warmReceiptThumbs()
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [open, entry])
 
   const cents = parseMoneyInput(amount)
   const valid = cents !== null && cents > 0

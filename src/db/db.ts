@@ -15,6 +15,7 @@ import type {
   ReceiptItem,
   Regular,
   SettingRow,
+  Thumbnail,
 } from '@/db/types'
 
 export class PurchaseDB extends Dexie {
@@ -30,6 +31,8 @@ export class PurchaseDB extends Dexie {
   settings!: Table<SettingRow, string>
   regulars!: Table<Regular, string>
   aiCache!: Table<AiCacheRow, string>
+  /** миниатюры фото из папки чеков */
+  thumbnails!: Table<Thumbnail, string>
 
   constructor(name = DB_NAME) {
     super(name)
@@ -64,6 +67,15 @@ export class PurchaseDB extends Dexie {
       ...SCHEMA_V1,
       regulars: 'id, active, createdAt',
       aiCache: 'hash, createdAt',
+    })
+
+    // v4: миниатюры фото чеков. Кэш переживает перезапуск, поэтому превью
+    // в «Из папки» не пересобираются из оригиналов при каждом открытии.
+    this.version(4).stores({
+      ...SCHEMA_V1,
+      regulars: 'id, active, createdAt',
+      aiCache: 'hash, createdAt',
+      thumbnails: 'key, name, createdAt',
     })
   }
 }

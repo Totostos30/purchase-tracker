@@ -2,11 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { AiError, recognizeReceiptWithAi } from '@/features/receipts/vision'
 import {
-  listPhotoFolder,
+  MAX_RECEIPT_PHOTOS,
+  loadFolderPhoto,
+  listPhotoEntries,
   photoFolderName,
   savePhotoToFolder,
-  type FolderPhoto,
+  type FolderEntry,
 } from '@/features/receipts/photoFolder'
+import {
+  cacheThumbForFile,
+  ensureThumb,
+  getThumb,
+  thumbKey,
+  warmReceiptThumbs,
+} from '@/features/receipts/thumbCache'
 import { useReceiptStore } from '@/features/receipts/receiptStore'
 import { makePreviewUrl, releasePreview } from '@/features/receipts/preview'
 import { navigate } from '@/lib/router'
@@ -18,7 +27,7 @@ import { toast } from '@/ui/toastStore'
 type Stage = 'idle' | 'read' | 'ai' | 'error'
 
 /** Фото из папки + уменьшенное превью для сетки */
-type FolderThumb = FolderPhoto & { thumbUrl?: string }
+type FolderThumb = FolderEntry & { thumbUrl?: string }
 
 /**
  * Скан чека: фото → подготовка (кроп, выравнивание) → облачное распознавание →
@@ -66,6 +75,8 @@ export function ReceiptScanSheet() {
     })
     setHasKey(Boolean(activeProvider()?.apiKey))
     void photoFolderName().then(setFolderName)
+    // Префетч уже мог начаться из формы покупки; повторный вызов бесплатный
+    void warmReceiptThumbs()
     return () => {
       // Шит закрыли во время распознавания — останавливаем запрос, чтобы не тратить лимиты
       abortRef.current?.abort()
@@ -83,25 +94,51 @@ export function ReceiptScanSheet() {
     }
   }, [])
 
+  /** Показать готовую миниатюру в сетке (blob → object URL) */
+  function showTileThumb(name: string, blob: Blob): void {
+    if (!openRef.current) return
+    const url = URL.createObjectURL(blob)
+    thumbsRef.current.push(url)
+    setFolderPhotos((prev) =>
+      prev ? prev.map((tile) => (tile.name === name ? { ...tile, thumbUrl: url } : tile)) : prev,
+    )
+  }
+
   async function openFolder() {
     resetThumbs()
-    const photos = await listPhotoFolder()
-    if (photos.length === 0) {
+    const entries = await listPhotoEntries(MAX_RECEIPT_PHOTOS)
+    if (entries.length === 0) {
       toast.show('В папке нет фотографий')
       return
     }
 
-    // Сначала показываем сетку с заглушками, превью досоздаём по мере готовности:
-    // уменьшенные копии декодируются быстро и не грузят память оригиналами
-    setFolderPhotos(photos)
-    const shown = photos.slice(0, 12)
-    const ready: FolderThumb[] = []
-    for (const photo of shown) {
-      if (!openRef.current) break
-      const thumbUrl = await makePreviewUrl(photo.file, { maxSize: 320, quality: 0.7 })
-      thumbsRef.current.push(thumbUrl)
-      ready.push({ ...photo, thumbUrl })
-      if (openRef.current) setFolderPhotos([...ready, ...photos.slice(ready.length)])
+    // Сетка появляется сразу: сначала из кэша (мгновенно), недостающие досоздаём
+    setFolderPhotos(entries)
+    const cached = await Promise.all(entries.map((entry) => getThumb(thumbKey(entry))))
+    cached.forEach((payload, index) => {
+      if (payload) showTileThumb(entries[index]!.name, payload.blob)
+    })
+
+    const missing = entries.filter((_, index) => !cached[index])
+    // По две одновременно, с отменой при закрытии шита
+    let cursor = 0
+    const workers = Array.from({ length: Math.min(2, missing.length) }, async () => {
+      while (cursor < missing.length && openRef.current) {
+        const entry = missing[cursor++]!
+        const payload = await ensureThumb(entry)
+        if (payload) showTileThumb(entry.name, payload.blob)
+      }
+    })
+    await Promise.all(workers)
+  }
+
+  /** Тап по плитке: читаем оригинал только сейчас */
+  async function pickFolderPhoto(tile: FolderThumb) {
+    try {
+      const file = await loadFolderPhoto(tile)
+      await processFile(file)
+    } catch {
+      toast.show('Не удалось открыть фото из папки')
     }
   }
 
@@ -131,9 +168,12 @@ export function ReceiptScanSheet() {
       })
 
       // Архив фото: если выбрана папка — складываем туда оригинал, чтобы снимок
-      // можно было найти в проводнике/галерее
+      // можно было найти в проводнике/галерее. Миниатюра сразу в кэш,
+      // старые (сверх последних 9) вытесняются.
       void savePhotoToFolder(file).then((saved) => {
-        if (saved && openRef.current) toast.show(`Фото сохранено: ${saved}`)
+        if (!saved) return
+        void cacheThumbForFile(saved, file)
+        if (openRef.current) toast.show(`Фото сохранено: ${saved}`)
       })
 
       setStage('ai')
@@ -345,12 +385,12 @@ export function ReceiptScanSheet() {
 
             {folderPhotos && (
               <ul className="mt-2 grid grid-cols-3 gap-2">
-                {folderPhotos.slice(0, 12).map((photo) => (
+                {folderPhotos.slice(0, MAX_RECEIPT_PHOTOS).map((photo) => (
                   <li key={photo.name}>
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void processFile(photo.file)}
+                      onClick={() => void pickFolderPhoto(photo)}
                       className="block w-full overflow-hidden rounded-sm bg-surface-2 active:opacity-80"
                     >
                       <span className="block aspect-square overflow-hidden bg-surface-2">

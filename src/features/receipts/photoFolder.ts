@@ -43,6 +43,11 @@ export function supportsFolderPicker(): boolean {
 export const NATIVE_FOLDER = 'Сдача'
 export const NATIVE_FOLDER_LABEL = 'Документы/Сдача'
 
+/** Сколько последних чеков показываем и кэшируем */
+export const MAX_RECEIPT_PHOTOS = 9
+
+const IMAGE_NAME = /\.(jpe?g|png|webp|heic)$/i
+
 /** Работает ли архив фото внутри APK */
 export function supportsNativeArchive(): boolean {
   return isNativeApp()
@@ -74,36 +79,29 @@ async function nativeSavePhoto(blob: Blob, name: string): Promise<string | null>
   }
 }
 
-async function nativeListPhotos(limit: number): Promise<FolderPhoto[]> {
+async function nativeListEntries(limit: number): Promise<FolderEntry[]> {
   try {
     const listing = await Filesystem.readdir({ path: NATIVE_FOLDER, directory: Directory.Documents })
-    const names = listing.files
-      .map((entry) => entry.name)
-      .filter((name) => /\.(jpe?g|png|webp)$/i.test(name))
-      .sort()
-      .reverse()
+    return listing.files
+      .filter((entry) => entry.type !== 'directory' && IMAGE_NAME.test(entry.name))
+      .sort((a, b) => b.name.localeCompare(a.name))
       .slice(0, limit)
-
-    const result: FolderPhoto[] = []
-    for (const name of names) {
-      try {
-        const file = await Filesystem.readFile({
-          path: `${NATIVE_FOLDER}/${name}`,
-          directory: Directory.Documents,
-        })
-        const base64 = typeof file.data === 'string' ? file.data : ''
-        if (!base64) continue
-        const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
-        const blob = new Blob([bytes], { type: 'image/jpeg' })
-        result.push({ name, file: new File([blob], name, { type: 'image/jpeg' }) })
-      } catch {
-        // файл не прочитался — пропускаем
-      }
-    }
-    return result
+      .map((entry) => ({ name: entry.name, size: entry.size, mtime: entry.mtime }))
   } catch {
     return []
   }
+}
+
+async function nativeLoadPhoto(name: string): Promise<File> {
+  const file = await Filesystem.readFile({
+    path: `${NATIVE_FOLDER}/${name}`,
+    directory: Directory.Documents,
+  })
+  const base64 = typeof file.data === 'string' ? file.data : ''
+  if (!base64) throw new Error('Пустой файл')
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+  const blob = new Blob([bytes], { type: 'image/jpeg' })
+  return new File([blob], name, { type: 'image/jpeg' })
 }
 
 export function supportsFileShare(): boolean {
@@ -174,39 +172,54 @@ export async function savePhotoToFolder(blob: Blob, name = fileName()): Promise<
   }
 }
 
-export interface FolderPhoto {
+export interface FolderEntry {
   name: string
-  file: File
+  size?: number
+  mtime?: number
 }
 
-/** Последние фото из выбранной папки — чтобы выбрать готовый снимок */
-export async function listPhotoFolder(limit = 24): Promise<FolderPhoto[]> {
-  if (isNativeApp()) return nativeListPhotos(limit)
+/**
+ * Последние фото из папки — без чтения содержимого.
+ * Байты читаются только когда реально нужна миниатюра или выбранный снимок.
+ */
+export async function listPhotoEntries(limit = MAX_RECEIPT_PHOTOS): Promise<FolderEntry[]> {
+  if (isNativeApp()) return nativeListEntries(limit)
+
   const handle = await readHandle()
   if (!handle?.values || !handle.getFileHandle) return []
   if (!(await ensurePermission(handle))) return []
+
   const names: string[] = []
   try {
     for await (const entry of handle.values()) {
-      if (entry.kind !== 'file') continue
-      if (!/\.(jpe?g|png|webp|heic)$/i.test(entry.name)) continue
-      names.push(entry.name)
+      if (entry.kind === 'file' && IMAGE_NAME.test(entry.name)) names.push(entry.name)
     }
   } catch {
     return []
   }
 
-  names.sort().reverse()
-  const result: FolderPhoto[] = []
+  names.sort((a, b) => b.localeCompare(a))
+  const result: FolderEntry[] = []
   for (const name of names.slice(0, limit)) {
     try {
       const fileHandle = await handle.getFileHandle(name)
-      result.push({ name, file: await fileHandle.getFile() })
+      // getFile() отдаёт File лениво: байты читаются только при декодировании
+      const file = await fileHandle.getFile()
+      result.push({ name, size: file.size, mtime: file.lastModified })
     } catch {
       // файл пропал — пропускаем
     }
   }
   return result
+}
+
+/** Прочитать фото целиком (для отправки в модель) */
+export async function loadFolderPhoto(entry: FolderEntry): Promise<File> {
+  if (isNativeApp()) return nativeLoadPhoto(entry.name)
+  const handle = await readHandle()
+  if (!handle?.getFileHandle) throw new Error('Папка с фото недоступна')
+  const fileHandle = await handle.getFileHandle(entry.name)
+  return fileHandle.getFile()
 }
 
 /** «Сохранить в галерею» через системный лист */
