@@ -41,7 +41,7 @@ export function StatsPage() {
 
   return (
     <div className="px-4 pb-4">
-      <PeriodSwitch value={period} onChange={setPeriod} />
+      <PeriodSwitch value={period} onChange={setPeriod} scope="stats" />
 
       <p className="mt-2 text-[13px] leading-none text-ink-muted">{label}</p>
 

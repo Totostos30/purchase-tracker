@@ -160,6 +160,37 @@ const afterOutside = await page.evaluate(() =>
 )
 check('клик мимо снимает выделение', afterOutside === null)
 
+/* «Бегунок» периода не перелетает между «Деньгами» и «Статистикой» */
+await page.goto(`${BASE}/#/money`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(600)
+await page.getByRole('tab', { name: 'Год' }).click()
+await page.waitForTimeout(600)
+await page.evaluate(() => {
+  const samples = []
+  window.__periodSamples = samples
+  const start = performance.now()
+  const grab = () => {
+    const tablist = document.querySelector('div[aria-label="Период статистики"]')
+    if (tablist) {
+      const runner = [...tablist.querySelectorAll('span')].find(
+        (el) => el.className.includes('absolute') && el.className.includes('inset-0'),
+      )
+      const active = tablist.querySelector('button[aria-selected="true"]')
+      const r = runner?.getBoundingClientRect()
+      const a = active?.getBoundingClientRect()
+      if (r && a) samples.push(Math.round(Math.abs(r.x - a.x) + Math.abs(r.y - a.y)))
+    }
+    if (performance.now() - start < 900) requestAnimationFrame(grab)
+  }
+  requestAnimationFrame(grab)
+})
+await page.getByRole('button', { name: 'Статистика' }).click()
+await page.waitForTimeout(1100)
+const periodJump = await page.evaluate(
+  () => (window.__periodSamples ?? []).filter((distance) => distance > 1).length,
+)
+check('бегунок периода не перелетает между экранами', periodJump === 0, `кадров с расхождением: ${periodJump}`)
+
 check('нет ошибок в консоли', errors.length === 0, errors.slice(0, 2).join(' | '))
 
 await browser.close()

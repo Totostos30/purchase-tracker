@@ -103,7 +103,7 @@ export function IncomesTab() {
 
   return (
     <div className="pt-2">
-      <PeriodSwitch value={period} onChange={setPeriod} />
+      <PeriodSwitch value={period} onChange={setPeriod} scope="incomes" />
       {!loaded ? null : incomes.length === 0 ? (
         <>
           <div className="mt-2">

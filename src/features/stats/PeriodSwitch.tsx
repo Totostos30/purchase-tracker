@@ -4,13 +4,19 @@ import { PERIOD_OPTIONS, type PeriodId } from '@/features/stats/aggregate'
 interface PeriodSwitchProps {
   value: PeriodId
   onChange: (period: PeriodId) => void
+  /**
+   * Экран, на котором стоит переключатель. Без своего layoutId «бегунок»
+   * перелетает между экранами, где тоже показан период: «Деньги» живёт ниже
+   * сегментов, «Статистика» — сверху, и плашка едет через весь переход.
+   */
+  scope: string
 }
 
 /**
  * Сегмент-контрол периода: один «бегунок» на три положения, переезжает через layoutId.
  * Высота кнопки 44px — палец попадает без прицеливания.
  */
-export function PeriodSwitch({ value, onChange }: PeriodSwitchProps) {
+export function PeriodSwitch({ value, onChange, scope }: PeriodSwitchProps) {
   const reduced = useReducedMotion()
 
   return (
@@ -34,7 +40,7 @@ export function PeriodSwitch({ value, onChange }: PeriodSwitchProps) {
           >
             {active && (
               <motion.span
-                layoutId="stats-period-runner"
+                layoutId={`period-runner-${scope}`}
                 className="absolute inset-0 rounded-full border border-line bg-surface"
                 transition={
                   reduced ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 34, mass: 0.9 }
