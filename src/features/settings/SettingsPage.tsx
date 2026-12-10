@@ -3,7 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { resetAllData } from '@/db/reset'
-import { buildBackup, inspectBackup, restoreBackup, saveBackup, type BackupPreview } from '@/lib/backup'
+import { buildBackup, inspectBackup, restoreBackup, type BackupPreview } from '@/lib/backup'
+import { backupFolderName, deliverBackup } from '@/lib/backupFiles'
+import { BackupSheet } from '@/features/settings/BackupSheet'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { CURRENCIES, setCurrency, useCurrency } from '@/lib/currency'
@@ -44,6 +46,7 @@ export function SettingsPage() {
   const reduced = useReducedMotion()
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
   const [busy, setBusy] = useState(false)
+  const [backupSheetOpen, setBackupSheetOpen] = useState(false)
   /** Выбранный бэкап: сначала показываем, что он заменит */
   const [pendingImport, setPendingImport] = useState<{ file: File; preview: BackupPreview } | null>(null)
   const [importing, setImporting] = useState(false)
@@ -93,7 +96,7 @@ export function SettingsPage() {
     setBusy(true)
     try {
       const backup = await buildBackup()
-      const delivery = await saveBackup(backup)
+      const delivery = await deliverBackup(JSON.stringify(backup, null, 2))
       if (delivery === 'cancelled') {
         toast.show('Сохранение отменено — бэкап не создан')
         return
@@ -105,9 +108,10 @@ export function SettingsPage() {
       if (stats.loans) parts.push(`${stats.loans} долгов`)
       if (stats.productAliases) parts.push(`${stats.productAliases} алиасов`)
       const tail = `${stats.photosSkipped ? ` · фото не входят (${stats.photosSkipped})` : ''} · ключ ИИ не входит`
+      const folder = delivery === 'folder' ? await backupFolderName() : null
       toast.show(
-        delivery === 'shared'
-          ? `Бэкап готов: выберите «Сохранить в Файлы» · ${parts.join(', ')}${tail}`
+        delivery === 'folder'
+          ? `Бэкап в «${folder ?? 'папке бэкапов'}»: ${parts.join(', ')}${tail}`
           : `Бэкап сохранён в «Загрузки»: ${parts.join(', ')}${tail}`,
       )
     } finally {
@@ -268,20 +272,31 @@ export function SettingsPage() {
       <section className="mt-5">
         <h2 className="pb-2 text-caption text-ink-muted">Данные</h2>
         <ul className="overflow-hidden rounded-md bg-surface">
-          <li className="border-b border-line/70">
+          <li className="flex items-stretch border-b border-line/70">
             <button
               type="button"
               onClick={exportData}
               disabled={busy || count === 0}
-              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2 disabled:opacity-50"
+              className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2 disabled:opacity-50"
             >
               <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
                 <Icon name="download" size={16} />
               </span>
               <span className="flex-1">
                 <span className="block text-body">Экспорт в файл</span>
-                <span className="block text-caption text-ink-muted">Записей: {count}</span>
+                <span className="block text-caption text-ink-muted">
+                  Записей: {count} · только на устройстве
+                </span>
               </span>
+            </button>
+            <span aria-hidden className="w-px shrink-0 self-stretch bg-line/70" />
+            <button
+              type="button"
+              onClick={() => setBackupSheetOpen(true)}
+              aria-label="Открыть папку с бэкапами"
+              className="grid w-16 shrink-0 place-items-center text-ink-muted active:bg-surface-2"
+            >
+              <Icon name="folder" size={16} />
             </button>
           </li>
           <li>
@@ -306,16 +321,6 @@ export function SettingsPage() {
             </label>
           </li>
         </ul>
-        <p className="mt-2 text-caption leading-[1.45] text-ink-faint">
-          Всё хранится только на этом устройстве: данные не уходят в облако Google (бэкап Android
-          для приложения отключён). Перенос возможен только вручную — файлом. В JSON попадают
-          записи, категории, группы, копилки, долги, чеки, позиции, алиасы товаров и настройки
-          (тема, валюта, провайдер). Фото чеков и ключ ИИ в бэкап не входят.
-        </p>
-        <p className="mt-1 text-caption leading-[1.45] text-ink-faint">
-          Куда сохраняется файл: в браузере — в «Загрузки», в приложении — откроется системный лист
-          «Сохранить в Файлы» (имя вида purchase-tracker-2026-12-10.json).
-        </p>
 
         {/* Импорт: сначала показываем, что именно заменит текущие данные */}
         {pendingImport && (
@@ -590,6 +595,16 @@ export function SettingsPage() {
         </section>
       )}
 
+
+      <BackupSheet
+        open={backupSheetOpen}
+        onClose={() => setBackupSheetOpen(false)}
+        onRestore={(file) => {
+          setBackupSheetOpen(false)
+          void pickImport(file)
+        }}
+        onExport={() => void exportData()}
+      />
 
       <ProviderSheet
         open={providerSheetOpen}

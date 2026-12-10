@@ -138,10 +138,7 @@ export function UpdateBlock() {
           </>
         ) : (
           <>
-            <p className="text-caption leading-[1.45] text-ink-muted">
-              Версия {CURRENT}. Обновления берутся из GitHub Releases — приложение проверяет их при
-              открытии настроек.
-            </p>
+            <p className="text-caption leading-[1.45] text-ink-muted">GitHub</p>
             <button
               type="button"
               disabled={busy}

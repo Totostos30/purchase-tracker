@@ -20,6 +20,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  Folder,
   Gamepad2,
   Gift,
   GraduationCap,
@@ -82,6 +83,7 @@ const ICONS = {
   tag: Tag,
   eye: Eye,
   'eye-off': EyeOff,
+  folder: Folder,
 
   // категории расходов
   'shopping-cart': ShoppingCart,
