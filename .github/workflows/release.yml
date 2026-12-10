@@ -16,13 +16,25 @@ jobs:
       - name: Показать сборки
         run: ls -lh dist-apk || true
 
+      # Приложение проверяет SHA-256 скачанного APK перед установкой
+      - name: Посчитать SHA-256 APK
+        run: |
+          cd dist-apk
+          sha256sum "sdacha-${{ github.ref_name }}.apk" > "sdacha-${{ github.ref_name }}.apk.sha256"
+          cat "sdacha-${{ github.ref_name }}.apk.sha256"
+
       - name: Создать релиз и приложить APK
         uses: softprops/action-gh-release@v2
         with:
-          files: dist-apk/sdacha-${{ github.ref_name }}.apk
+          files: |
+            dist-apk/sdacha-${{ github.ref_name }}.apk
+            dist-apk/sdacha-${{ github.ref_name }}.apk.sha256
           generate_release_notes: true
           body: |
             Сборка «Сдачи» для Android.
 
             Установка: скачайте APK и откройте на телефоне. Новая версия ставится
             поверх старой, данные сохраняются (тот же ключ подписи, больший versionCode).
+
+            Рядом лежит `sdacha-${{ github.ref_name }}.apk.sha256` — контрольная сумма файла.
+            Приложение скачивает её вместе с APK и проверяет перед установкой.

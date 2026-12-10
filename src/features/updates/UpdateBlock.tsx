@@ -67,14 +67,18 @@ export function UpdateBlock() {
     setProgress(0)
     setError(null)
     try {
-      const path = await downloadUpdate(release, ({ loaded, total }) => {
+      const { path, checksumVerified } = await downloadUpdate(release, ({ loaded, total }) => {
         if (total > 0) setProgress(Math.min(99, Math.round((loaded / total) * 100)))
       })
       setProgress(100)
       setPhase('installing')
       await installUpdate(path)
       setPhase('done')
-      toast.show('Открыли установщик — подтвердите обновление')
+      toast.show(
+        checksumVerified
+          ? 'Файл проверен по SHA-256, открыли установщик'
+          : 'SHA-256 не опубликован — открыли установщик',
+      )
     } catch (failure) {
       setPhase('found')
       setError(failure instanceof Error ? failure.message : 'Не удалось скачать обновление')
@@ -95,6 +99,11 @@ export function UpdateBlock() {
               Сейчас {CURRENT}
               {release.apkSize ? ` · APK ${humanSize(release.apkSize)}` : ''}
               {release.publishedAt ? ` · ${new Date(release.publishedAt).toLocaleDateString('ru-RU')}` : ''}
+            </p>
+            <p className="mt-0.5 text-[12.5px] text-ink-faint">
+              {release.sha256Url
+                ? 'SHA-256 файла опубликован: после скачивания проверим его перед установкой.'
+                : 'SHA-256 к релизу не приложен — проверку файла выполнит только Android.'}
             </p>
 
             {phase === 'downloading' && (

@@ -19,6 +19,8 @@ export interface ReleaseInfo {
   name: string
   publishedAt: string
   notes: string
+  /** ссылка на файл с SHA-256 APK (публикуется вместе с релизом) */
+  sha256Url: string | null
 }
 
 export type UpdateStatus =
@@ -87,6 +89,31 @@ export function pickApk(
   return candidates.sort((a, b) => b.size - a.size)[0] ?? null
 }
 
+/**
+ * Файл с контрольной суммой из assets релиза (`*.apk.sha256`).
+ * Сначала ищем тот, что относится к версии, иначе — любой.
+ */
+export function pickChecksum(assets: unknown, version = ''): string | null {
+  if (!Array.isArray(assets)) return null
+
+  const urls: { url: string; name: string }[] = []
+  for (const asset of assets) {
+    if (!asset || typeof asset !== 'object') continue
+    const record = asset as { name?: unknown; browser_download_url?: unknown }
+    if (typeof record.name !== 'string' || typeof record.browser_download_url !== 'string') continue
+    if (!/\.sha256$/i.test(record.name)) continue
+    urls.push({ url: record.browser_download_url, name: record.name })
+  }
+  if (urls.length === 0) return null
+
+  const wanted = version.replace(/^v/i, '')
+  if (wanted) {
+    const match = urls.find((item) => item.name.includes(wanted))
+    if (match) return match.url
+  }
+  return urls[0]?.url ?? null
+}
+
 /** Разбор ответа GitHub в наш ReleaseInfo */
 export function parseRelease(payload: unknown): ReleaseInfo | null {
   if (!payload || typeof payload !== 'object') return null
@@ -114,6 +141,7 @@ export function parseRelease(payload: unknown): ReleaseInfo | null {
     name: typeof data.name === 'string' && data.name ? data.name : tag,
     publishedAt: typeof data.published_at === 'string' ? data.published_at : '',
     notes: typeof data.body === 'string' ? data.body.slice(0, 400) : '',
+    sha256Url: pickChecksum(data.assets, tag),
   }
 }
 

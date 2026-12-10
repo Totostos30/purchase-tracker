@@ -12,6 +12,7 @@
  *   3) versionCode больше, чем у установленной версии (растёт с package.json version).
  */
 import { execSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -67,4 +68,13 @@ const versionName = process.env.ANDROID_VERSION_NAME ?? pkg.version
 const target = path.join('release', `sdacha-${versionName}${debug ? '-debug' : ''}.apk`)
 fs.copyFileSync(source, target)
 const sizeMb = (fs.statSync(target).size / 1024 / 1024).toFixed(1)
+
+/* Контрольная сумма рядом с APK: приложение проверяет её перед установкой */
+const apkName = path.basename(target)
+const hash = crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex')
+const checksumFile = `${target}.sha256`
+fs.writeFileSync(checksumFile, `${hash}  ${apkName}\n`, 'utf8')
+
 console.log(`\nГотово: ${target} (${sizeMb} МБ, versionName ${versionName})`)
+console.log(`SHA-256: ${hash}`)
+console.log(`Сумма: ${checksumFile}`)
