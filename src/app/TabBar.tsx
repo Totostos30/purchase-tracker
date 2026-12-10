@@ -24,19 +24,37 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
   const disabled = useFeatureStore((s) => s.disabled)
   /** Есть ли черновик, к которому можно вернуться (10 секунд после закрытия) */
   const recoverable = useRecoveryStore((s) => s.kind)
+  const recovering = Boolean(recoverable) && !addOpen
   const visible = navItems.filter((f) => !disabled.includes(f.id))
   const left = visible.filter((f) => f.nav?.slot === 'left')
   const right = visible.filter((f) => f.nav?.slot === 'right')
 
-  const item = (f: (typeof navItems)[number]) => {
+  const item = (
+    f: (typeof navItems)[number],
+    shift: 'left' | 'right' | 'edge-left' | 'edge-right' | null = null,
+  ) => {
     const active = currentPath === f.route
+    // Пара «стрелка + крестик» шире одной кнопки: соседние разделы отъезжают,
+    // чтобы иконки и подписи не налезали на новые кружки
+    const shiftClass =
+      shift === 'left'
+        ? '-translate-x-5'
+        : shift === 'right'
+          ? 'translate-x-[22px]'
+          : shift === 'edge-left'
+            ? '-translate-x-1'
+            : shift === 'edge-right'
+              ? 'translate-x-1.5'
+              : ''
     return (
       <button
         key={f.id}
         type="button"
         onClick={() => navigate(f.route!)}
         aria-current={active ? 'page' : undefined}
-        className="relative flex h-full flex-col items-center justify-center gap-1 px-2"
+        className={`relative flex h-full flex-col items-center justify-center gap-1 px-2 ${shiftClass} ${
+          reduced ? '' : 'transition-transform duration-200 ease-out'
+        }`}
       >
         <span className="relative grid place-items-center">
           <Icon
@@ -69,12 +87,21 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
       }}
     >
       <div className="grid h-full grid-cols-5">
-        {left.map(item)}
+        {left.map((f, index) =>
+          item(
+            f,
+            recovering && index === left.length - 1
+              ? 'left'
+              : recovering && index === 0 && left.length > 1
+                ? 'edge-left'
+                : null,
+          ),
+        )}
 
         <div className="relative flex items-center justify-center">
-          {recoverable && !addOpen ? (
+          {recovering ? (
             // Черновик закрыт случайно: стрелка возвращает, серый крестик выбрасывает
-            <div className="flex items-center gap-1.5" style={{ marginTop: -18 }}>
+            <div className="flex items-center gap-1" style={{ marginTop: -18 }}>
               <button
                 type="button"
                 onClick={() => {
@@ -122,7 +149,16 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
           )}
         </div>
 
-        {right.map(item)}
+        {right.map((f, index) =>
+          item(
+            f,
+            recovering && index === 0
+              ? 'right'
+              : recovering && index === right.length - 1 && right.length > 1
+                ? 'edge-right'
+                : null,
+          ),
+        )}
       </div>
     </nav>
   )

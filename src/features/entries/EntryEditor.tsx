@@ -73,8 +73,9 @@ export function EntryEditor() {
     setDate(draft?.date ?? entry?.date ?? todayISO())
     setTitle(draft?.title ?? entry?.title ?? '')
     setSaving(false)
-    // сразу вводим сумму — это первое, что нужно
-    setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 250)
+    // сразу вводим сумму, но после выезда шита: клавиатура не должна
+    // открываться в середине анимации и ронять кадры
+    setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 380)
   }, [open, entry])
 
   // Таббар попросил закрыть форму своим крестиком: закрываем «как пользователь»,
