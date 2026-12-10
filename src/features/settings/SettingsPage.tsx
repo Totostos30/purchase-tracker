@@ -292,12 +292,12 @@ export function SettingsPage() {
       <section className="mt-5">
         <h2 className="pb-2 text-caption text-ink-muted">Данные</h2>
         <ul className="overflow-hidden rounded-md bg-surface">
-          <li className="flex items-stretch border-b border-line/70">
+          <li className="border-b border-line/70">
             <button
               type="button"
               onClick={exportData}
               disabled={busy || count === 0}
-              className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2 disabled:opacity-50"
+              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2 disabled:opacity-50"
             >
               <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
                 <Icon name="download" size={16} />
@@ -308,15 +308,6 @@ export function SettingsPage() {
                   Записей: {count} · только на устройстве
                 </span>
               </span>
-            </button>
-            <span aria-hidden className="w-px shrink-0 self-stretch bg-line/70" />
-            <button
-              type="button"
-              onClick={() => setBackupSheetOpen(true)}
-              aria-label="Открыть папку с бэкапами"
-              className="grid w-16 shrink-0 place-items-center text-ink-muted active:bg-surface-2"
-            >
-              <Icon name="folder" size={16} />
             </button>
           </li>
           <li>

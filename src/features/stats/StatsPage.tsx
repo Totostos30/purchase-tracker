@@ -13,13 +13,12 @@ import { DonutChart } from '@/features/stats/DonutChart'
 import { KpiBlock } from '@/features/stats/KpiBlock'
 import { PeriodSwitch } from '@/features/stats/PeriodSwitch'
 import { RangeSheet } from '@/features/stats/RangeSheet'
-import { TopBlocks } from '@/features/stats/TopBlocks'
 import { useStatsData } from '@/features/stats/useStatsData'
 import { useStats } from '@/features/stats/useStats'
 
 /**
  * Экран «Статистика»: период (или свой диапазон), сравнение с прошлым шагом,
- * KPI, донат расходов, столбики и топы. Всё считается из `entries`.
+ * KPI, донат расходов и столбики. Всё считается из `entries`.
  */
 export function StatsPage() {
   const [period, setPeriod] = useState<RangeId>('month')
@@ -94,8 +93,6 @@ export function StatsPage() {
             title={stats.bucketUnit === 'month' ? 'По месяцам' : 'По дням'}
             buckets={stats.buckets}
           />
-
-          <TopBlocks stats={stats} />
         </>
       )}
 

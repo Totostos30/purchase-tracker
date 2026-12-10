@@ -389,10 +389,12 @@ const path = await download.path()
 check('бэкап скачивается файлом', Boolean(path), download.suggestedFilename())
 
 const before = (await dbAll('entries')).length
-check(
-  'у экспорта есть кнопка папки с бэкапами',
-  (await page.getByRole('button', { name: 'Открыть папку с бэкапами' }).count()) === 1,
-)
+// Импорт открывает тот же шит бэкапов, затем выберем файл из хранилища
+await page.getByRole('button', { name: /Импорт из файла/ }).click()
+await page.waitForTimeout(450)
+check('импорт открывает папку бэкапов', (await page.getByRole('dialog').count()) === 1)
+await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).click()
+await page.waitForTimeout(400)
 await page.locator('input[type=file]').setInputFiles(path)
 await page.waitForTimeout(900)
 const afterPick = (await dbAll('entries')).length
