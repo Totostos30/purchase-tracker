@@ -8,7 +8,27 @@
 - `applicationId` — **`ru.anton.sdacha`** (менять нельзя: иначе Android будет считать это другим приложением и не даст обновиться);
 - ключ подписи — `.keys/sdacha.jks`, пароли — `android/keystore.properties` (оба в `.gitignore`, **их нельзя терять**);
 - версия — `package.json` → `scripts/set-android-version.mjs` → `android/version.properties` → `versionCode`/`versionName` в `build.gradle`;
-- сборка — `npm run apk` → `release/sdacha-<версия>.apk`.
+- сборка — `npm run apk` → `release/sdacha-<версия>.apk` и `release/sdacha-<версия>.apk.sha256`;
+- данные не уходят в облако Google: `android:allowBackup="false"`, а `res/xml/backup_rules.xml` и
+  `res/xml/data_extraction_rules.xml` исключают базу и фото даже из переноса на новое устройство.
+
+## Проверка скачанного APK
+
+Рядом с APK публикуется контрольная сумма, приложение сверяет её перед установкой:
+
+```powershell
+# посчитать самому
+Get-FileHash release\sdacha-1.8.0.apk -Algorithm SHA256
+
+# что лежит в файле рядом с релизом
+Get-Content dist-apk\sdacha-v1.8.0.apk.sha256
+```
+
+`npm run apk` пишет `.sha256` автоматически, workflow релиза считает сумму заново
+и прикладывает её к релизу. Приложение скачивает `*.apk.sha256`, считает SHA-256
+скачанного файла и запускает установщик только при совпадении; битый файл удаляется.
+Если сумма к релизу не приложена, установка не блокируется — об этом честно написано
+в настройках, а подпись APK всё равно проверяет Android.
 
 ## Почему обновления «поверх» работают
 
@@ -29,6 +49,15 @@ adb install -r release/sdacha-1.0.2.apk
 ```
 
 `adb install -r` = «replace», данные приложения (история, настройки, ключ ИИ) сохраняются.
+
+## Публикация релиза
+
+1. `npm run bump -- minor` (или `patch`) — версия выше предыдущей;
+2. `npm run apk` — APK и `.sha256` в `release/`;
+3. скопировать оба файла в `dist-apk/` с именем по тегу: `sdacha-v1.8.0.apk` и `.apk.sha256`
+   (в репозиторий попадает только `dist-apk/`, папка `release/` в `.gitignore`);
+4. закоммитить и поставить тег `v1.8.0`, запушить тег — workflow соберёт релиз,
+   заново посчитает SHA-256 и приложит APK + сумму.
 
 ## Первичная настройка машины (один раз)
 
