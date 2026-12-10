@@ -429,6 +429,32 @@ if ((await incomeRow.count()) > 0) {
   check('доход не открывается как покупка', false, 'строка дохода не найдена')
 }
 
+// H2b. Доход правится и удаляется в «Деньгах», а не формой покупки
+await go('/money')
+await page.waitForTimeout(500)
+const editIncome = page.getByRole('button', { name: /Изменить доход/ }).first()
+check('строка дохода — кнопка правки', (await editIncome.count()) > 0)
+if ((await editIncome.count()) > 0) {
+  await editIncome.click()
+  await page.waitForTimeout(500)
+  const incomeSheet = page.getByRole('dialog')
+  check('шит правки дохода открылся', /Новый доход|Доход/.test(await incomeSheet.innerText()))
+  await incomeSheet.locator('input[inputmode="decimal"]').first().fill('4321')
+  await incomeSheet.getByRole('button', { name: 'Сохранить доход' }).click()
+  await page.waitForTimeout(800)
+  const edited = (await dbAll('entries')).filter((e) => e.kind === 'income' && e.amountCents === 432100)
+  check('сумма дохода обновилась', edited.length === 1, String(edited.length))
+
+  await go('/money')
+  await page.waitForTimeout(400)
+  await page.getByRole('button', { name: /Изменить доход/ }).first().click()
+  await page.waitForTimeout(500)
+  await page.getByRole('dialog').getByRole('button', { name: 'Удалить доход' }).click()
+  await page.waitForTimeout(800)
+  const left = (await dbAll('entries')).filter((e) => e.kind === 'income' && e.amountCents === 432100)
+  check('доход удаляется', left.length === 0, String(left.length))
+}
+
 // H3. Будущая дата не сохраняется
 await page.getByRole('button', { name: 'Добавить покупку' }).click()
 await page.waitForTimeout(400)
