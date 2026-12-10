@@ -22,6 +22,8 @@ export function IncomesTab() {
   const today = todayISO()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [draft, setDraft] = useState<IncomeDraft | null>(null)
+  /** Какой доход правим: null — форма создания */
+  const [editing, setEditing] = useState<Entry | null>(null)
 
   /** Период как в статистике: неделя, месяц или год */
   const [period, setPeriod] = useState<PeriodId>('month')
@@ -77,8 +79,22 @@ export function IncomesTab() {
   }, [incomes])
 
   function openSheet(next: IncomeDraft | null) {
+    setEditing(null)
     setDraft(next)
     setSheetOpen(true)
+  }
+
+  /** Тап по доходу: правим сумму, категорию, дату и название */
+  function openEdit(entry: Entry) {
+    setDraft(null)
+    setEditing(entry)
+    setSheetOpen(true)
+  }
+
+  function closeSheet() {
+    setSheetOpen(false)
+    setEditing(null)
+    setDraft(null)
   }
 
   const loaded = entries !== undefined
@@ -147,6 +163,7 @@ export function IncomesTab() {
                     category={entry.categoryId ? byId.get(entry.categoryId) : undefined}
                     index={index}
                     last={index === month.entries.length - 1}
+                    onPress={() => openEdit(entry)}
                   />
                 ))}
               </ul>
@@ -157,9 +174,10 @@ export function IncomesTab() {
 
       <IncomeSheet
         open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
+        onClose={closeSheet}
         categories={incomeCategories}
         draft={draft}
+        entry={editing}
       />
     </div>
   )
@@ -170,11 +188,13 @@ function IncomeRow({
   category,
   index,
   last,
+  onPress,
 }: {
   entry: Entry
   category?: Category
   index: number
   last: boolean
+  onPress: () => void
 }) {
   const reduced = useReducedMotion()
   const color = category?.color ?? '#4a7a7d'
@@ -194,24 +214,31 @@ function IncomeRow({
           ? { duration: 0 }
           : { duration: 0.3, delay: Math.min(index, 5) * 0.04, ease: EASE_ENTER }
       }
-      className={`flex items-center gap-3 py-2.5 ${last ? '' : 'border-b border-line/70'}`}
+      className={last ? '' : 'border-b border-line/70'}
     >
-      <span
-        className="grid size-9 shrink-0 place-items-center rounded-[10px] text-[17px]"
-        style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
-        aria-hidden
+      <button
+        type="button"
+        onClick={onPress}
+        aria-label={`Изменить доход «${title}»`}
+        className="flex w-full items-center gap-3 py-2.5 text-left active:opacity-80"
       >
-        <Icon name={(category?.icon ?? 'money') as IconName} size={16} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] leading-6">{title}</span>
-        <span className="block truncate text-[13px] leading-[18px] text-ink-muted">
-          {meta.join(' · ')}
+        <span
+          className="grid size-9 shrink-0 place-items-center rounded-[10px] text-[17px]"
+          style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
+          aria-hidden
+        >
+          <Icon name={(category?.icon ?? 'money') as IconName} size={16} />
         </span>
-      </span>
-      <span className="tnum shrink-0 whitespace-nowrap text-[16px] leading-[22px] text-income">
-        {formatMoney(entry.amountCents, { sign: true })}
-      </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[16px] leading-6">{title}</span>
+          <span className="block truncate text-[13px] leading-[18px] text-ink-muted">
+            {meta.join(' · ')}
+          </span>
+        </span>
+        <span className="tnum shrink-0 whitespace-nowrap text-[16px] leading-[22px] text-income">
+          {formatMoney(entry.amountCents, { sign: true })}
+        </span>
+      </button>
     </motion.li>
   )
 }

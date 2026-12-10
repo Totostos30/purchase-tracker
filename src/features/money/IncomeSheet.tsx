@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { addEntry } from '@/db/repo'
-import type { Category } from '@/db/types'
+import { db } from '@/db/db'
+import { addEntry, deleteEntry, updateEntry } from '@/db/repo'
+import type { Category, Entry } from '@/db/types'
 import {
   AmountField,
   Chip,
@@ -29,12 +30,14 @@ interface IncomeSheetProps {
   categories: Category[]
   /** шаблон «Повторить»: сумма, категория и источник подставляются сразу */
   draft: IncomeDraft | null
+  /** существующий доход — форма работает в режиме правки */
+  entry?: Entry | null
 }
 
 /** Частые источники дохода: подставляем в название, чтобы список читался как выписка */
 const INCOME_SUGGESTIONS = ['Стипендия', 'От мамы', 'От папы', 'Подработка', 'Перевод']
 
-export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetProps) {
+export function IncomeSheet({ open, onClose, categories, draft, entry = null }: IncomeSheetProps) {
   const [amount, setAmount] = useState('')
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [date, setDate] = useState<string>(todayISO())
@@ -44,17 +47,25 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
 
   const today = todayISO()
   const yesterday = addDays(today, -1)
+  const isEdit = entry !== null
 
-  // Каждое открытие шита — чистая форма (или шаблон)
+  // Каждое открытие шита — чистая форма, шаблон или текущие значения дохода
   useEffect(() => {
     if (!open) return
-    setAmount(draft?.amountCents ? formatAmount(draft.amountCents) : '')
-    setCategoryId(draft?.categoryId ?? null)
-    setDate(todayISO())
-    setTitle(draft?.title ?? '')
+    if (entry) {
+      setAmount(formatAmount(entry.amountCents))
+      setCategoryId(entry.categoryId ?? null)
+      setDate(entry.date > todayISO() ? todayISO() : entry.date)
+      setTitle(entry.title ?? '')
+    } else {
+      setAmount(draft?.amountCents ? formatAmount(draft.amountCents) : '')
+      setCategoryId(draft?.categoryId ?? null)
+      setDate(todayISO())
+      setTitle(draft?.title ?? '')
+    }
     setError(null)
     setSaving(false)
-  }, [open, draft])
+  }, [open, draft, entry])
 
   async function save() {
     if (saving) return
@@ -71,14 +82,24 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
 
     setSaving(true)
     try {
-      await addEntry({
-        kind: 'income',
-        amountCents: cents,
-        date,
-        ...(categoryId ? { categoryId } : {}),
-        ...(title.trim() ? { title: title.trim() } : {}),
-      })
-      toast.show('Доход добавлен')
+      if (entry) {
+        await updateEntry(entry.id, {
+          amountCents: cents,
+          date,
+          title: title.trim(),
+          ...(categoryId ? { categoryId } : {}),
+        })
+        toast.show('Доход обновлён')
+      } else {
+        await addEntry({
+          kind: 'income',
+          amountCents: cents,
+          date,
+          ...(categoryId ? { categoryId } : {}),
+          ...(title.trim() ? { title: title.trim() } : {}),
+        })
+        toast.show('Доход добавлен')
+      }
       onClose()
     } catch {
       setError('Не удалось сохранить. Попробуйте ещё раз.')
@@ -87,8 +108,28 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
     }
   }
 
+  async function remove() {
+    if (!entry) return
+    const snapshot = { ...entry }
+    setSaving(true)
+    try {
+      await deleteEntry(entry.id)
+      onClose()
+      toast.show('Доход удалён', {
+        label: 'Вернуть',
+        onClick: () => {
+          void db.entries.add(snapshot)
+        },
+      })
+    } catch {
+      setError('Не удалось удалить. Попробуйте ещё раз.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
-    <Sheet open={open} onClose={onClose} title="Новый доход">
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Доход' : 'Новый доход'}>
       <div className="pb-2">
         <AmountField
           value={amount}
@@ -178,10 +219,22 @@ export function IncomeSheet({ open, onClose, categories, draft }: IncomeSheetPro
 
         <div className="mt-6 flex flex-col gap-2">
           <PrimaryButton onClick={save} disabled={saving}>
-            Добавить доход
+            {isEdit ? 'Сохранить доход' : 'Добавить доход'}
           </PrimaryButton>
           <SecondaryButton onClick={onClose}>Отмена</SecondaryButton>
         </div>
+
+        {isEdit && (
+          <button
+            type="button"
+            onClick={remove}
+            disabled={saving}
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--r-md)] text-[14px] text-danger active:bg-surface-2 disabled:opacity-50"
+          >
+            <Icon name="trash" size={17} />
+            Удалить доход
+          </button>
+        )}
       </div>
     </Sheet>
   )
