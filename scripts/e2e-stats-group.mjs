@@ -119,7 +119,40 @@ check(
 const dates = (expanded ?? []).map((row) => row.match(/\d{1,2}\s+\S+/)?.[0] ?? row)
 check('в раскрытии разные даты', new Set(dates).size >= 2, JSON.stringify(dates))
 
+/* Центр кольца: выбранный блок вместо «Всего» */
+const centerText = () =>
+  page.evaluate(() => {
+    const ring = document.querySelector('section[aria-labelledby="stats-donut"] .aspect-square')
+    return (ring?.textContent ?? '').replace(/\s+/g, ' ').trim()
+  })
+
+const centerSelected = await centerText()
+check(
+  'центр показывает название блока',
+  centerSelected.includes('Готовка еды'),
+  centerSelected,
+)
+check('в центре есть сумма блока', /600/.test(centerSelected), centerSelected)
+check('в центре есть процент', /\d+\s?%/.test(centerSelected), centerSelected)
+check('«Всего» скрыто при выбранном блоке', !centerSelected.includes('Всего'), centerSelected)
+
+/* Тап по центру возвращает общую сумму */
+await page
+  .locator('section[aria-labelledby="stats-donut"] button[aria-label*="Показать"]')
+  .first()
+  .click()
+await page.waitForTimeout(400)
+const centerReset = await centerText()
+check('тап по центру возвращает «Всего»', centerReset.includes('Всего'), centerReset)
+check('название блока из центра ушло', !centerReset.includes('Готовка еды'), centerReset)
+
 /* Клик мимо снимает выделение */
+await legendGroup.click()
+await page.waitForTimeout(400)
+const reopened = await page.evaluate(() =>
+  document.querySelector('section[aria-labelledby="stats-donut"] ul[id]'),
+)
+check('повторный тап по блоку снова выбирает его', reopened !== null)
 await page.locator('h2', { hasText: 'Куда уходят деньги' }).click()
 await page.waitForTimeout(400)
 const afterOutside = await page.evaluate(() =>

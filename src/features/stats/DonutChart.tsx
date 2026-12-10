@@ -48,7 +48,7 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
   const reduced = useReducedMotion()
   const uid = useId()
   const [openId, setOpenId] = useState<string | null>(null)
-  const rootRef = useRef<HTMLUListElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
 
   const byCategory = useMemo(() => {
     const map = new Map<string, Entry[]>()
@@ -64,6 +64,20 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
     }
     return map
   }, [expenses, groupEntries])
+
+  /**
+   * Что показать в центре: либо «Всего» с суммой, либо выбранный сектор.
+   * Пока сектор выбран, надпись «Всего» и общая сумма скрыты — в центре только
+   * название, сумма и процент этого блока.
+   */
+  const selected = useMemo(() => {
+    if (!openId) return null
+    const index = slices.findIndex((slice) => slice.categoryId === openId)
+    if (index < 0) return null
+    const slice = slices[index]
+    if (!slice) return null
+    return { slice, percent: percents[index] ?? 0 }
+  }, [openId, slices, percents])
 
   // Снимаем выделение по клику мимо кольца и легенды
   useEffect(() => {
@@ -102,77 +116,109 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
         Куда уходят деньги
       </h2>
 
-      <div className="relative mx-auto mt-3 aspect-square w-[276px]">
-        <svg
-          viewBox="0 0 200 200"
-          className="size-full -rotate-90"
-          aria-hidden
-          focusable="false"
-        >
-          <circle
-            cx={CENTER}
-            cy={CENTER}
-            r={RADIUS}
-            fill="none"
-            stroke="var(--c-surface-2)"
-            strokeWidth={STROKE}
-          />
+      {/* Скрытая подпись для скринридера: что сейчас в центре кольца */}
+      <p className="sr-only" aria-live="polite">
+        {selected
+          ? `${selected.slice.name}: ${money(selected.slice.totalCents)}, ${selected.percent}%`
+          : `Всего: ${money(totalCents)}`}
+      </p>
 
-          {single && firstSlice ? (
-            <motion.circle
+      <div ref={rootRef}>
+        <div className="relative mx-auto mt-3 aspect-square w-[276px]">
+          <svg
+            viewBox="0 0 200 200"
+            className="size-full -rotate-90"
+            aria-hidden
+            focusable="false"
+          >
+            <circle
               cx={CENTER}
               cy={CENTER}
               r={RADIUS}
               fill="none"
-              stroke={firstSlice.color}
+              stroke="var(--c-surface-2)"
               strokeWidth={STROKE}
-              initial={reduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.36, ease: [0.2, 0.8, 0.2, 1] }}
-              onClick={() => toggle(firstSlice.categoryId)}
-              className="cursor-pointer"
             />
-          ) : (
-            arcs.map(({ slice, d }, index) =>
-              d ? (
-                <motion.path
-                  key={slice.categoryId}
-                  d={d}
-                  fill="none"
-                  stroke={slice.color}
-                  strokeWidth={STROKE}
-                  strokeLinecap="butt"
-                  initial={reduced ? false : { pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{
-                    duration: 0.38,
-                    ease: [0.22, 1, 0.36, 1],
-                    delay: reduced ? 0 : index * 0.05,
-                  }}
-                  onClick={() => toggle(slice.categoryId)}
-                  className="cursor-pointer transition-opacity duration-[var(--dur-out)]"
-                  style={{ opacity: openId && openId !== slice.categoryId ? 0.34 : 1 }}
-                />
-              ) : null,
-            )
-          )}
-        </svg>
 
-        <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="px-2 text-center">
-            <p className="text-[15px] leading-none text-ink-muted">Всего</p>
-            <FitText
-              text={money(totalCents)}
-              max={27}
-              min={12}
-              limit={150}
-              className="tnum mt-1.5 block whitespace-nowrap leading-tight text-ink"
-            />
+            {single && firstSlice ? (
+              <motion.circle
+                cx={CENTER}
+                cy={CENTER}
+                r={RADIUS}
+                fill="none"
+                stroke={firstSlice.color}
+                strokeWidth={STROKE}
+                initial={reduced ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.36, ease: [0.2, 0.8, 0.2, 1] }}
+                onClick={() => toggle(firstSlice.categoryId)}
+                className="cursor-pointer"
+              />
+            ) : (
+              arcs.map(({ slice, d }, index) =>
+                d ? (
+                  <motion.path
+                    key={slice.categoryId}
+                    d={d}
+                    fill="none"
+                    stroke={slice.color}
+                    strokeWidth={STROKE}
+                    strokeLinecap="butt"
+                    initial={reduced ? false : { pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{
+                      duration: 0.38,
+                      ease: [0.22, 1, 0.36, 1],
+                      delay: reduced ? 0 : index * 0.05,
+                    }}
+                    onClick={() => toggle(slice.categoryId)}
+                    className="cursor-pointer transition-opacity duration-[var(--dur-out)]"
+                    style={{ opacity: openId && openId !== slice.categoryId ? 0.34 : 1 }}
+                  />
+                ) : null,
+              )
+            )}
+          </svg>
+
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            {selected ? (
+              // Тап по центру возвращает общую сумму
+              <button
+                type="button"
+                onClick={() => setOpenId(null)}
+                aria-label={`${selected.slice.name}: ${money(selected.slice.totalCents)}, ${selected.percent}%. Показать «Всего»`}
+                className="pointer-events-auto grid max-w-[136px] justify-items-center gap-0.5 rounded-[var(--r-sm)] px-2 py-1.5 text-center transition-opacity active:opacity-70"
+              >
+                <span className="line-clamp-2 text-[12.5px] leading-[1.25] text-ink-muted">
+                  {selected.slice.name}
+                </span>
+                <FitText
+                  text={money(selected.slice.totalCents)}
+                  max={22}
+                  min={11}
+                  limit={132}
+                  className="tnum block whitespace-nowrap leading-tight text-ink"
+                />
+                <span className="tnum text-[12px] leading-none text-ink-faint">
+                  {selected.percent}%
+                </span>
+              </button>
+            ) : (
+              <div className="px-2 text-center">
+                <p className="text-[15px] leading-none text-ink-muted">Всего</p>
+                <FitText
+                  text={money(totalCents)}
+                  max={27}
+                  min={12}
+                  limit={150}
+                  className="tnum mt-1.5 block whitespace-nowrap leading-tight text-ink"
+                />
+              </div>
+            )}
           </div>
         </div>
-      </div>
 
-      <ul ref={rootRef} className="mt-4">
+        <ul className="mt-4">
         {slices.map((slice, index) => {
           const open = openId === slice.categoryId
           const listId = `${uid}-${slice.categoryId}`
@@ -246,7 +292,8 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
             </li>
           )
         })}
-      </ul>
+        </ul>
+      </div>
     </section>
   )
 }
