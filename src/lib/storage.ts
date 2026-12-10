@@ -80,10 +80,14 @@ export interface PhotoUsage {
 
 /** Сколько фото чеков лежит в базе и сколько они весят */
 export async function photoUsage(): Promise<PhotoUsage> {
-  const photos = await db.photos.toArray()
+  let count = 0
   let bytes = 0
-  for (const photo of photos) bytes += photo.blob?.size ?? 0
-  return { count: photos.length, bytes }
+  // Курсор, а не toArray: blob'ы не собираются все сразу в память
+  await db.photos.toCollection().each((photo) => {
+    count += 1
+    bytes += photo.blob?.size ?? 0
+  })
+  return { count, bytes }
 }
 
 export interface CleanupResult {
@@ -102,25 +106,32 @@ export interface CleanupResult {
 export async function clearOldPhotos(months: number): Promise<CleanupResult> {
   const border = addMonths(todayISO(), -Math.max(0, Math.round(months)))
   const limit = Date.parse(`${border}T00:00:00`)
-  const photos = await db.photos.toArray()
-  const stale = photos.filter((photo) => photo.createdAt < limit)
+  const ids: string[] = []
+  let freedBytes = 0
 
-  if (stale.length === 0) {
+  // Курсор: старые blob'ы не тянем в память пачкой
+  await db.photos.toCollection().each((photo) => {
+    if (photo.createdAt < limit) {
+      ids.push(photo.id)
+      freedBytes += photo.blob?.size ?? 0
+    }
+  })
+
+  if (ids.length === 0) {
     return { removed: 0, freedBytes: 0, receiptsKept: await db.receipts.count() }
   }
 
-  const ids = new Set(stale.map((photo) => photo.id))
-  const freedBytes = stale.reduce((sum, photo) => sum + (photo.blob?.size ?? 0), 0)
+  const stale = new Set(ids)
 
   await db.transaction('rw', db.photos, db.receipts, async () => {
-    await db.photos.bulkDelete([...ids])
+    await db.photos.bulkDelete(ids)
     // Ссылка на удалённое фото не должна остаться висячей
     await db.receipts
       .toCollection()
       .modify((receipt) => {
-        if (receipt.photoId && ids.has(receipt.photoId)) delete receipt.photoId
+        if (receipt.photoId && stale.has(receipt.photoId)) delete receipt.photoId
       })
   })
 
-  return { removed: stale.length, freedBytes, receiptsKept: await db.receipts.count() }
+  return { removed: ids.length, freedBytes, receiptsKept: await db.receipts.count() }
 }
