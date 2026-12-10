@@ -214,7 +214,7 @@ export function ReceiptReviewSheet() {
             type="button"
             onClick={save}
             disabled={!canSave || saving}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink disabled:opacity-40"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-accent px-4 text-body font-medium text-accent-ink disabled:opacity-40"
           >
             {hasItems ? `Сохранить ${totals.includedCount} ${plural(totals.includedCount)}` : 'Сохранить покупку'}
             <span className="tnum opacity-90">
@@ -229,12 +229,12 @@ export function ReceiptReviewSheet() {
           {/* Дата */}
           <div className="grid grid-cols-[150px] gap-2">
             <label className="block">
-              <span className="text-[13px] text-ink-muted">Дата</span>
+              <span className="text-caption text-ink-muted">Дата</span>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value || todayISO())}
-                className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none focus:border-accent"
+                className="mt-1 w-full rounded-sm border border-line-input bg-base px-3 py-2.5 text-body outline-none focus:border-accent"
               />
             </label>
           </div>
@@ -243,7 +243,7 @@ export function ReceiptReviewSheet() {
             <>
               {/* Сверка с итогом чека — только для контроля */}
               <div
-                className={`mt-3 rounded-[var(--r-sm)] px-3 py-2 text-[13px] leading-[1.45] ${
+                className={`mt-3 rounded-sm px-3 py-2 text-caption leading-[1.45] ${
                   mismatch ? 'bg-danger/10 text-danger' : 'bg-surface-2 text-ink-muted'
                 }`}
               >
@@ -266,14 +266,14 @@ export function ReceiptReviewSheet() {
 
               {/* Поделить всё сразу */}
               <div className="mt-3 flex items-center gap-2">
-                <span className="text-[13px] text-ink-muted">Поделить всё</span>
+                <span className="text-caption text-ink-muted">Поделить всё</span>
                 <div className="flex gap-1" role="group" aria-label="Поделить все позиции">
                   {Array.from({ length: MAX_SPLIT }, (_, i) => i + 1).map((n) => (
                     <button
                       key={n}
                       type="button"
                       onClick={() => splitAll(n)}
-                      className="relative grid size-8 place-items-center rounded-full bg-surface-2 text-[14px] text-ink after:absolute after:-inset-[3px] after:rounded-full after:content-[''] active:opacity-80"
+                      className="relative grid size-8 place-items-center rounded-full bg-surface-2 text-small text-ink after:absolute after:-inset-[3px] after:rounded-full after:content-[''] active:opacity-80"
                       aria-label={`Поделить все позиции на ${n}`}
                     >
                       {n}
@@ -281,7 +281,7 @@ export function ReceiptReviewSheet() {
                   ))}
                 </div>
                 {splitAny && (
-                  <span className="tnum text-[13px] text-ink-muted">ваша доля {formatMoney(totals.shareCents)}</span>
+                  <span className="tnum text-caption text-ink-muted">ваша доля {formatMoney(totals.shareCents)}</span>
                 )}
               </div>
 
@@ -293,38 +293,38 @@ export function ReceiptReviewSheet() {
                   return (
                     <li
                       key={`${item.name}-${index}`}
-                      className={`rounded-[var(--r-sm)] bg-base px-3 py-2.5 ${included ? '' : 'opacity-55'}`}
+                      className={`rounded-sm bg-base px-3 py-2.5 ${included ? '' : 'opacity-55'}`}
                     >
                       <div className="flex items-start gap-2">
                         <button
                           type="button"
                           onClick={() => setOpenCategory(openCategory === index ? null : index)}
-                          className="mt-0.5 grid size-11 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-[16px] active:opacity-80"
+                          className="mt-0.5 grid size-11 shrink-0 place-items-center rounded-sm bg-surface-2 text-body active:opacity-80"
                           aria-label={`Категория позиции: ${item.name}`}
                           aria-expanded={openCategory === index}
                         >
-                          <Icon name={(category?.icon ?? 'tag') as IconName} size={19} />
+                          <Icon name={(category?.icon ?? 'tag') as IconName} size={20} />
                         </button>
                         <div className="min-w-0 flex-1">
-                          <p className={`text-[15px] leading-snug ${included ? '' : 'line-through'}`}>{item.name}</p>
-                          <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">
+                          <p className={`text-body leading-snug ${included ? '' : 'line-through'}`}>{item.name}</p>
+                          <p className="mt-0.5 text-caption leading-snug text-ink-muted">
                             {item.qty !== 1 ? `${formatQty(item.qty)} × ${formatAmount(item.unitCents)} · ` : ''}
                             {category?.name ?? 'Без категории'}
                             {!included && ' · не сохраняем'}
                           </p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className={`tnum text-[15px] ${item.split > 1 || !included ? 'text-ink-faint line-through' : 'text-ink'}`}>
+                          <p className={`tnum text-body ${item.split > 1 || !included ? 'text-ink-faint line-through' : 'text-ink'}`}>
                             {formatAmount(item.sumCents)} {currencySymbol()}
                           </p>
                           {included && item.split > 1 && (
-                            <p className="tnum text-[15px] text-accent">{formatAmount(shareCents(item.sumCents, item.split))} {currencySymbol()}</p>
+                            <p className="tnum text-body text-accent">{formatAmount(shareCents(item.sumCents, item.split))} {currencySymbol()}</p>
                           )}
                         </div>
                       </div>
 
                       <div className="mt-1.5 flex items-center gap-1">
-                        <span className="mr-0.5 text-[13px] text-ink-faint">Делим на</span>
+                        <span className="mr-0.5 text-caption text-ink-faint">Делим на</span>
                         {Array.from({ length: MAX_SPLIT }, (_, i) => i + 1).map((n) => (
                           <button
                             key={n}
@@ -333,7 +333,7 @@ export function ReceiptReviewSheet() {
                             aria-pressed={item.split === n}
                             disabled={!included}
                             aria-label={`${item.name}: поделить на ${n}`}
-                            className={`relative grid size-8 place-items-center rounded-full text-[14px] after:absolute after:-inset-[3px] after:rounded-full after:content-[''] disabled:opacity-40 ${
+                            className={`relative grid size-8 place-items-center rounded-full text-small after:absolute after:-inset-[3px] after:rounded-full after:content-[''] disabled:opacity-40 ${
                               item.split === n ? 'bg-accent font-medium text-accent-ink' : 'bg-surface-2 text-ink-muted'
                             }`}
                           >
@@ -350,13 +350,13 @@ export function ReceiptReviewSheet() {
                             included ? 'bg-surface-2 text-ink-muted' : 'bg-accent/15 text-accent'
                           }`}
                         >
-                          <Icon name={included ? 'close' : 'undo'} size={15} />
+                          <Icon name={included ? 'close' : 'undo'} size={16} />
                         </button>
                       </div>
 
                       {openCategory === index && (
-                        <div className="mt-2 rounded-[var(--r-sm)] bg-surface-2 p-2">
-                          <p className="px-1 pb-1 text-[13px] text-ink-muted">Категория</p>
+                        <div className="mt-2 rounded-sm bg-surface-2 p-2">
+                          <p className="px-1 pb-1 text-caption text-ink-muted">Категория</p>
                           <div className="no-scrollbar flex max-h-[132px] flex-wrap gap-1.5 overflow-y-auto">
                             {categories.map((c) => (
                               <button
@@ -367,13 +367,13 @@ export function ReceiptReviewSheet() {
                                   setOpenCategory(null)
                                 }}
                                 aria-pressed={item.categoryId === c.id}
-                                className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] ${
+                                className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-caption ${
                                   item.categoryId === c.id
                                     ? 'bg-accent font-medium text-accent-ink'
                                     : 'bg-base text-ink'
                                 }`}
                               >
-                                <Icon name={c.icon as IconName} size={15} />
+                                <Icon name={c.icon as IconName} size={16} />
                                 <span className="whitespace-nowrap">{c.name}</span>
                               </button>
                             ))}
@@ -388,19 +388,19 @@ export function ReceiptReviewSheet() {
           ) : (
             <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
               <label className="block">
-                <span className="text-[13px] text-ink-muted">Сумма покупки</span>
+                <span className="text-caption text-ink-muted">Сумма покупки</span>
                 <input
                   value={singleAmount}
                   onChange={(e) => setSingleAmount(e.target.value.slice(0, 12))}
                   inputMode="decimal"
                   placeholder="0"
-                  className="tnum mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[22px] outline-none placeholder:text-ink-faint focus:border-accent"
+                  className="tnum mt-1 w-full rounded-sm border border-line-input bg-base px-3 py-2.5 text-num-lg outline-none placeholder:text-ink-faint focus:border-accent"
                 />
               </label>
-              <span className="pb-3 text-[13px] text-ink-faint">
+              <span className="pb-3 text-caption text-ink-faint">
                 {'вручную'}
               </span>
-              <p className="col-span-2 text-[13px] leading-[1.45] text-ink-muted">
+              <p className="col-span-2 text-caption leading-[1.45] text-ink-muted">
                 В этом чеке не распознаны позиции, поэтому сохраним одной покупкой. Позиции появятся,
                 если сфотографировать чек с текстом чековой ленты.
               </p>
@@ -410,7 +410,7 @@ export function ReceiptReviewSheet() {
           {draft.parsed.warnings.length > 0 && (
             <ul className="mt-3 space-y-1.5">
               {draft.parsed.warnings.map((warning) => (
-                <li key={warning} className="rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-ink-muted">
+                <li key={warning} className="rounded-sm bg-surface-2 px-3 py-2 text-caption leading-[1.45] text-ink-muted">
                   {warning}
                 </li>
               ))}
@@ -418,15 +418,15 @@ export function ReceiptReviewSheet() {
           )}
 
           {error && (
-            <p role="alert" className="mt-3 rounded-[var(--r-sm)] bg-danger/10 px-3 py-2 text-[13px] leading-[1.45] text-danger">
+            <p role="alert" className="mt-3 rounded-sm bg-danger/10 px-3 py-2 text-caption leading-[1.45] text-danger">
               {error}
             </p>
           )}
 
           {draft.parsed.rawText && (
-            <details className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2">
-              <summary className="cursor-pointer text-[13px] text-ink-muted">Показать распознанный текст</summary>
-              <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-words text-[13px] leading-[1.45] text-ink-faint">
+            <details className="mt-3 rounded-sm bg-surface-2 px-3 py-2">
+              <summary className="cursor-pointer text-caption text-ink-muted">Показать распознанный текст</summary>
+              <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-words text-caption leading-[1.45] text-ink-faint">
                 {draft.parsed.rawText}
               </pre>
               <button
@@ -439,7 +439,7 @@ export function ReceiptReviewSheet() {
                     toast.show('Не удалось скопировать — выделите текст вручную')
                   }
                 }}
-                className="mt-2 min-h-11 rounded-full px-3 text-[13px] text-accent"
+                className="mt-2 min-h-11 rounded-full px-3 text-caption text-accent"
               >
                 Скопировать текст
               </button>
@@ -456,7 +456,7 @@ export function ReceiptReviewSheet() {
                 if (!shared) downloadPhoto(blob)
                 toast.show(shared ? 'Фото отправлено в «Поделиться»' : 'Фото скачано в файлы')
               }}
-              className="min-h-11 w-full rounded-[var(--r-sm)] bg-surface-2 text-[14px] text-ink"
+              className="min-h-11 w-full rounded-sm bg-surface-2 text-small text-ink"
             >
               Сохранить фото в галерею
             </button>
@@ -464,7 +464,7 @@ export function ReceiptReviewSheet() {
             <button
               type="button"
               onClick={reset}
-              className="min-h-11 w-full rounded-[var(--r-sm)] text-[14px] text-ink-muted"
+              className="min-h-11 w-full rounded-sm text-small text-ink-muted"
             >
               Отменить распознавание
             </button>

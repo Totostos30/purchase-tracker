@@ -51,20 +51,20 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     return (
       <div className="gutter pt-8" role="alert">
-        <div className="rounded-[var(--r-lg)] bg-surface px-5 py-7 text-center">
+        <div className="rounded-lg bg-surface px-5 py-7 text-center">
           <span
-            className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-[24px]"
+            className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-title-xl"
             aria-hidden
           >
             <Icon name="receipt" size={24} />
           </span>
-          <h2 className="mt-4 text-[17px] font-semibold">Что-то пошло не так</h2>
-          <p className="mx-auto mt-1.5 max-w-[32ch] text-[14px] leading-[1.5] text-ink-muted">
+          <h2 className="mt-4 text-title font-semibold">Что-то пошло не так</h2>
+          <p className="mx-auto mt-1.5 max-w-[32ch] text-small leading-[1.5] text-ink-muted">
             Экран не смог отрисоваться. Данные в порядке — они лежат на телефоне.
             Попробуйте перезагрузить или открыть настройки.
           </p>
 
-          <p className="mt-4 max-h-[4.5em] overflow-hidden break-words rounded-[var(--r-sm)] bg-base px-3 py-2 text-left text-[12.5px] leading-[1.4] text-ink-faint">
+          <p className="mt-4 max-h-[4.5em] overflow-hidden break-words rounded-sm bg-base px-3 py-2 text-left text-micro leading-[1.4] text-ink-faint">
             {error.message || 'Неизвестная ошибка'}
           </p>
 
@@ -72,14 +72,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.reload}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 text-body font-medium text-accent-ink"
             >
               Перезагрузить
             </button>
             <button
               type="button"
               onClick={this.openSettings}
-              className="flex min-h-11 w-full items-center justify-center rounded-[var(--r-sm)] border border-line-strong px-3 text-[14px] font-medium text-ink active:bg-surface-2"
+              className="flex min-h-11 w-full items-center justify-center rounded-sm border border-line-strong px-3 text-small font-medium text-ink active:bg-surface-2"
             >
               Открыть настройки
             </button>

@@ -367,6 +367,63 @@ function isReceiptItem(value: unknown): value is ReceiptItem {
   return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.entryId))
 }
 
+export interface BackupPreview {
+  version: number
+  exportedAt: string
+  entries: number
+  categories: number
+  groups: number
+  pots: number
+  loans: number
+  receipts: number
+  regulars: number
+  /** в файле есть описание провайдера распознавания */
+  provider: boolean
+}
+
+/**
+ * Прочитать бэкап до восстановления: показать пользователю, что именно
+ * заменит текущие данные. Только чтение, ничего не меняет.
+ */
+export async function inspectBackup(file: File): Promise<BackupPreview> {
+  const text = await file.text()
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new Error('Файл не похож на бэкап: это не JSON.')
+  }
+
+  if (!isRecord(parsed) || parsed.app !== 'purchase-tracker' || !isRecord(parsed.tables)) {
+    throw new Error('Это бэкап другого приложения или другая версия.')
+  }
+
+  const version = typeof parsed.version === 'number' ? parsed.version : 0
+  if (version > EXPORT_VERSION) {
+    throw new Error('Бэкап сделан более новой версией приложения — обновите приложение.')
+  }
+
+  const tables = parsed.tables
+  const count = (key: string): number => {
+    const value = tables[key]
+    return Array.isArray(value) ? value.length : 0
+  }
+  const prefs = isRecord(parsed.prefs) ? parsed.prefs : {}
+
+  return {
+    version,
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : '',
+    entries: count('entries'),
+    categories: count('categories'),
+    groups: count('groups'),
+    pots: count('pots'),
+    loans: count('loans'),
+    receipts: count('receipts'),
+    regulars: count('regulars'),
+    provider: isRecord(prefs.provider),
+  }
+}
+
 export interface RestoreResult {
   entries: number
   categories: number
@@ -440,6 +497,10 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
       db.receiptItems,
       db.productAliases,
       db.regulars,
+      // Фото и кэш ответов модели не входят в бэкап: старые копии стали бы
+      // осиротевшими бинарниками и кэшем для уже не существующих чеков
+      db.photos,
+      db.aiCache,
     ],
     async () => {
       await Promise.all([
@@ -452,6 +513,8 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.receiptItems.clear(),
         db.productAliases.clear(),
         db.regulars.clear(),
+        db.photos.clear(),
+        db.aiCache.clear(),
       ])
       await Promise.all([
         db.entries.bulkPut(entries),

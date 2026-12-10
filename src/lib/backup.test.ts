@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import 'fake-indexeddb/auto'
 import { db, PurchaseDB } from '@/db/db'
-import { buildBackup, restoreBackup, EXPORT_VERSION } from '@/lib/backup'
+import { buildBackup, inspectBackup, restoreBackup, EXPORT_VERSION } from '@/lib/backup'
 import type { Category, Entry, Group, Loan, Pot, ProductAlias, Receipt, ReceiptItem } from '@/db/types'
 
 /** Хранилище в памяти для localStorage (в node его нет) */
@@ -305,5 +305,57 @@ describe('экспорт и импорт данных', () => {
     expect(await reopened.entries.count()).toBe(2)
     expect(await reopened.productAliases.count()).toBe(2)
     reopened.close()
+  })
+})
+
+describe('чтение бэкапа до импорта', () => {
+  beforeEach(async () => {
+    Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true, writable: true })
+    await clearAll()
+  })
+
+  it('показывает, что лежит в файле, и ничего не меняет', async () => {
+    await fillAll()
+    localStorage.setItem(
+      'pt.provider',
+      JSON.stringify({ id: 'p', type: 'openai', baseUrl: 'https://a/v1', apiKey: 'sk-x', model: { id: 'm', contextTokens: 1, maxInputTokens: 1, maxOutputTokens: 1 }, createdAt: 1 }),
+    )
+    const backup = await buildBackup()
+    await clearAll()
+
+    const preview = await inspectBackup(makeFile(JSON.stringify(backup)))
+    expect(preview.entries).toBe(2)
+    expect(preview.categories).toBe(2)
+    expect(preview.groups).toBe(1)
+    expect(preview.pots).toBe(1)
+    expect(preview.loans).toBe(1)
+    expect(preview.provider).toBe(true)
+    expect(preview.version).toBe(EXPORT_VERSION)
+    // только чтение: база осталась пустой
+    expect(await db.entries.count()).toBe(0)
+  })
+
+  it('чужой файл и бэкап из будущего не проходят', async () => {
+    await expect(inspectBackup(makeFile('{"app":"other","tables":{}}'))).rejects.toThrow(
+      /другого приложения/i,
+    )
+    await expect(
+      inspectBackup(
+        makeFile(JSON.stringify({ app: 'purchase-tracker', version: EXPORT_VERSION + 1, tables: {} })),
+      ),
+    ).rejects.toThrow(/более новой версией/i)
+    await expect(inspectBackup(makeFile('не json'))).rejects.toThrow(/не JSON/i)
+  })
+
+  it('импорт чистит фото и кэш, которых нет в бэкапе', async () => {
+    await fillAll()
+    await db.photos.put({ id: 'ph1', blob: new Blob(['x']), width: 1, height: 1, createdAt: 1 })
+    await db.aiCache.put({ hash: 'h1', payload: '{}', createdAt: 1 })
+    const backup = await buildBackup()
+
+    await restoreBackup(makeFile(JSON.stringify(backup)))
+
+    expect(await db.photos.count()).toBe(0)
+    expect(await db.aiCache.count()).toBe(0)
   })
 })

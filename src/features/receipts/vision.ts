@@ -236,7 +236,7 @@ export function parseAiAnswer(rawText: string): ParsedReceipt {
  * Распознаёт чек по фото. Возвращает готовый ParsedReceipt —
  * экран проверки дальше работает как раньше.
  */
-export async function recognizeReceiptWithAi(photo: Blob): Promise<ParsedReceipt> {
+export async function recognizeReceiptWithAi(photo: Blob, signal?: AbortSignal): Promise<ParsedReceipt> {
   const provider = providerConfig()
   const key = provider?.key ?? getAiKey()
   if (!key) {
@@ -270,11 +270,17 @@ export async function recognizeReceiptWithAi(photo: Blob): Promise<ParsedReceipt
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  // Пользователь может остановить распознавание: гасим и таймаут, и его сигнал
+  const stop = signal
+    ? typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([controller.signal, signal])
+      : controller.signal
+    : controller.signal
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: authHeaders(key, endpointType),
-      signal: controller.signal,
+      signal: stop,
       body: JSON.stringify({
         model,
         temperature: 0,

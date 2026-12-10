@@ -163,7 +163,7 @@ check('клик мимо снимает выделение', afterOutside === nu
 /* «Бегунок» периода не перелетает между «Деньгами» и «Статистикой» */
 await page.goto(`${BASE}/#/money`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(600)
-await page.getByRole('tab', { name: 'Год' }).click()
+await page.getByRole('button', { name: 'Год', exact: true }).click()
 await page.waitForTimeout(600)
 await page.evaluate(() => {
   const samples = []
@@ -190,6 +190,36 @@ const periodJump = await page.evaluate(
   () => (window.__periodSamples ?? []).filter((distance) => distance > 1).length,
 )
 check('бегунок периода не перелетает между экранами', periodJump === 0, `кадров с расхождением: ${periodJump}`)
+
+/* Свой диапазон: календарь четвёртым элементом бара периода */
+await page.goto(`${BASE}/?dev=1#/stats`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(900)
+const customButton = page.getByRole('button', { name: 'Свой диапазон' })
+check('календарь есть в баре периода', (await customButton.count()) === 1)
+await customButton.click()
+await page.waitForTimeout(500)
+
+const rangeDialog = page.getByRole('dialog')
+check('шит своего диапазона открылся', /Свой диапазон/.test(await rangeDialog.innerText()))
+const dateInputs = rangeDialog.locator('input[type=date]')
+check('в шите две даты', (await dateInputs.count()) === 2)
+
+await dateInputs.nth(0).fill('2026-12-10')
+await dateInputs.nth(1).fill('2026-12-01')
+await page.waitForTimeout(300)
+check(
+  'неверный диапазон не применяется',
+  await rangeDialog.getByRole('button', { name: 'Показать за период' }).isDisabled(),
+)
+
+await dateInputs.nth(0).fill('2026-12-08')
+await dateInputs.nth(1).fill('2026-12-10')
+await rangeDialog.getByRole('button', { name: 'Показать за период' }).click()
+await page.waitForTimeout(1100)
+
+const rangeText = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
+check('статистика показывает выбранный диапазон', /8–10 декабря 2026/.test(rangeText), rangeText.slice(0, 90))
+check('календарь отмечен активным', (await customButton.getAttribute('aria-pressed')) === 'true')
 
 check('нет ошибок в консоли', errors.length === 0, errors.slice(0, 2).join(' | '))
 

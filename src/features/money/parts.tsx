@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { currencySymbol } from '@/lib/currency'
 
@@ -25,9 +25,9 @@ export const MONEY_TABS: readonly { id: MoneyTab; label: string }[] = [
 
 /** Поле ввода: 52px, 16px — иначе WebView зумит при фокусе */
 export const INPUT_CLASS =
-  'mt-1.5 min-h-[52px] w-full rounded-[var(--r-sm)] border border-line bg-surface px-3.5 py-3 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent'
+  'mt-1.5 min-h-[52px] w-full rounded-sm border border-line-input bg-surface px-3.5 py-3 text-body outline-none placeholder:text-ink-faint focus:border-accent'
 
-export const LABEL_CLASS = 'block text-[13px] font-medium text-ink-muted'
+export const LABEL_CLASS = 'block text-caption font-medium text-ink-muted'
 
 /* ------------------------------- Сегменты ------------------------------- */
 
@@ -40,11 +40,29 @@ export function SegmentSwitcher({
 }) {
   const reduced = useReducedMotion()
 
+  /** Стрелки по правилам вкладок: Tab выходит из группы, стрелки переключают */
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End']
+    if (!keys.includes(event.key)) return
+    event.preventDefault()
+    const index = MONEY_TABS.findIndex((tab) => tab.id === value)
+    let next = index < 0 ? 0 : index
+    if (event.key === 'ArrowRight') next = (index + 1) % MONEY_TABS.length
+    if (event.key === 'ArrowLeft') next = (index - 1 + MONEY_TABS.length) % MONEY_TABS.length
+    if (event.key === 'Home') next = 0
+    if (event.key === 'End') next = MONEY_TABS.length - 1
+    const target = MONEY_TABS[next] ?? MONEY_TABS[0]
+    if (!target) return
+    onChange(target.id)
+    requestAnimationFrame(() => document.getElementById(`money-tab-${target.id}`)?.focus())
+  }
+
   return (
     <div
       role="tablist"
       aria-label="Раздел денег"
-      className="flex gap-1 rounded-[var(--r-pill)] bg-surface-2 p-1"
+      onKeyDown={onKeyDown}
+      className="flex gap-1 rounded-full bg-surface-2 p-1"
     >
       {MONEY_TABS.map((tab) => {
         const active = tab.id === value
@@ -56,13 +74,14 @@ export function SegmentSwitcher({
             id={`money-tab-${tab.id}`}
             aria-selected={active}
             aria-controls={`money-panel-${tab.id}`}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
-            className="relative flex min-h-11 flex-1 items-center justify-center rounded-[var(--r-pill)] px-1.5 text-[13px] font-medium"
+            className="relative flex min-h-11 flex-1 items-center justify-center rounded-full px-1.5 text-caption font-medium"
           >
             {active && (
               <motion.span
                 layoutId="money-segment"
-                className="absolute inset-0 rounded-[var(--r-pill)] border border-line bg-surface"
+                className="absolute inset-0 rounded-full border border-line bg-surface"
                 transition={reduced ? { duration: 0 } : SPRING_UI}
               />
             )}
@@ -95,14 +114,14 @@ export function MoneySummary({
 }) {
   return (
     <div>
-      <p className="text-[13px] text-ink-muted">{label}</p>
+      <p className="text-caption text-ink-muted">{label}</p>
       <p
         className={`tnum ${valueGap} text-[clamp(30px,8.5vw,34px)] leading-[1.12] tracking-[-0.02em] ${valueClass}`}
       >
         {value}
       </p>
       {caption ? (
-        <p className="mt-1 text-[13px] leading-[18px] text-ink-muted">{caption}</p>
+        <p className="mt-1 text-caption leading-[18px] text-ink-muted">{caption}</p>
       ) : null}
     </div>
   )
@@ -162,7 +181,7 @@ export function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active === undefined ? undefined : active}
-      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors duration-150 ease-out ${
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-caption transition-colors duration-150 ease-out ${
         pressed
           ? 'border-ink bg-ink font-medium text-ink-inverse'
           : 'border-line bg-surface text-ink-muted active:bg-surface-2'
@@ -191,7 +210,7 @@ export function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex min-h-12 w-full items-center justify-center gap-1.5 rounded-[var(--r-md)] bg-accent px-4 text-[16px] font-medium text-accent-ink transition-transform duration-100 ease-out active:scale-[.98] transition-[transform,background-color] duration-100 active:scale-[.985] disabled:bg-surface-2 disabled:text-ink-faint ${className}`}
+      className={`flex min-h-12 w-full items-center justify-center gap-1.5 rounded-md bg-accent px-4 text-body font-medium text-accent-ink transition-transform duration-100 ease-out active:scale-[.98] transition-[transform,background-color] duration-100 active:scale-[.985] disabled:bg-surface-2 disabled:text-ink-faint ${className}`}
     >
       {children}
     </button>
@@ -214,7 +233,7 @@ export function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--r-sm)] border border-line-strong px-3 text-[14px] font-medium text-ink transition-colors active:bg-surface-2 disabled:text-ink-faint ${className}`}
+      className={`flex min-h-11 items-center justify-center gap-1.5 rounded-sm border border-line-strong px-3 text-small font-medium text-ink transition-colors active:bg-surface-2 disabled:text-ink-faint ${className}`}
     >
       {children}
     </button>
@@ -240,7 +259,7 @@ export function AmountField({
   return (
     <div
       className={`mt-1 flex min-h-16 items-center gap-2 border-b-2 pb-2 ${
-        invalid ? 'border-danger' : 'border-line focus-within:border-accent'
+        invalid ? 'border-danger' : 'border-line-input focus-within:border-accent'
       }`}
     >
       <label htmlFor="money-amount" className="sr-only">
@@ -257,9 +276,9 @@ export function AmountField({
         placeholder="0"
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className="tnum min-w-0 flex-1 bg-transparent text-[34px] leading-[38px] tracking-[-0.02em] outline-none placeholder:text-ink-faint"
+        className="tnum min-w-0 flex-1 bg-transparent text-display-lg leading-[38px] tracking-[-0.02em] outline-none placeholder:text-ink-faint"
       />
-      <span className="tnum shrink-0 text-[22px] text-ink-muted">{currencySymbol()}</span>
+      <span className="tnum shrink-0 text-num-lg text-ink-muted">{currencySymbol()}</span>
     </div>
   )
 }
@@ -269,7 +288,7 @@ export function ErrorText({ id, children }: { id?: string; children: ReactNode }
     <p
       id={id}
       role="alert"
-      className="mt-2 flex items-start gap-1.5 text-[13px] leading-[18px] text-danger"
+      className="mt-2 flex items-start gap-1.5 text-caption leading-[18px] text-danger"
     >
       <svg
         width="16"
@@ -307,14 +326,14 @@ export function EmptyState({
 
   return (
     <motion.div
-      className="mt-4 rounded-[var(--r-lg)] bg-surface px-5 py-7 text-center"
+      className="mt-4 rounded-lg bg-surface px-5 py-7 text-center"
       initial={reduced ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reduced ? { duration: 0 } : { duration: 0.36, ease: EASE_ENTER }}
     >
       <ReceiptMotif />
-      <h2 className="mt-3 text-[17px] font-semibold">{title}</h2>
-      <p className="mx-auto mt-1.5 max-w-[32ch] text-[14px] leading-[1.5] text-ink-muted">{text}</p>
+      <h2 className="mt-3 text-title font-semibold">{title}</h2>
+      <p className="mx-auto mt-1.5 max-w-[32ch] text-small leading-[1.5] text-ink-muted">{text}</p>
       <div className="mt-5">
         <PrimaryButton onClick={onAction}>{actionLabel}</PrimaryButton>
       </div>

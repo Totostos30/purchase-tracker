@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 import type { Category, Entry, ReceiptItem } from '@/db/types'
 import {
   buildStats,
+  comparisonPhrase,
+  customPeriodRange,
   deltaPhrase,
   makeDelta,
   percentShares,
   periodLabel,
   periodRange,
   spendBuckets,
+  statsRange,
   topProducts,
 } from '@/features/stats/aggregate'
 
@@ -215,5 +218,50 @@ describe('топы', () => {
     expect(rows?.[1]).toEqual({ count: 1, name: 'Хлеб' })
     expect(rows?.some((r) => r.name === 'Сыр')).toBe(false)
     expect(topProducts([], periodEntries)).toBeNull()
+  })
+})
+
+describe('свой диапазон дат', () => {
+  it('прошлый отрезок — такой же длины сразу перед началом', () => {
+    const range = customPeriodRange({ start: '2026-12-08', end: '2026-12-10' })
+    expect(range.start).toBe('2026-12-08')
+    expect(range.end).toBe('2026-12-10')
+    expect(range.prevEnd).toBe('2026-12-07')
+    expect(range.prevStart).toBe('2026-12-05')
+  })
+
+  it('подпись диапазона и фраза сравнения', () => {
+    expect(periodLabel('custom', customPeriodRange({ start: '2026-12-08', end: '2026-12-10' }))).toBe(
+      '8–10 декабря 2026',
+    )
+    expect(
+      periodLabel('custom', customPeriodRange({ start: '2026-11-28', end: '2026-12-02' })),
+    ).toBe('28 ноября – 2 декабря 2026')
+    expect(comparisonPhrase('custom')).toBe('в предыдущем диапазоне')
+  })
+
+  it('без сохранённого диапазона падает на месяц, а не на 1970 год', () => {
+    expect(statsRange('custom', TODAY)).toEqual(periodRange('month', TODAY))
+  })
+
+  it('buildStats считает свой диапазон по дням и сравнивает с прошлым отрезком', () => {
+    const stats = buildStats({
+      period: 'custom',
+      customRange: { start: '2026-12-04', end: '2026-12-06' },
+      today: TODAY,
+      entries: [
+        entry({ kind: 'expense', amountCents: 1000, date: '2026-12-04' }),
+        entry({ kind: 'expense', amountCents: 2000, date: '2026-12-06' }),
+        entry({ kind: 'expense', amountCents: 700, date: '2026-12-02' }),
+      ],
+      categories,
+      receiptItems: [],
+    })
+
+    expect(stats.expenseCents).toBe(3000)
+    expect(stats.periodLabel).toBe('4–6 декабря 2026')
+    expect(stats.bucketUnit).toBe('day')
+    expect(stats.buckets).toHaveLength(3)
+    expect(stats.expenseDelta.prevCents).toBe(700)
   })
 })

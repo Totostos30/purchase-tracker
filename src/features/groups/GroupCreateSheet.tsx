@@ -105,9 +105,9 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
 
   return (
     <Sheet open={open} onClose={onClose} title="Новая группа">
-      <div className="flex items-center gap-3 rounded-[var(--r-md)] bg-surface-2 px-4 py-3">
+      <div className="flex items-center gap-3 rounded-md bg-surface-2 px-4 py-3">
         <motion.span
-          className="grid size-11 place-items-center rounded-[12px]"
+          className="grid size-11 place-items-center rounded-sm"
           style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
           animate={reduced ? undefined : { scale: [1, 1.1, 1] }}
           transition={{ duration: 0.26 }}
@@ -116,16 +116,16 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
           <Icon name={icon} size={22} />
         </motion.span>
         <div className="min-w-0">
-          <p className="truncate text-[14px] text-ink-muted">
+          <p className="truncate text-small text-ink-muted">
             {countLabel(entries.length, 'покупка', 'покупки', 'покупок')} на сумму
           </p>
-          <p className="tnum text-[18px]">{formatMoney(total)}</p>
+          <p className="tnum text-title">{formatMoney(total)}</p>
         </div>
       </div>
 
       {groups.length > 0 && (
         <div className="mt-4">
-          <span className="text-[13px] text-ink-muted">Добавить в существующую</span>
+          <span className="text-caption text-ink-muted">Добавить в существующую</span>
           <div className="no-scrollbar mt-1.5 flex gap-1.5 overflow-x-auto pb-1">
             {groups.map((group) => (
               <button
@@ -133,32 +133,32 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
                 type="button"
                 disabled={saving}
                 onClick={() => void addToExisting(group.id, group.title)}
-                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] text-ink disabled:opacity-50"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-caption text-ink disabled:opacity-50"
               >
                 <Icon name={(group.icon ?? 'receipt') as IconName} size={14} />
                 <span className="max-w-[150px] truncate">{group.title}</span>
               </button>
             ))}
           </div>
-          <p className="mt-1 text-[12.5px] leading-[1.4] text-ink-faint">
+          <p className="mt-1 text-micro leading-[1.4] text-ink-faint">
             Или создайте новую группу ниже.
           </p>
         </div>
       )}
 
       <label className="mt-4 block">
-        <span className="text-[13px] text-ink-muted">Название</span>
+        <span className="text-caption text-ink-muted">Название</span>
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value.slice(0, 40))}
           placeholder={suggestion}
           enterKeyHint="done"
-          className="mt-1.5 w-full rounded-[var(--r-sm)] border border-line bg-base px-3.5 py-3 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
+          className="mt-1.5 w-full rounded-sm border border-line-input bg-base px-3.5 py-3 text-body outline-none placeholder:text-ink-faint focus:border-accent"
         />
       </label>
 
       <div className="mt-4">
-        <span className="text-[13px] text-ink-muted">Значок</span>
+        <span className="text-caption text-ink-muted">Значок</span>
         <div className="mt-1.5 grid grid-cols-6 gap-1.5">
           {GROUP_ICONS.map((choice) => (
             <button
@@ -167,7 +167,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
               onClick={() => setIcon(choice)}
               aria-label={`Значок ${choice}`}
               aria-pressed={icon === choice}
-              className={`grid aspect-square place-items-center rounded-[10px] ${
+              className={`grid aspect-square place-items-center rounded-sm ${
                 icon === choice ? 'bg-accent/15 text-accent ring-1 ring-accent' : 'bg-surface-2 text-ink'
               }`}
             >
@@ -178,7 +178,7 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
       </div>
 
       <div className="mt-4">
-        <span className="text-[13px] text-ink-muted">Цвет</span>
+        <span className="text-caption text-ink-muted">Цвет</span>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {CATEGORY_COLORS.slice(0, 8).map((c) => (
             <button
@@ -205,11 +205,11 @@ export function GroupCreateSheet({ open, onClose, entries }: GroupCreateSheetPro
           type="button"
           onClick={save}
           disabled={saving || entries.length === 0}
-          className="w-full rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink disabled:opacity-40"
+          className="w-full rounded-md bg-accent px-4 py-3.5 text-body font-medium text-accent-ink disabled:opacity-40"
         >
           Создать группу
         </button>
-        <p className="mt-2 text-center text-[13px] text-ink-faint">
+        <p className="mt-2 text-center text-caption text-ink-faint">
           Дату можно изменить в любой момент — покупки останутся в истории.
         </p>
       </div>

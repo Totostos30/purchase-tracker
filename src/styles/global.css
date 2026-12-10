@@ -6,11 +6,11 @@
 /* Пробрасываем CSS-переменные в утилиты Tailwind v4:
    bg-base, bg-surface, text-ink, border-line, font-num и т.д. */
 @theme inline {
-  --color-base: var(--c-base);
-  --color-surface: var(--c-surface);
+  --color-base: var(--c-base);  --color-surface: var(--c-surface);
   --color-surface-2: var(--c-surface-2);
   --color-line: var(--c-line);
   --color-line-strong: var(--c-line-strong);
+  --color-line-input: var(--c-line-input);
   --color-ink: var(--c-ink);
   --color-ink-muted: var(--c-ink-muted);
   --color-ink-faint: var(--c-ink-faint);
@@ -34,6 +34,34 @@
 
   --font-sans: var(--font-sans);
   --font-num: var(--font-num);
+}
+
+/*
+ * Шкала типографики в rem: размеры реагируют на системный масштаб шрифта
+ * (WCAG 1.4.4, Android font scale), а не только на зум браузера.
+ * Значения совпадают с прежними px при корневых 16px.
+ */
+@theme {
+  --text-tab: 0.75rem; /* 12 — подписи таббара */
+  --text-tab--line-height: 1;
+  --text-micro: 0.78125rem; /* 12.5 */
+  --text-micro--line-height: 1.5;
+  --text-caption: 0.8125rem; /* 13 */
+  --text-caption--line-height: 1.5;
+  --text-small: 0.875rem; /* 14 */
+  --text-small--line-height: 1.5;
+  --text-body: 1rem; /* 16 */
+  --text-body--line-height: 1.5;
+  --text-title: 1.0625rem; /* 17 */
+  --text-title--line-height: 1.5;
+  --text-num-lg: 1.375rem; /* 22 */
+  --text-num-lg--line-height: 1.5;
+  --text-title-xl: 1.5rem; /* 24 */
+  --text-title-xl--line-height: 1.5;
+  --text-display: 1.875rem; /* 30 */
+  --text-display--line-height: 1.5;
+  --text-display-lg: 2.125rem; /* 34 */
+  --text-display-lg--line-height: 1.5;
 }
 
 @layer base {
@@ -144,6 +172,11 @@
 @media (prefers-reduced-motion: reduce) {
   .pt-fade-in,
   .pt-flash {
+    animation: none;
+  }
+
+  /* Скелетоны не «дышат»: мигание — это тоже движение */
+  .animate-pulse {
     animation: none;
   }
 }

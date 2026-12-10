@@ -53,16 +53,16 @@ export function BarsChart({ title, buckets }: BarsChartProps) {
   return (
     <section className="mt-7" aria-labelledby="stats-bars">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="stats-bars" className="text-[13px] font-medium text-ink-muted">
+        <h2 id="stats-bars" className="text-caption font-medium text-ink-muted">
           {title}
         </h2>
         {active ? (
-          <p aria-live="polite" className="text-[13px] leading-none">
+          <p aria-live="polite" className="text-caption leading-none">
             <span className="text-ink-muted">{active.label} · </span>
             <span className="tnum text-ink">{money(active.spentCents)}</span>
           </p>
         ) : (
-          <p className="text-[13px] leading-none text-ink-muted">Нет трат</p>
+          <p className="text-caption leading-none text-ink-muted">Нет трат</p>
         )}
       </div>
 
@@ -110,7 +110,7 @@ export function BarsChart({ title, buckets }: BarsChartProps) {
         })}
       </svg>
 
-      <div className="mt-1 flex justify-between text-[13px] text-ink-muted">
+      <div className="mt-1 flex justify-between text-caption text-ink-muted">
         <span>{buckets[0]?.edge ?? ''}</span>
         <span>{buckets[count - 1]?.edge ?? ''}</span>
       </div>

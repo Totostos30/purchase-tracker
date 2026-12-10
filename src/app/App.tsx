@@ -33,7 +33,7 @@ function PageSkeleton() {
       {[64, 96, 64, 64].map((h, i) => (
         <div
           key={i}
-          className="animate-pulse rounded-[var(--r-sm)] bg-surface-2"
+          className="animate-pulse rounded-sm bg-surface-2"
           style={{ height: h, animationDelay: `${i * 80}ms` }}
         />
       ))}
@@ -81,16 +81,24 @@ export default function App() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[520px] flex-col">
+      {/* Клавиатурный обход: сразу перейти к содержимому, не табая по навигации.
+          Спрятан над экраном, но остаётся фокусируемым (в отличие от display:none). */}
+      <a
+        href="#main"
+        className="fixed left-4 top-0 z-[var(--z-toast)] flex min-h-11 -translate-y-24 items-center rounded-full bg-surface px-4 text-small font-medium text-ink shadow-[var(--shadow-fab)] focus:translate-y-4"
+      >
+        К содержимому
+      </a>
       <header
         className="px-5 pb-3"
         style={{ paddingTop: 'calc(var(--safe-top) + 16px)' }}
       >
         {isTopLevel ? (
           <>
-            <p className="text-[13px] font-medium tracking-[0.03em] text-ink-muted">
+            <p className="text-caption font-medium tracking-[0.03em] text-ink-muted">
               {new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
             </p>
-            <h1 className="mt-0.5 text-[16px] font-medium text-ink-muted">{title}</h1>
+            <h1 className="mt-0.5 text-body font-medium text-ink-muted">{title}</h1>
           </>
         ) : (
           <div className="flex items-center gap-2">
@@ -102,7 +110,7 @@ export default function App() {
             >
               <Icon name="chevron-right" size={20} className="rotate-180" />
             </button>
-            <h1 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h1>
+            <h1 className="text-title font-semibold tracking-[-0.01em]">{title}</h1>
           </div>
         )}
       </header>

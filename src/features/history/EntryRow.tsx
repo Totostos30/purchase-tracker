@@ -109,23 +109,23 @@ export function EntryRow({ entry, category, onPress, flash = false, action }: En
           </span>
         )}
 
-        <span className="tnum pt-[3px] text-[13px] text-ink-faint">{timeOf(entry.createdAt)}</span>
+        <span className="tnum pt-[3px] text-caption text-ink-faint">{timeOf(entry.createdAt)}</span>
 
         <span className="min-w-0">
           <span className="flex items-baseline gap-1.5">
-            <span className="truncate text-[16px] leading-snug text-ink">{title}</span>
+            <span className="truncate text-body leading-snug text-ink">{title}</span>
           </span>
           {subtitle && (
-            <span className="mt-0.5 block truncate text-[13px] leading-snug text-ink-muted">
+            <span className="mt-0.5 line-clamp-2 block text-caption leading-snug text-ink-muted">
               {subtitle}
             </span>
           )}
         </span>
 
-        <span className={`tnum whitespace-nowrap pt-[1px] text-[16px] ${extra?.className ?? 'text-ink'}`}>
+        <span className={`tnum whitespace-nowrap pt-[1px] text-body ${extra?.className ?? 'text-ink'}`}>
           {extra?.sign ?? '−'}
           {formatAmount(entry.amountCents)}
-          <span className="ml-0.5 text-[13px] text-ink-faint">{currencySymbol()}</span>
+          <span className="ml-0.5 text-caption text-ink-faint">{currencySymbol()}</span>
         </span>
       </button>
       {action && (

@@ -1,9 +1,12 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { PERIOD_OPTIONS, type PeriodId } from '@/features/stats/aggregate'
+import { PERIOD_OPTIONS, type PeriodId, type RangeId } from '@/features/stats/aggregate'
+import { Icon } from '@/ui/Icon'
 
 interface PeriodSwitchProps {
-  value: PeriodId
+  value: RangeId
   onChange: (period: PeriodId) => void
+  /** Открыть шит «свой диапазон» — четвёртая кнопка-календарь (только на статистике) */
+  onCustom?: () => void
   /**
    * Экран, на котором стоит переключатель. Без своего layoutId «бегунок»
    * перелетает между экранами, где тоже показан период: «Деньги» живёт ниже
@@ -13,28 +16,29 @@ interface PeriodSwitchProps {
 }
 
 /**
- * Сегмент-контрол периода: один «бегунок» на три положения, переезжает через layoutId.
- * Высота кнопки 44px — палец попадает без прицеливания.
+ * Сегмент-контрол периода: три готовых отрезка и календарь для своего диапазона.
+ * Это фильтр, а не вкладки: вместо role="tab" — кнопки с aria-pressed.
+ * Высота 44px — палец попадает без прицеливания.
  */
-export function PeriodSwitch({ value, onChange, scope }: PeriodSwitchProps) {
+export function PeriodSwitch({ value, onChange, onCustom, scope }: PeriodSwitchProps) {
   const reduced = useReducedMotion()
+  const custom = value === 'custom'
 
   return (
     <div
-      role="tablist"
-      aria-label="Период статистики"
+      role="group"
+      aria-label="Период"
       className="flex items-center gap-0.5 rounded-full bg-surface-2 p-0.5"
     >
       {PERIOD_OPTIONS.map((option) => {
-        const active = option.id === value
+        const active = !custom && option.id === value
         return (
           <button
             key={option.id}
             type="button"
-            role="tab"
-            aria-selected={active}
+            aria-pressed={active}
             onClick={() => onChange(option.id)}
-            className={`relative flex h-11 flex-1 items-center justify-center rounded-full text-[13px] font-medium transition-colors duration-[var(--dur-out)] ${
+            className={`relative flex h-11 flex-1 items-center justify-center rounded-full text-caption font-medium transition-colors duration-[var(--dur-out)] ${
               active ? 'text-ink' : 'text-ink-muted'
             }`}
           >
@@ -51,6 +55,25 @@ export function PeriodSwitch({ value, onChange, scope }: PeriodSwitchProps) {
           </button>
         )
       })}
+
+      <button
+        type="button"
+        onClick={onCustom}
+        aria-label="Свой диапазон"
+        aria-pressed={custom}
+        title="Свой диапазон"
+        className={`relative grid size-11 shrink-0 place-items-center rounded-full transition-colors duration-[var(--dur-out)] ${
+          custom ? 'bg-surface text-ink' : 'text-ink-muted'
+        } ${onCustom ? '' : 'hidden'}`}
+      >
+        <Icon name="calendar" size={18} />
+        {custom && (
+          <span
+            className="absolute inset-0 rounded-full border border-line"
+            aria-hidden
+          />
+        )}
+      </button>
     </div>
   )
 }

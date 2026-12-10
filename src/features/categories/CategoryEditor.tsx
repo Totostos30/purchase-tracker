@@ -66,9 +66,9 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
     <Sheet open={open} onClose={onClose} title={isNew ? 'Новая категория' : 'Категория'}>
       <div className="pb-2">
         {/* Превью: как категория будет выглядеть в списке */}
-        <div className="flex items-center gap-3 rounded-[var(--r-md)] bg-surface-2 px-4 py-3">
+        <div className="flex items-center gap-3 rounded-md bg-surface-2 px-4 py-3">
           <motion.span
-            className="grid size-11 shrink-0 place-items-center rounded-[12px]"
+            className="grid size-11 shrink-0 place-items-center rounded-sm"
             style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
             animate={reduced ? undefined : { scale: [1, 1.12, 1] }}
             transition={{ duration: 0.28 }}
@@ -77,8 +77,8 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
             <Icon name={icon} size={22} />
           </motion.span>
           <div className="min-w-0">
-            <p className="truncate text-[16px] font-medium">{name.trim() || 'Без названия'}</p>
-            <p className="text-[13px] text-ink-faint">
+            <p className="truncate text-body font-medium">{name.trim() || 'Без названия'}</p>
+            <p className="text-caption text-ink-faint">
               {kind === 'expense' ? 'Расход' : 'Доход'}
               {!isNew && category.system ? ' · встроенная' : ''}
             </p>
@@ -86,27 +86,27 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         </div>
 
         <label className="mt-4 block">
-          <span className="text-[13px] font-medium text-ink-muted">Название</span>
+          <span className="text-caption font-medium text-ink-muted">Название</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, NAME_LIMIT))}
             maxLength={NAME_LIMIT}
             placeholder="Например, Продукты"
             enterKeyHint="done"
-            className="mt-1.5 w-full rounded-[var(--r-sm)] border border-line bg-surface px-3.5 py-3 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
+            className="mt-1.5 w-full rounded-sm border border-line-input bg-surface px-3.5 py-3 text-body outline-none placeholder:text-ink-faint focus:border-accent"
           />
         </label>
 
         {isNew && (
           <div className="mt-4">
-            <span className="text-[13px] font-medium text-ink-muted">Тип</span>
-            <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-[var(--r-sm)] bg-surface-2 p-1">
+            <span className="text-caption font-medium text-ink-muted">Тип</span>
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-sm bg-surface-2 p-1">
               {(['expense', 'income'] as const).map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setKind(k)}
-                  className="relative rounded-[calc(var(--r-sm)-2px)] px-3 py-2 text-[14px]"
+                  className="relative rounded-[calc(var(--r-sm)-2px)] px-3 py-2 text-small"
                 >
                   {kind === k && (
                     <motion.span
@@ -125,7 +125,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         )}
 
         <div className="mt-4">
-          <span className="text-[13px] font-medium text-ink-muted">Иконка</span>
+          <span className="text-caption font-medium text-ink-muted">Иконка</span>
           <div className="mt-1.5 grid grid-cols-7 gap-1">
             {CATEGORY_ICON_CHOICES.map((choice) => (
               <button
@@ -134,7 +134,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
                 onClick={() => setIcon(choice)}
                 aria-label={`Иконка ${choice}`}
                 aria-pressed={icon === choice}
-                className={`grid aspect-square place-items-center rounded-[10px] transition-colors ${
+                className={`grid aspect-square place-items-center rounded-sm transition-colors ${
                   icon === choice ? 'bg-accent/15 text-accent ring-1 ring-accent' : 'bg-surface-2 text-ink'
                 }`}
               >
@@ -145,7 +145,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
         </div>
 
         <div className="mt-4">
-          <span className="text-[13px] font-medium text-ink-muted">Цвет</span>
+          <span className="text-caption font-medium text-ink-muted">Цвет</span>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {CATEGORY_COLORS.map((c) => (
               <button
@@ -168,7 +168,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
             type="button"
             onClick={save}
             disabled={!valid || saving}
-            className="flex-1 rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink disabled:opacity-40"
+            className="flex-1 rounded-md bg-accent px-4 py-3.5 text-body font-medium text-accent-ink disabled:opacity-40"
           >
             {isNew ? 'Добавить' : 'Сохранить'}
           </button>
@@ -178,7 +178,7 @@ export function CategoryEditor({ open, onClose, category, defaultKind, onSaved }
           <button
             type="button"
             onClick={archive}
-            className="mt-2 w-full rounded-[var(--r-md)] px-4 py-3 text-[14px] text-danger active:bg-surface-2"
+            className="mt-2 w-full rounded-md px-4 py-3 text-small text-danger active:bg-surface-2"
           >
             Убрать в архив
           </button>

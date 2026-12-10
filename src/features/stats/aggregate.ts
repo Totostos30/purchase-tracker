@@ -8,6 +8,7 @@ import type { Category, Entry, Group, ReceiptItem } from '@/db/types'
 import {
   addDays,
   addMonths,
+  daysBetween,
   endOfMonth,
   fromISODate,
   startOfMonth,
@@ -22,6 +23,17 @@ import { formatMoney } from '@/lib/money'
 export const MIN_PURCHASES = 3
 
 export type PeriodId = 'week' | 'month' | 'year'
+
+/** Период статистики: готовые отрезки или свой диапазон дат */
+export type RangeId = PeriodId | 'custom'
+
+export interface CustomRange {
+  start: ISODate
+  end: ISODate
+}
+
+/** Свой диапазон ограничен: длинный ряд столбиков на телефоне нечитаем */
+export const CUSTOM_MAX_DAYS = 92
 
 export interface PeriodOption {
   id: PeriodId
@@ -133,8 +145,29 @@ export function periodRange(period: PeriodId, today: ISODate = todayISO()): Peri
   }
 }
 
+/**
+ * Свой диапазон: прошлый отрезок — такой же длины сразу перед началом.
+ * Используется для сравнения «как было раньше».
+ */
+export function customPeriodRange(custom: CustomRange): PeriodRange {
+  const days = Math.max(1, daysBetween(custom.start, custom.end) + 1)
+  const prevEnd = addDays(custom.start, -1)
+  return {
+    start: custom.start,
+    end: custom.end,
+    prevStart: addDays(prevEnd, -(days - 1)),
+    prevEnd,
+  }
+}
+
+/** Границы для любого режима: готовый период или свой диапазон */
+export function statsRange(range: RangeId, today: ISODate, customRange?: CustomRange): PeriodRange {
+  if (range === 'custom' && customRange) return customPeriodRange(customRange)
+  return periodRange(range === 'custom' ? 'month' : range, today)
+}
+
 /** «1–30 ноября» под переключателем периода */
-export function periodLabel(period: PeriodId, range: PeriodRange): string {
+export function periodLabel(period: RangeId, range: PeriodRange): string {
   if (period === 'year') return `${range.start.slice(0, 4)} год`
 
   const from = dayOfMonth(range.start)
@@ -142,14 +175,21 @@ export function periodLabel(period: PeriodId, range: PeriodRange): string {
   const fromMonth = monthName(range.start, 'gen')
   const toMonth = monthName(range.end, 'gen')
 
+  if (period === 'custom') {
+    const year = range.end.slice(0, 4)
+    if (range.start.slice(0, 7) === range.end.slice(0, 7)) return `${from}–${to} ${fromMonth} ${year}`
+    return `${from} ${fromMonth} – ${to} ${toMonth} ${year}`
+  }
+
   if (range.start.slice(0, 7) === range.end.slice(0, 7)) return `${from}–${to} ${fromMonth}`
   return `${from} ${fromMonth} – ${to} ${toMonth}`
 }
 
 /** «в прошлом месяце» / «на прошлой неделе» / «в прошлом году» */
-export function comparisonPhrase(period: PeriodId): string {
+export function comparisonPhrase(period: RangeId): string {
   if (period === 'week') return 'на прошлой неделе'
   if (period === 'month') return 'в прошлом месяце'
+  if (period === 'custom') return 'в предыдущем диапазоне'
   return 'в прошлом году'
 }
 
@@ -190,7 +230,7 @@ export interface Bucket {
  * Дни без покупок остаются в наборе нулями: важна форма ряда, а не только данные.
  */
 export function spendBuckets(
-  period: PeriodId,
+  period: RangeId,
   range: PeriodRange,
   entries: readonly Entry[],
 ): Bucket[] {
@@ -362,7 +402,7 @@ export interface Insight {
 }
 
 export interface InsightInput {
-  period: PeriodId
+  period: RangeId
   slices: readonly CategorySlice[]
   /** суммы прошлого периода по id категорий */
   prevCategoryTotals: ReadonlyMap<string, number>
@@ -436,7 +476,9 @@ function countDays(
 }
 
 export interface StatsInput {
-  period: PeriodId
+  period: RangeId
+  /** свой диапазон: используется, когда period === 'custom' */
+  customRange?: CustomRange
   today: ISODate
   entries: readonly Entry[]
   categories: readonly Category[]
@@ -505,8 +547,8 @@ function pickPriciest(
   return best
 }
 export function buildStats(input: StatsInput): Stats {
-  const { period, today, categories, receiptItems } = input
-  const range = periodRange(period, today)
+  const { period, today, categories, receiptItems, customRange } = input
+  const range = statsRange(period, today, customRange)
 
   const current: Entry[] = []
   const previous: Entry[] = []

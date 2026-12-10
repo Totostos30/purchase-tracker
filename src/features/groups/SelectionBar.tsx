@@ -42,18 +42,18 @@ export function SelectionBar() {
                 aria-label="Выйти из режима выбора"
                 className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted active:bg-surface-2"
               >
-                <Icon name="close" size={18} />
+                <Icon name="close" size={20} />
               </button>
 
-              <p className="min-w-0 flex-1 text-[13px] leading-tight text-ink-muted">
+              <p className="min-w-0 flex-1 text-caption leading-tight text-ink-muted">
                 Выбрано {items.length}
-                <span className="ml-1.5 tnum text-[14px] text-ink">{formatMoney(total)}</span>
+                <span className="ml-1.5 tnum text-small text-ink">{formatMoney(total)}</span>
               </p>
 
               <button
                 type="button"
                 onClick={() => setSheetOpen(true)}
-                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-[14px] font-medium text-accent-ink active:opacity-85"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-small font-medium text-accent-ink active:opacity-85"
               >
                 В группу
               </button>

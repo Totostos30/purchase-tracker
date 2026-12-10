@@ -112,13 +112,13 @@ export function RegularSheet({ open, onClose, regular, categories }: RegularShee
 
         <div className="mt-3">
           <span className={LABEL_CLASS}>Как часто</span>
-          <div className="mt-1.5 flex gap-1 rounded-[var(--r-pill)] bg-surface-2 p-1">
+          <div className="mt-1.5 flex gap-1 rounded-full bg-surface-2 p-1">
             {(['month', 'week'] as const).map((period) => (
               <button
                 key={period}
                 type="button"
                 onClick={() => setDraft({ ...draft, period })}
-                className={`min-h-11 flex-1 rounded-[var(--r-pill)] text-[14px] ${
+                className={`min-h-11 flex-1 rounded-full text-small ${
                   draft.period === period ? 'bg-surface font-medium text-ink' : 'text-ink-muted'
                 }`}
               >
@@ -149,7 +149,7 @@ export function RegularSheet({ open, onClose, regular, categories }: RegularShee
                   key={label}
                   type="button"
                   onClick={() => setDraft({ ...draft, weekday: index })}
-                  className={`min-h-11 min-w-11 rounded-full px-3 text-[14px] ${
+                  className={`min-h-11 min-w-11 rounded-full px-3 text-small ${
                     draft.weekday === index ? 'bg-ink text-ink-inverse' : 'bg-surface-2 text-ink-muted'
                   }`}
                 >
@@ -166,7 +166,7 @@ export function RegularSheet({ open, onClose, regular, categories }: RegularShee
             <button
               type="button"
               onClick={() => setDraft({ ...draft, categoryId: undefined })}
-              className={`min-h-11 shrink-0 rounded-full border px-3.5 text-[13px] ${
+              className={`min-h-11 shrink-0 rounded-full border px-3.5 text-caption ${
                 !draft.categoryId ? 'border-ink bg-ink text-ink-inverse' : 'border-line bg-surface text-ink-muted'
               }`}
             >
@@ -177,7 +177,7 @@ export function RegularSheet({ open, onClose, regular, categories }: RegularShee
                 key={category.id}
                 type="button"
                 onClick={() => setDraft({ ...draft, categoryId: category.id })}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] ${
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-caption ${
                   draft.categoryId === category.id
                     ? 'border-ink bg-ink text-ink-inverse'
                     : 'border-line bg-surface text-ink-muted'
@@ -191,7 +191,7 @@ export function RegularSheet({ open, onClose, regular, categories }: RegularShee
         </div>
 
         {error && (
-          <p className="mt-3 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-danger pt-fade-in">
+          <p className="mt-3 rounded-sm bg-surface-2 px-3 py-2 text-caption leading-[1.45] text-danger pt-fade-in">
             {error}
           </p>
         )}
@@ -221,11 +221,11 @@ export function RegularsTab({ categories }: RegularsTabProps) {
   return (
     <div className="pt-2">
       <div className="mt-2">
-        <p className="text-[13px] text-ink-muted">Регулярные в месяц</p>
+        <p className="text-caption text-ink-muted">Регулярные в месяц</p>
         <p className="tnum mt-2 text-[clamp(30px,8.5vw,34px)] leading-[1.12] tracking-[-0.02em] text-ink">
           {formatAmount(monthly + weekly * 4)} {currencySymbol()}
         </p>
-        <p className="mt-1 text-[13px] leading-[18px] text-ink-muted">
+        <p className="mt-1 text-caption leading-[18px] text-ink-muted">
           {active.length
             ? `${active.length} ${plural(active.length, 'платёж', 'платежа', 'платежей')} · ${formatAmount(monthly)} ${currencySymbol()} в месяц`
             : 'Добавьте первый — и он появится в истории в день списания'}
@@ -240,17 +240,17 @@ export function RegularsTab({ categories }: RegularsTabProps) {
             setSheetOpen(true)
           }}
         >
-          <Icon name="plus" size={18} />
+          <Icon name="plus" size={20} />
           Добавить регулярный
         </PrimaryButton>
       </div>
 
       {regulars.length === 0 ? (
-        <p className="mt-6 rounded-[var(--r-md)] bg-surface px-4 py-6 text-center text-[14px] leading-[1.5] text-ink-muted">
+        <p className="mt-6 rounded-md bg-surface px-4 py-6 text-center text-small leading-[1.5] text-ink-muted">
           Пока нет регулярных расходов. Добавьте подписку — приложение само запишет её в день списания.
         </p>
       ) : (
-        <ul className="mt-4 overflow-hidden rounded-[var(--r-md)] bg-surface">
+        <ul className="mt-4 overflow-hidden rounded-md bg-surface">
           {regulars.map((regular) => (
             <li key={regular.id} className="border-b border-line/60 last:border-0">
               <div className="flex items-center gap-3 px-3.5 py-3">
@@ -262,10 +262,10 @@ export function RegularsTab({ categories }: RegularsTabProps) {
                   }}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <span className={`block truncate text-[16px] ${regular.active ? 'text-ink' : 'text-ink-faint'}`}>
+                  <span className={`block truncate text-body ${regular.active ? 'text-ink' : 'text-ink-faint'}`}>
                     {regular.title}
                   </span>
-                  <span className="mt-0.5 block text-[13px] text-ink-muted">
+                  <span className="mt-0.5 block text-caption text-ink-muted">
                     {describeSchedule(regular)} · {formatAmount(regular.amountCents)} {currencySymbol()}
                   </span>
                 </button>
@@ -298,7 +298,7 @@ export function RegularsTab({ categories }: RegularsTabProps) {
             setSheetOpen(false)
             toast.show('Регулярный расход удалён')
           }}
-          className="mt-3 min-h-11 w-full rounded-full text-[14px] text-danger"
+          className="mt-3 min-h-11 w-full rounded-full text-small text-danger"
         >
           Удалить «{editing.title}»
         </button>

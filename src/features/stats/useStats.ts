@@ -19,7 +19,7 @@ export function useStats(input: StatsInput | null, loading: boolean): Stats | nu
   const [asyncStats, setAsyncStats] = useState<{ key: string; stats: Stats } | null>(null)
 
   const key = input
-    ? `${input.period}|${input.today}|${input.entries.length}|${input.receiptItems.length}|${input.categories.length}`
+    ? `${input.period}|${input.customRange?.start ?? ''}|${input.customRange?.end ?? ''}|${input.today}|${input.entries.length}|${input.receiptItems.length}|${input.categories.length}`
     : ''
 
   useEffect(() => {

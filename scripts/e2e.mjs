@@ -82,13 +82,19 @@ const afterDelete = await page.locator('main').innerText()
 check('покупка удалена из ленты', !afterDelete.includes('Тестовая кофейня'))
 
 // 4. Быстрые фильтры
-await page.getByRole('tab', { name: /Продукты/ }).click()
+await page
+  .getByRole('group', { name: 'Фильтр по категориям' })
+  .getByRole('button', { name: 'Продукты', exact: true })
+  .click()
 await page.waitForTimeout(500)
 const filtered = await page.locator('main').innerText()
 check('фильтр по категории работает', !filtered.includes('Шаурма на углу') || filtered.includes('Продукты'))
 
 // 5. Липкие заголовки при прокрутке
-await page.getByRole('tab', { name: 'Все', exact: true }).click()
+await page
+  .getByRole('group', { name: 'Фильтр по категориям' })
+  .getByRole('button', { name: 'Все', exact: true })
+  .click()
 await page.waitForTimeout(400)
 await page.evaluate(() => window.scrollTo(0, 900))
 await page.waitForTimeout(350)

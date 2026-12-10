@@ -37,6 +37,8 @@ export function ReceiptScanSheet() {
   const [hasKey, setHasKey] = useState(() => Boolean(activeProvider()?.apiKey))
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
+  /** Текущий запрос распознавания: кнопка «Остановить» гасит его */
+  const abortRef = useRef<AbortController | null>(null)
   const openRef = useRef(open)
   openRef.current = open
 
@@ -52,6 +54,11 @@ export function ReceiptScanSheet() {
     })
     setHasKey(Boolean(activeProvider()?.apiKey))
     void photoFolderName().then(setFolderName)
+    return () => {
+      // Шит закрыли во время распознавания — останавливаем запрос, чтобы не тратить лимиты
+      abortRef.current?.abort()
+      abortRef.current = null
+    }
   }, [open])
 
   useEffect(() => {
@@ -78,6 +85,10 @@ export function ReceiptScanSheet() {
     setProgress(0.1)
     if (previewUrl) URL.revokeObjectURL(previewUrl)
 
+    const controller = new AbortController()
+    abortRef.current?.abort()
+    abortRef.current = controller
+
     let slowTimer: ReturnType<typeof setTimeout> | undefined
     try {
       // Никаких операций с изображением: показываем и отправляем оригинал
@@ -94,19 +105,36 @@ export function ReceiptScanSheet() {
       slowTimer = setTimeout(() => setSlow(true), 25_000)
 
       setProgress(0.5)
-      const parsed = await recognizeReceiptWithAi(file)
+      const parsed = await recognizeReceiptWithAi(file, controller.signal)
       setProgress(0.9)
 
-      if (!openRef.current) return
+      if (!openRef.current || controller.signal.aborted) return
       setDraft({ photo: file, source: 'ocr', parsed })
     } catch (e) {
       if (!openRef.current) return
+      if (controller.signal.aborted) {
+        // Это не ошибка: пользователь сам остановил распознавание
+        setStage('idle')
+        setProgress(0)
+        return
+      }
       setStage('error')
       setError(describeError(e))
     } finally {
       if (slowTimer) clearTimeout(slowTimer)
+      if (abortRef.current === controller) abortRef.current = null
       setSlow(false)
     }
+  }
+
+  /** Остановить распознавание: запрос прерывается, счётчик запросов не тратится зря */
+  function stopRecognition() {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setStage('idle')
+    setProgress(0)
+    setSlow(false)
+    toast.show('Распознавание остановлено')
   }
 
   function describeError(e: unknown): string {
@@ -140,7 +168,7 @@ export function ReceiptScanSheet() {
       footer={
         <div className="pb-1">
           {busy ? (
-            <div className="flex min-h-[52px] items-center gap-3 rounded-[var(--r-md)] bg-surface-2 px-4">
+            <div className="flex min-h-[52px] items-center gap-3 rounded-md bg-surface-2 px-4">
               <div className="h-1 flex-1 overflow-hidden rounded-full bg-line">
                 <motion.div
                   className="h-full rounded-full bg-accent"
@@ -149,13 +177,20 @@ export function ReceiptScanSheet() {
                   transition={reduced ? { duration: 0 } : { duration: 0.25 }}
                 />
               </div>
-              <span className="tnum text-[13px] text-ink-muted">{Math.round(progress * 100)}%</span>
+              <span className="tnum text-caption text-ink-muted">{Math.round(progress * 100)}%</span>
+              <button
+                type="button"
+                onClick={stopRecognition}
+                className="min-h-11 shrink-0 rounded-full px-2 text-small text-danger active:bg-surface"
+              >
+                Остановить
+              </button>
             </div>
           ) : (
             <button
               type="button"
               onClick={close}
-              className="min-h-[52px] w-full rounded-[var(--r-md)] bg-surface-2 text-[15px] text-ink"
+              className="min-h-[52px] w-full rounded-md bg-surface-2 text-body text-ink"
             >
               Закрыть
             </button>
@@ -165,7 +200,7 @@ export function ReceiptScanSheet() {
     >
       <div className="pb-2">
         {previewUrl && (
-          <div className="mb-3 overflow-hidden rounded-[var(--r-sm)] bg-surface-2">
+          <div className="mb-3 overflow-hidden rounded-sm bg-surface-2">
             <img src={previewUrl} alt="Фото чека" className="max-h-[42vh] w-full object-contain" />
           </div>
         )}
@@ -178,7 +213,7 @@ export function ReceiptScanSheet() {
               initial={reduced ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              className="mb-3 rounded-[var(--r-sm)] bg-danger/10 px-3 py-2.5 text-[13px] leading-[1.45] text-danger"
+              className="mb-3 rounded-sm bg-danger/10 px-3 py-2.5 text-caption leading-[1.45] text-danger"
             >
               {error}
             </motion.div>
@@ -187,7 +222,7 @@ export function ReceiptScanSheet() {
               key="hint"
               initial={reduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="mb-3 text-[13px] leading-[1.45] text-ink-muted"
+              className="mb-3 text-caption leading-[1.45] text-ink-muted"
             >
               {stage === 'read' && 'Читаем фотографию…'}
               {stage === 'ai' &&
@@ -195,7 +230,7 @@ export function ReceiptScanSheet() {
                   ? 'Модель думает дольше обычного — это нормально для больших чеков…'
                   : 'Распознаём чек через ИИ, обычно 10–30 секунд…')}
               {stage === 'idle' &&
-                'Сфотографируйте чек целиком при хорошем свете — позиции и цены подставим сами.'}
+                'Сфотографируйте чек целиком при хорошем свете — позиции и цены подставим сами. Фото уйдёт выбранному провайдеру только на время распознавания.'}
             </motion.p>
           )}
         </AnimatePresence>
@@ -221,8 +256,8 @@ export function ReceiptScanSheet() {
         />
 
         {!hasKey && (
-          <div className="mb-3 rounded-[var(--r-md)] border border-line bg-surface px-3.5 py-3">
-            <p className="text-[13px] leading-[1.45] text-ink-muted">
+          <div className="mb-3 rounded-md border border-line bg-surface px-3.5 py-3">
+            <p className="text-caption leading-[1.45] text-ink-muted">
               Провайдер не подключён. Добавьте его в «Ещё → Распознавание чеков → Другой провайдер»:
               ID, endpoint, ключ и модель.
             </p>
@@ -232,7 +267,7 @@ export function ReceiptScanSheet() {
                 close()
                 navigate('/settings')
               }}
-              className="mt-2 min-h-11 w-full rounded-[var(--r-sm)] bg-surface-2 text-[15px] text-ink"
+              className="mt-2 min-h-11 w-full rounded-sm bg-surface-2 text-body text-ink"
             >
               Открыть настройки
             </button>
@@ -244,7 +279,7 @@ export function ReceiptScanSheet() {
             type="button"
             disabled={busy || !hasKey}
             onClick={() => cameraRef.current?.click()}
-            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
+            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-md bg-accent text-body font-medium text-accent-ink disabled:opacity-40"
           >
             <Icon name="camera" size={20} />
             Открыть камеру
@@ -254,7 +289,7 @@ export function ReceiptScanSheet() {
             type="button"
             disabled={busy || !hasKey}
             onClick={() => galleryRef.current?.click()}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-surface-2 text-[15px] text-ink disabled:opacity-40"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-surface-2 text-body text-ink disabled:opacity-40"
           >
             Выбрать фото из галереи
           </button>
@@ -267,7 +302,7 @@ export function ReceiptScanSheet() {
               type="button"
               disabled={busy}
               onClick={() => (folderPhotos ? setFolderPhotos(null) : void openFolder())}
-              className="min-h-11 text-[13px] text-accent disabled:opacity-40"
+              className="min-h-11 text-caption text-accent disabled:opacity-40"
             >
               {folderPhotos ? 'Скрыть папку' : `Из папки «${folderName}»`}
             </button>
@@ -280,7 +315,7 @@ export function ReceiptScanSheet() {
                       type="button"
                       disabled={busy}
                       onClick={() => void processFile(photo.file)}
-                      className="block w-full overflow-hidden rounded-[var(--r-sm)] bg-surface-2 active:opacity-80"
+                      className="block w-full overflow-hidden rounded-sm bg-surface-2 active:opacity-80"
                     >
                       <span className="block aspect-square overflow-hidden">
                         <img

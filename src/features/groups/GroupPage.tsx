@@ -48,21 +48,21 @@ export function GroupPage({ id }: GroupPageProps) {
   const breakdown = useMemo(() => groupBreakdown(entries, categories), [entries, categories])
 
   if (!id) {
-    return <p className="px-5 py-16 text-center text-[14px] text-ink-muted">Группа не выбрана.</p>
+    return <p className="px-5 py-16 text-center text-small text-ink-muted">Группа не выбрана.</p>
   }
 
   if (group === undefined) {
-    return <p className="px-5 py-16 text-center text-[14px] text-ink-muted">Загрузка…</p>
+    return <p className="px-5 py-16 text-center text-small text-ink-muted">Загрузка…</p>
   }
 
   if (group === null) {
     return (
       <div className="px-5 py-16 text-center">
-        <p className="text-[15px]">Такой группы нет — возможно, её распустили.</p>
+        <p className="text-body">Такой группы нет — возможно, её распустили.</p>
         <button
           type="button"
           onClick={() => navigate('/groups')}
-          className="mt-4 min-h-11 rounded-full bg-surface-2 px-4 text-[14px]"
+          className="mt-4 min-h-11 rounded-full bg-surface-2 px-4 text-small"
         >
           Ко всем группам
         </button>
@@ -76,38 +76,38 @@ export function GroupPage({ id }: GroupPageProps) {
     <div className="pb-4">
       <div className="gutter">
         <motion.div
-          className="rounded-[var(--r-lg)] bg-surface px-4 py-4"
+          className="rounded-lg bg-surface px-4 py-4"
           initial={reduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="flex items-start gap-3">
             <span
-              className="grid size-12 shrink-0 place-items-center rounded-[14px] text-[24px]"
+              className="grid size-12 shrink-0 place-items-center rounded-md text-title-xl"
               style={{ background: `color-mix(in oklab, ${group.color ?? '#0d5f5c'} 16%, transparent)` }}
               aria-hidden
             >
               <Icon name={(group.icon ?? 'receipt') as IconName} size={20} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.01em]">{group.title}</h2>
-              <p className="mt-0.5 text-[13px] text-ink-muted">
+              <h2 className="text-title font-semibold leading-snug tracking-[-0.01em]">{group.title}</h2>
+              <p className="mt-0.5 text-caption text-ink-muted">
                 {countLabel(entries.length, 'покупка', 'покупки', 'покупок')}
                 {period ? ` · ${period}` : ''}
               </p>
             </div>
           </div>
 
-          <p className="tnum mt-3 text-[30px] leading-[34px] tracking-[-0.02em]">{formatMoney(total)}</p>
+          <p className="tnum mt-3 text-display leading-[34px] tracking-[-0.02em]">{formatMoney(total)}</p>
 
           {breakdown.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {breakdown.map((row) => (
                 <span
                   key={row.key}
-                  className="flex items-center gap-1.5 rounded-full bg-base px-2.5 py-1 text-[13px] text-ink-muted"
+                  className="flex items-center gap-1.5 rounded-full bg-base px-2.5 py-1 text-caption text-ink-muted"
                 >
-                  <Icon name={(row.category?.icon ?? 'tag') as IconName} size={13} />
+                  <Icon name={(row.category?.icon ?? 'tag') as IconName} size={14} />
                   <span className="max-w-[120px] truncate">{row.category?.name ?? 'Без категории'}</span>
                   <span className="tnum text-ink">{formatMoney(row.sum, { compact: true })}</span>
                 </span>
@@ -122,7 +122,7 @@ export function GroupPage({ id }: GroupPageProps) {
                 setTitle(group.title)
                 setRenameOpen(true)
               }}
-              className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-base text-[14px] text-ink-muted"
+              className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-base text-small text-ink-muted"
             >
               <Icon name="pencil" size={16} />
               Переименовать
@@ -134,7 +134,7 @@ export function GroupPage({ id }: GroupPageProps) {
                 toast.show('Группа распущена, покупки остались')
                 navigate('/groups')
               }}
-              className="flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-[14px] text-danger"
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-small text-danger"
             >
               Распустить
             </button>
@@ -143,15 +143,15 @@ export function GroupPage({ id }: GroupPageProps) {
       </div>
 
       {entries.length === 0 ? (
-        <p className="gutter mt-6 text-[14px] text-ink-muted">
+        <p className="gutter mt-6 text-small text-ink-muted">
           В группе пока нет покупок. Выделите их в истории и нажмите «В группу».
         </p>
       ) : (
         days.map((day) => (
           <div key={day.date} className="mt-4">
             <div className="gutter flex items-baseline justify-between pb-1.5">
-              <h3 className="text-[13px] text-ink-muted">{dayHeadingLocal(day.date)}</h3>
-              <p className="tnum text-[13px] text-ink-faint">−{formatMoney(day.spentCents)}</p>
+              <h3 className="text-caption text-ink-muted">{dayHeadingLocal(day.date)}</h3>
+              <p className="tnum text-caption text-ink-faint">−{formatMoney(day.spentCents)}</p>
             </div>
             <ul className="divide-y divide-line/50">
               {day.entries.map((entry) => (
@@ -165,7 +165,7 @@ export function GroupPage({ id }: GroupPageProps) {
                       type="button"
                       onClick={() => void removeFromGroup(entry)}
                       aria-label={`Убрать «${entry.title ?? 'покупку'}» из группы`}
-                      className="min-h-9 rounded-full px-2.5 text-[13px] text-ink-muted active:bg-surface-2"
+                      className="min-h-9 rounded-full px-2.5 text-caption text-ink-muted active:bg-surface-2"
                     >
                       Убрать
                     </button>
@@ -181,7 +181,7 @@ export function GroupPage({ id }: GroupPageProps) {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value.slice(0, 40))}
-          className="mt-1 w-full rounded-[var(--r-sm)] border border-line bg-base px-3.5 py-3 text-[16px] outline-none focus:border-accent"
+          className="mt-1 w-full rounded-sm border border-line-input bg-base px-3.5 py-3 text-body outline-none focus:border-accent"
         />
         <button
           type="button"
@@ -192,7 +192,7 @@ export function GroupPage({ id }: GroupPageProps) {
             setRenameOpen(false)
             toast.show('Название обновлено')
           }}
-          className="mt-4 w-full rounded-[var(--r-md)] bg-accent px-4 py-3.5 text-[16px] font-medium text-accent-ink"
+          className="mt-4 w-full rounded-md bg-accent px-4 py-3.5 text-body font-medium text-accent-ink"
         >
           Сохранить
         </button>

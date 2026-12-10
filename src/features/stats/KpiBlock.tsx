@@ -13,11 +13,11 @@ export function KpiBlock({ stats }: KpiBlockProps) {
   return (
     <>
       <section className="mt-6" aria-labelledby="stats-compare">
-        <h2 id="stats-compare" className="text-[13px] font-medium text-ink-muted">
+        <h2 id="stats-compare" className="text-caption font-medium text-ink-muted">
           Сравнение с прошлым периодом
         </h2>
 
-        <ul className="mt-2 overflow-hidden rounded-[var(--r-md)] bg-surface">
+        <ul className="mt-2 overflow-hidden rounded-md bg-surface">
           <CompareRow
             label="Расходы"
             delta={stats.expenseDelta}
@@ -36,7 +36,7 @@ export function KpiBlock({ stats }: KpiBlockProps) {
       </section>
 
       <section className="mt-4" aria-label="Главные показатели">
-        <div className="grid grid-cols-2 overflow-hidden rounded-[var(--r-md)] bg-surface">
+        <div className="grid grid-cols-2 overflow-hidden rounded-md bg-surface">
           <Cell
             label="Доход"
             value={signedMoney(stats.incomeCents, stats.incomeCents > 0 ? 'plus' : 'auto')}
@@ -57,7 +57,7 @@ export function KpiBlock({ stats }: KpiBlockProps) {
           />
           <Cell label="Средний чек" value={money(stats.avgCheckCents)} />
         </div>
-        <p className="mt-2 text-[13px] leading-snug text-ink-muted">
+        <p className="mt-2 text-caption leading-snug text-ink-muted">
           {stats.purchaseCount > 0
             ? `${stats.purchaseCount} ${plural(stats.purchaseCount, 'покупка', 'покупки', 'покупок')} за период`
             : 'Покупок за период нет'}
@@ -94,11 +94,11 @@ function CompareRow({
   return (
     <li className="flex items-start justify-between gap-3 border-b border-line/60 px-4 py-3 last:border-0">
       <div className="min-w-0">
-        <p className="text-[14px] text-ink">{label}</p>
-        <p className="mt-0.5 text-[13px] leading-snug text-ink-muted">{subtitle}</p>
+        <p className="text-small text-ink">{label}</p>
+        <p className="mt-0.5 text-caption leading-snug text-ink-muted">{subtitle}</p>
       </div>
       <p
-        className={`tnum shrink-0 whitespace-nowrap pt-0.5 text-[14px] ${
+        className={`tnum shrink-0 whitespace-nowrap pt-0.5 text-small ${
           tone === 'expense' ? 'text-expense' : 'text-income'
         }`}
       >
@@ -123,8 +123,8 @@ function Cell({
 
   return (
     <div className={`min-w-0 overflow-hidden px-3 py-3 ${className}`}>
-      <p className="text-[13px] leading-none text-ink-muted">{label}</p>
-      <p className={`tnum mt-1.5 whitespace-nowrap text-[17px] leading-tight ${color}`}>{value}</p>
+      <p className="text-caption leading-none text-ink-muted">{label}</p>
+      <p className={`tnum mt-1.5 whitespace-nowrap text-title leading-tight ${color}`}>{value}</p>
     </div>
   )
 }

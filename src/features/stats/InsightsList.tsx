@@ -10,13 +10,13 @@ export function InsightsList({ insights }: InsightsListProps) {
 
   return (
     <section className="mt-7" aria-labelledby="stats-insights">
-      <h2 id="stats-insights" className="text-[13px] font-medium text-ink-muted">
+      <h2 id="stats-insights" className="text-caption font-medium text-ink-muted">
         Наблюдения
       </h2>
 
       <ul className="mt-2 space-y-2">
         {insights.map((insight) => (
-          <li key={insight.key} className="flex items-start gap-2.5 text-[14px] leading-snug text-ink">
+          <li key={insight.key} className="flex items-start gap-2.5 text-small leading-snug text-ink">
             <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
             <span>{insight.text}</span>
           </li>

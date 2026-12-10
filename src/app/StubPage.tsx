@@ -18,16 +18,16 @@ export function StubPage({ eyebrow, title, intro, items, children }: StubPagePro
 
   return (
     <div className="px-5 pt-2">
-      {eyebrow && <p className="text-[13px] font-medium text-ink-faint">{eyebrow}</p>}
-      <h1 className="mt-1 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">{title}</h1>
-      {intro && <p className="mt-2 max-w-[38ch] text-[14px] leading-[1.5] text-ink-muted">{intro}</p>}
+      {eyebrow && <p className="text-caption font-medium text-ink-faint">{eyebrow}</p>}
+      <h1 className="mt-1 text-title-xl font-semibold leading-[1.15] tracking-[-0.02em]">{title}</h1>
+      {intro && <p className="mt-2 max-w-[38ch] text-small leading-[1.5] text-ink-muted">{intro}</p>}
 
       {items && (
         <ul className="mt-6 space-y-2.5">
           {items.map((text, i) => (
             <motion.li
               key={text}
-              className="flex items-start gap-3 rounded-[var(--r-md)] bg-surface px-4 py-3 text-[14px] leading-snug text-ink"
+              className="flex items-start gap-3 rounded-md bg-surface px-4 py-3 text-small leading-snug text-ink"
               initial={reduced ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: reduced ? 0 : 0.04 * i, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}

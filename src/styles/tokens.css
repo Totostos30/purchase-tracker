@@ -12,6 +12,8 @@
   --c-surface-2: #e3e6da;
   --c-line: #d2d7c7;
   --c-line-strong: #7c8672;
+  /* Рамка полей ввода: ≥3:1 к поверхности (WCAG 1.4.11), в отличие от декоративной --c-line */
+  --c-line-input: #7c8672;
 
   /* --- чернила ----------------------------------------------------- */
   --c-ink: #16201a;
@@ -149,10 +151,12 @@
   --c-surface-2: #212b23;
   --c-line: #2e3a31;
   --c-line-strong: #78836f;
+  --c-line-input: #78836f;
 
   --c-ink: #e9ede3;
   --c-ink-muted: #9ea89a;
-  --c-ink-faint: #6d7a6c;
+  /* было #6d7a6c: 4.0:1 на base и 3.7:1 на surface — ниже AA; осветлили до 5.7–6.2:1 */
+  --c-ink-faint: #8e9a8c;
   --c-ink-inverse: #10160f;
 
   --c-accent: #63d6cb;

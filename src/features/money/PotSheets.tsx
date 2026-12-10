@@ -147,7 +147,7 @@ export function PotSheet({
             maxLength={24}
             placeholder="Например, На билет"
             enterKeyHint="done"
-            className="mt-1.5 min-h-[52px] w-full rounded-[var(--r-sm)] border border-line bg-surface px-3.5 py-3 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
+            className="mt-1.5 min-h-[52px] w-full rounded-sm border border-line-input bg-surface px-3.5 py-3 text-body outline-none placeholder:text-ink-faint focus:border-accent"
           />
         </label>
 
@@ -161,7 +161,7 @@ export function PotSheet({
                 onClick={() => setIcon(choice)}
                 aria-label={`Иконка ${choice}`}
                 aria-pressed={icon === choice}
-                className={`grid aspect-square place-items-center rounded-[10px] transition-colors ${
+                className={`grid aspect-square place-items-center rounded-sm transition-colors ${
                   icon === choice ? 'bg-accent/15 text-accent ring-1 ring-accent' : 'bg-surface-2 text-ink'
                 }`}
               >
@@ -204,11 +204,11 @@ export function PotSheet({
               inputMode="decimal"
               enterKeyHint="done"
               placeholder="Необязательно"
-              className="mt-1.5 min-h-[52px] w-full rounded-[var(--r-sm)] border border-line bg-surface px-3.5 py-3 pr-10 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
+              className="mt-1.5 min-h-[52px] w-full rounded-sm border border-line-input bg-surface px-3.5 py-3 pr-10 text-body outline-none placeholder:text-ink-faint focus:border-accent"
             />
-            <span className="pointer-events-none absolute right-3.5 bottom-3.5 text-[13px] text-ink-muted">{currencySymbol()}</span>
+            <span className="pointer-events-none absolute right-3.5 bottom-3.5 text-caption text-ink-muted">{currencySymbol()}</span>
           </div>
-          <span className="mt-1 block text-[13px] text-ink-faint">
+          <span className="mt-1 block text-caption text-ink-faint">
             Появится полоса прогресса. Можно оставить пустым.
           </span>
         </label>
@@ -311,7 +311,7 @@ export function PotTransferSheet({
     >
       <div className="pb-2">
         {pot ? (
-          <p className="text-[13px] leading-[18px] text-ink-muted">
+          <p className="text-caption leading-[18px] text-ink-muted">
             <Icon name={pot.icon as IconName} size={14} className="mr-1 inline align-[-2px]" />
             {pot.title} · сейчас в копилке {formatMoney(balance)}
           </p>

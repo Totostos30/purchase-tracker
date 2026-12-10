@@ -30,7 +30,7 @@ export function GroupsPage() {
     return (
       <div className="gutter space-y-2 pt-1" aria-hidden>
         {[68, 68, 68].map((h, i) => (
-          <div key={i} className="animate-pulse rounded-[var(--r-md)] bg-surface-2" style={{ height: h }} />
+          <div key={i} className="animate-pulse rounded-md bg-surface-2" style={{ height: h }} />
         ))}
       </div>
     )
@@ -39,22 +39,22 @@ export function GroupsPage() {
   if (sorted.length === 0) {
     return (
       <div className="gutter pt-10">
-        <div className="rounded-[var(--r-lg)] bg-surface px-5 py-7 text-center">
+        <div className="rounded-lg bg-surface px-5 py-7 text-center">
           <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-ink-faint" aria-hidden>
             <Icon name="receipt" size={24} />
           </span>
-          <h2 className="mt-4 text-[17px] font-semibold">Групп пока нет</h2>
-          <p className="mx-auto mt-1.5 max-w-[32ch] text-[14px] leading-[1.5] text-ink-muted">
+          <h2 className="mt-4 text-title font-semibold">Групп пока нет</h2>
+          <p className="mx-auto mt-1.5 max-w-[32ch] text-small leading-[1.5] text-ink-muted">
             Выделите несколько покупок в истории долгим нажатием и нажмите «В группу» — например, всё,
             что ушло на готовку еды на неделю.
           </p>
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-[14px] font-medium"
+            className="mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-small font-medium"
           >
             В историю
-            <Icon name="chevron-right" size={15} />
+            <Icon name="chevron-right" size={16} />
           </button>
         </div>
       </div>
@@ -75,22 +75,22 @@ export function GroupsPage() {
             <button
               type="button"
               onClick={() => navigate(`/group?id=${group.id}`)}
-              className="flex w-full items-center gap-3 rounded-[var(--r-md)] bg-surface px-3.5 py-3 text-left active:bg-surface-2"
+              className="flex w-full items-center gap-3 rounded-md bg-surface px-3.5 py-3 text-left active:bg-surface-2"
             >
               <span
-                className="grid size-11 shrink-0 place-items-center rounded-[12px] text-[20px]"
+                className="grid size-11 shrink-0 place-items-center rounded-sm text-num-lg"
                 style={{ background: `color-mix(in oklab, ${group.color ?? '#0d5f5c'} 16%, transparent)` }}
                 aria-hidden
               >
                 <Icon name={(group.icon ?? 'receipt') as IconName} size={20} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[16px]">{group.title}</span>
-                <span className="block text-[13px] text-ink-muted">
+                <span className="block truncate text-body">{group.title}</span>
+                <span className="block text-caption text-ink-muted">
                   {row ? `${countLabel(row.count, 'покупка', 'покупки', 'покупок')} · ${row.first ? dayMonth(row.first) : ''}` : 'пока пусто'}
                 </span>
               </span>
-              <span className="tnum shrink-0 text-[16px]">{row ? formatMoney(row.total) : ''}</span>
+              <span className="tnum shrink-0 text-body">{row ? formatMoney(row.total) : ''}</span>
               <Icon name="chevron-right" size={16} className="shrink-0 text-ink-faint" />
             </button>
           </motion.li>

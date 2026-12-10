@@ -61,9 +61,11 @@ export function HistoryPage() {
       return entries
         .filter((entry) => {
           const title = (entry.title ?? '').toLowerCase()
+          // Заметка видна в строке — значит, должна и находиться поиском
+          const note = (entry.note ?? '').toLowerCase()
           const amount = (entry.amountCents / 100).toFixed(2)
           const inGroup = entry.groupId ? matchedGroups.has(entry.groupId) : false
-          return title.includes(searchTerm) || amount.includes(searchTerm) || inGroup
+          return title.includes(searchTerm) || note.includes(searchTerm) || amount.includes(searchTerm) || inGroup
         })
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
         .slice(0, 60)
@@ -201,14 +203,15 @@ export function HistoryPage() {
         <input
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Поиск: название или сумма"
+          placeholder="Поиск: название, заметка или сумма"
           aria-label="Поиск по истории"
-          className="min-h-11 w-full rounded-[var(--r-pill)] border border-line bg-surface px-3.5 text-[14px] outline-none placeholder:text-ink-faint focus:border-accent"
+          className="min-h-11 w-full rounded-full border border-line-input bg-surface px-3.5 text-small outline-none placeholder:text-ink-faint focus:border-accent"
         />
       </div>
 
-      {/* Фильтры */}
-      <div className="no-scrollbar -mx-0 flex gap-2 overflow-x-auto px-4 pb-3" role="tablist" aria-label="Фильтр по категориям">
+      {/* Фильтры. Это переключатели-кнопки (aria-pressed), а не вкладки:
+          вкладки требуют стрелок и связанных панелей, а здесь просто фильтр списка. */}
+      <div className="no-scrollbar -mx-0 flex gap-2 overflow-x-auto px-4 pb-3" role="group" aria-label="Фильтр по категориям">
         <Chip active={filter === null} onClick={() => setFilter(null)}>
           Все
         </Chip>
@@ -227,7 +230,7 @@ export function HistoryPage() {
       {groups.length > 0 && (
         <div
           className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-3"
-          role="tablist"
+          role="group"
           aria-label="Фильтр по группам"
         >
           <Chip active={groupFilter === null} onClick={() => setGroupFilter(null)}>
@@ -249,19 +252,19 @@ export function HistoryPage() {
       {loading && <Skeleton />}
 
       {nothingFound && (
-        <p className="px-5 py-16 text-center text-[14px] text-ink-muted">
+        <p className="px-5 py-16 text-center text-small text-ink-muted">
           За это время по фильтру ничего нет.
         </p>
       )}
 
       {searchTerm !== '' ? (
         <div className="px-4 pb-4">
-          <p className="pb-2 text-[13px] text-ink-muted">
+          <p className="pb-2 text-caption text-ink-muted">
             {searchResults.length === 0
               ? `По запросу «${searchTerm}» ничего не найдено`
               : `Найдено: ${searchResults.length}`}
           </p>
-          <ul className="overflow-hidden rounded-[var(--r-md)] bg-surface">
+          <ul className="overflow-hidden rounded-md bg-surface">
             {searchResults.map((entry) => (
               <EntryRow
                 key={entry.id}
@@ -290,10 +293,10 @@ export function HistoryPage() {
               height: MONTH_BAR,
             }}
           >
-            <h2 className="text-[13px] font-semibold capitalize tracking-[0.01em] text-ink">
+            <h2 className="text-caption font-semibold capitalize tracking-[0.01em] text-ink">
               {month.label}
             </h2>
-            <p className="tnum text-[13px] text-ink-muted">
+            <p className="tnum text-caption text-ink-muted">
               {month.incomeCents > 0 && (
                 <span className="mr-2 text-income">+{formatAmount(month.incomeCents)}</span>
               )}
@@ -314,8 +317,8 @@ export function HistoryPage() {
                   boxShadow: 'inset 0 -1px 0 var(--c-line)',
                 }}
               >
-                <h3 className="text-[13px] font-medium text-ink-muted">{dayHeading(day.date)}</h3>
-                <p className="tnum text-[13px] text-ink-faint">
+                <h3 className="text-caption font-medium text-ink-muted">{dayHeading(day.date)}</h3>
+                <p className="tnum text-caption text-ink-faint">
                   {day.incomeCents > 0 && (
                     <span className="mr-2 text-income">+{formatAmount(day.incomeCents)}</span>
                   )}
@@ -370,7 +373,7 @@ export function HistoryPage() {
 
       <div ref={sentinel} className="h-10" aria-hidden />
       {!canLoadMore && !loading && (
-        <p className="py-6 text-center text-[13px] text-ink-faint">Это всё, что есть за 24 месяца</p>
+        <p className="py-6 text-center text-caption text-ink-faint">Это всё, что есть за 24 месяца</p>
       )}
     </div>
   )
@@ -391,9 +394,8 @@ function Chip({
     <button
       type="button"
       onClick={onClick}
-      role="tab"
-      aria-selected={active}
-      className={`relative flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] transition-colors duration-150 ${
+      aria-pressed={active}
+      className={`relative flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3.5 text-caption transition-colors duration-150 ${
         active ? 'bg-accent text-accent-ink' : 'bg-surface text-ink-muted'
       }`}
     >
@@ -409,7 +411,7 @@ function Skeleton() {
       {heights.map((h, i) => (
         <div
           key={i}
-          className="mb-2 animate-pulse rounded-[var(--r-sm)] bg-surface-2"
+          className="mb-2 animate-pulse rounded-sm bg-surface-2"
           style={{ height: h, animationDelay: `${i * 90}ms` }}
         />
       ))}
@@ -426,21 +428,21 @@ function EmptyHistory() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
     >
-      <div className="rounded-[var(--r-lg)] bg-surface px-5 py-7 text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-[24px]" aria-hidden>
+      <div className="rounded-lg bg-surface px-5 py-7 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-surface-2 text-title-xl" aria-hidden>
           <Icon name="receipt" size={24} />
         </span>
-        <h2 className="mt-4 text-[17px] font-semibold">Пока пусто</h2>
-        <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] leading-[1.5] text-ink-muted">
+        <h2 className="mt-4 text-title font-semibold">Пока пусто</h2>
+        <p className="mx-auto mt-1.5 max-w-[30ch] text-small leading-[1.5] text-ink-muted">
           Добавьте первую покупку кнопкой «плюс» внизу или загрузите демо-данные в настройках.
         </p>
         <button
           type="button"
           onClick={() => (window.location.hash = '/settings')}
-          className="mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-[14px] font-medium text-ink"
+          className="mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-small font-medium text-ink"
         >
           Перейти в настройки
-          <Icon name="chevron-right" size={15} />
+          <Icon name="chevron-right" size={16} />
         </button>
       </div>
     </motion.div>
@@ -466,21 +468,21 @@ function GroupBlock({
 
   return (
     <li className="px-3 py-2">
-      <div className="overflow-hidden rounded-[var(--r-md)] border border-line bg-surface">
+      <div className="overflow-hidden rounded-md border border-line bg-surface">
         <button
           type="button"
           onClick={() => group && navigate(`/group?id=${group.id}`)}
           className="flex w-full items-center gap-2 bg-surface-2 px-3 py-2 text-left active:opacity-80"
         >
-          <Icon name={(group?.icon ?? 'receipt') as IconName} size={17} className="shrink-0 text-ink-muted" />
+          <Icon name={(group?.icon ?? 'receipt') as IconName} size={16} className="shrink-0 text-ink-muted" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-medium">{title}</span>
-            <span className="block text-[13px] text-ink-muted">
+            <span className="block truncate text-small font-medium">{title}</span>
+            <span className="block text-caption text-ink-muted">
               {entries.length} поз.{oldest ? ` · ${dayMonth(oldest.date)}` : ''}
             </span>
           </span>
-          <span className="tnum shrink-0 text-[14px] text-ink">−{formatAmount(total)} {currencySymbol()}</span>
-          <Icon name="chevron-right" size={15} className="shrink-0 text-ink-faint" />
+          <span className="tnum shrink-0 text-small text-ink">−{formatAmount(total)} {currencySymbol()}</span>
+          <Icon name="chevron-right" size={16} className="shrink-0 text-ink-faint" />
         </button>
         <ul className="divide-y divide-line/50">
           {entries.map((entry) => (

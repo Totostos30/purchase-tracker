@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { resetAllData } from '@/db/reset'
-import { buildBackup, downloadBackup, restoreBackup } from '@/lib/backup'
+import { buildBackup, downloadBackup, inspectBackup, restoreBackup, type BackupPreview } from '@/lib/backup'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { CURRENCIES, setCurrency, useCurrency } from '@/lib/currency'
@@ -22,6 +22,7 @@ import {
   type StorageStatus,
 } from '@/lib/storage'
 import { toast } from '@/ui/toastStore'
+import { tapHaptic } from '@/lib/haptics'
 import { RELEASE_NOTE } from '@/config/release'
 
 const THEMES: { value: ThemeMode; label: string }[] = [
@@ -43,6 +44,9 @@ export function SettingsPage() {
   const reduced = useReducedMotion()
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
   const [busy, setBusy] = useState(false)
+  /** Выбранный бэкап: сначала показываем, что он заменит */
+  const [pendingImport, setPendingImport] = useState<{ file: File; preview: BackupPreview } | null>(null)
+  const [importing, setImporting] = useState(false)
   const [providerSheetOpen, setProviderSheetOpen] = useState(false)
   const [active, setActive] = useState(() => activeProvider())
 
@@ -104,10 +108,23 @@ export function SettingsPage() {
     }
   }
 
-  async function importData(file: File) {
-    setBusy(true)
+  /** Файл выбран: читаем его и показываем предупреждение, а не заменяем сразу */
+  async function pickImport(file: File) {
     try {
-      const result = await restoreBackup(file)
+      const preview = await inspectBackup(file)
+      setPendingImport({ file, preview })
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Не удалось прочитать бэкап')
+    }
+  }
+
+  async function confirmImport() {
+    if (!pendingImport || importing) return
+    setImporting(true)
+    try {
+      const result = await restoreBackup(pendingImport.file)
+      tapHaptic('light')
+      setPendingImport(null)
       toast.show(
         `Импортировано: ${result.entries} записей, ${result.categories} категорий` +
           (result.productAliases ? `, ${result.productAliases} алиасов` : '') +
@@ -117,7 +134,7 @@ export function SettingsPage() {
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Не удалось импортировать бэкап')
     } finally {
-      setBusy(false)
+      setImporting(false)
     }
   }
 
@@ -146,6 +163,7 @@ export function SettingsPage() {
     setResetting(true)
     try {
       const result = await resetAllData()
+      tapHaptic('medium')
       setResetStep('idle')
       toast.show(
         `Данные сброшены: удалено ${result.entries} записей` +
@@ -167,8 +185,8 @@ export function SettingsPage() {
       {/* Валюта: ИИ не всегда понимает, в чём чек, поэтому задаём заранее.
           Шестнадцать валют в одну строку с горизонтальной прокруткой — колесом и пальцем. */}
       <section className="mt-5">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Валюта</h2>
-        <p className="pb-2 text-[13px] leading-[1.45] text-ink-muted">
+        <h2 className="pb-2 text-caption text-ink-muted">Валюта</h2>
+        <p className="pb-2 text-caption leading-[1.45] text-ink-muted">
           Символ подставляется в историю, статистику и суммы. Сами числа не пересчитываются.
         </p>
         <HScrollRow
@@ -189,7 +207,7 @@ export function SettingsPage() {
                     onClick={() => setCurrency(item.code)}
                     aria-pressed={isActive}
                     aria-label={`${item.title} (${item.code})`}
-                    className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-[14px] transition-colors duration-150 ${
+                    className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-small transition-colors duration-150 ${
                       isActive ? 'bg-accent text-accent-ink' : 'bg-surface text-ink-muted'
                     }`}
                   >
@@ -207,17 +225,22 @@ export function SettingsPage() {
           (там живёт focus-ring), вместе с ним зазор до заголовка = 20px — как
           между плашкой тем и заголовком «Данные». */}
       <section className="mt-4">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Оформление</h2>
-        <div className="grid grid-cols-3 gap-1 rounded-[var(--r-sm)] bg-surface-2 p-1">
+        <h2 className="pb-2 text-caption text-ink-muted">Оформление</h2>
+        <div
+          role="group"
+          aria-label="Оформление"
+          className="grid grid-cols-3 gap-1 rounded-sm bg-surface-2 p-1"
+        >
           {THEMES.map((t) => (
             <button
               key={t.value}
               type="button"
+              aria-pressed={theme === t.value}
               onClick={() => {
                 setTheme(t.value)
                 setThemeMode(t.value)
               }}
-              className="relative min-h-11 rounded-[calc(var(--r-sm)-2px)] px-2 text-[14px]"
+              className="relative min-h-11 rounded-[calc(var(--r-sm)-2px)] px-2 text-small"
             >
               {theme === t.value && (
                 <motion.span
@@ -236,8 +259,8 @@ export function SettingsPage() {
 
       {/* Данные */}
       <section className="mt-5">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Данные</h2>
-        <ul className="overflow-hidden rounded-[var(--r-md)] bg-surface">
+        <h2 className="pb-2 text-caption text-ink-muted">Данные</h2>
+        <ul className="overflow-hidden rounded-md bg-surface">
           <li className="border-b border-line/70">
             <button
               type="button"
@@ -245,23 +268,23 @@ export function SettingsPage() {
               disabled={busy || count === 0}
               className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2 disabled:opacity-50"
             >
-              <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                <Icon name="download" size={17} />
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="download" size={16} />
               </span>
               <span className="flex-1">
-                <span className="block text-[16px]">Экспорт в файл</span>
-                <span className="block text-[13px] text-ink-muted">Записей: {count}</span>
+                <span className="block text-body">Экспорт в файл</span>
+                <span className="block text-caption text-ink-muted">Записей: {count}</span>
               </span>
             </button>
           </li>
           <li>
             <label className="flex cursor-pointer items-center gap-3 px-3.5 py-3.5 active:bg-surface-2">
-              <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                <Icon name="upload" size={17} />
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="upload" size={16} />
               </span>
               <span className="flex-1">
-                <span className="block text-[16px]">Импорт из файла</span>
-                <span className="block text-[13px] text-ink-muted">Заменит текущие данные бэкапом</span>
+                <span className="block text-body">Импорт из файла</span>
+                <span className="block text-caption text-ink-muted">Заменит текущие данные бэкапом</span>
               </span>
               <input
                 type="file"
@@ -269,19 +292,67 @@ export function SettingsPage() {
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
-                  if (file) void importData(file)
+                  if (file) void pickImport(file)
                   e.target.value = ''
                 }}
               />
             </label>
           </li>
         </ul>
-        <p className="mt-2 text-[13px] leading-[1.45] text-ink-faint">
+        <p className="mt-2 text-caption leading-[1.45] text-ink-faint">
           Всё хранится только на этом устройстве: данные не уходят в облако Google (бэкап Android
           для приложения отключён). Перенос возможен только вручную — файлом. В JSON попадают
           записи, категории, группы, копилки, долги, чеки, позиции, алиасы товаров и настройки
           (тема, валюта, провайдер). Фото чеков и ключ ИИ в бэкап не входят.
         </p>
+
+        {/* Импорт: сначала показываем, что именно заменит текущие данные */}
+        {pendingImport && (
+          <div
+            role="alert"
+            className="mt-3 rounded-md border border-line-strong bg-surface px-3.5 py-3"
+          >
+            <p className="text-small font-medium text-ink">Заменить текущие данные?</p>
+            <p className="mt-1 text-caption leading-[1.45] text-ink-muted">
+              {pendingImport.preview.entries} записей, {pendingImport.preview.categories} категорий
+              {pendingImport.preview.groups ? `, ${pendingImport.preview.groups} групп` : ''}
+              {pendingImport.preview.pots ? `, ${pendingImport.preview.pots} копилок` : ''}
+              {pendingImport.preview.loans ? `, ${pendingImport.preview.loans} долгов` : ''}
+              {pendingImport.preview.regulars
+                ? `, ${pendingImport.preview.regulars} регулярных`
+                : ''}
+              {pendingImport.preview.exportedAt
+                ? ` · от ${new Date(pendingImport.preview.exportedAt).toLocaleDateString('ru-RU', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}`
+                : ''}
+            </p>
+            <p className="mt-1 text-micro leading-[1.4] text-ink-faint">
+              Записи, категории, группы, копилки, долги, чеки и фото будут заменены. Отменить
+              импорт будет нельзя, поэтому сначала проверьте файл.
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => void confirmImport()}
+                className="min-h-11 flex-1 rounded-full bg-danger px-3 text-small font-medium text-ink-inverse disabled:opacity-50"
+              >
+                {importing ? 'Импортируем…' : 'Заменить данные'}
+              </button>
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => setPendingImport(null)}
+                className="min-h-11 rounded-full px-4 text-small text-ink-muted disabled:opacity-50"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Сброс: первый тап — предупреждение, второй — только после отсчёта */}
         {resetStep === 'idle' ? (
@@ -289,22 +360,22 @@ export function SettingsPage() {
             type="button"
             onClick={() => setResetStep('warn')}
             disabled={busy}
-            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--r-md)] border border-danger/40 px-4 text-[14px] text-danger active:bg-danger/10 disabled:opacity-50"
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-danger/40 px-4 text-small text-danger active:bg-danger/10 disabled:opacity-50"
           >
-            <Icon name="trash" size={17} />
+            <Icon name="trash" size={16} />
             Сбросить данные
           </button>
         ) : (
           <div
             role="alert"
-            className="mt-3 rounded-[var(--r-md)] border border-danger/40 bg-surface px-3.5 py-3"
+            className="mt-3 rounded-md border border-danger/40 bg-surface px-3.5 py-3"
           >
-            <p className="text-[14px] font-medium text-ink">Удалить все данные?</p>
-            <p className="mt-1 text-[13px] leading-[1.45] text-ink-muted">
+            <p className="text-small font-medium text-ink">Удалить все данные?</p>
+            <p className="mt-1 text-caption leading-[1.45] text-ink-muted">
               Записи, группы, копилки, долги, чеки, позиции и фото удалятся безвозвратно.
               Категории вернутся к стандартным. Тема, валюта и провайдер останутся.
             </p>
-            <p className="mt-1 text-[12.5px] leading-[1.4] text-ink-faint">
+            <p className="mt-1 text-micro leading-[1.4] text-ink-faint">
               Действие необратимо — сначала лучше сделать бэкап.
             </p>
             <div className="mt-2.5 flex gap-2">
@@ -312,7 +383,7 @@ export function SettingsPage() {
                 type="button"
                 disabled={resetLeft > 0 || resetting}
                 onClick={() => void resetData()}
-                className="min-h-11 flex-1 rounded-full bg-danger px-3 text-[14px] font-medium text-ink-inverse disabled:opacity-50"
+                className="min-h-11 flex-1 rounded-full bg-danger px-3 text-small font-medium text-ink-inverse disabled:opacity-50"
               >
                 {resetting
                   ? 'Сбрасываем…'
@@ -324,7 +395,7 @@ export function SettingsPage() {
                 type="button"
                 disabled={resetting}
                 onClick={() => setResetStep('idle')}
-                className="min-h-11 rounded-full px-4 text-[14px] text-ink-muted disabled:opacity-50"
+                className="min-h-11 rounded-full px-4 text-small text-ink-muted disabled:opacity-50"
               >
                 Отмена
               </button>
@@ -335,20 +406,20 @@ export function SettingsPage() {
 
       {/* Память и фото чеков */}
       <section className="mt-5">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Память и фото</h2>
-        <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
-          <p className="text-[15px] text-ink">
+        <h2 className="pb-2 text-caption text-ink-muted">Память и фото</h2>
+        <div className="rounded-md bg-surface px-3.5 py-3">
+          <p className="text-body text-ink">
             {storage?.supported
               ? `Занято ${humanBytes(storage.usageBytes)}${storage.quotaBytes ? ` из ${humanBytes(storage.quotaBytes)}` : ''}`
               : 'Размер хранилища недоступен'}
           </p>
-          <p className="mt-0.5 text-[13px] leading-[1.45] text-ink-muted">
+          <p className="mt-0.5 text-caption leading-[1.45] text-ink-muted">
             {storage?.persisted
               ? 'Хранилище закреплено: система не удалит данные, чтобы освободить место.'
               : 'Хранилище не закреплено — при нехватке места система может удалить данные. Держите бэкап.'}
           </p>
 
-          <p className="mt-3 text-[13px] text-ink">
+          <p className="mt-3 text-caption text-ink">
             Фото чеков: {photos ? `${photos.count} · ${humanBytes(photos.bytes)}` : 'считаем…'}
           </p>
 
@@ -358,14 +429,14 @@ export function SettingsPage() {
                 type="button"
                 disabled={cleaning || !photos?.count}
                 onClick={() => setPendingMonths(PHOTO_MAX_AGE_MONTHS)}
-                className="min-h-11 rounded-full bg-surface-2 px-3.5 text-[13px] text-ink disabled:opacity-50"
+                className="min-h-11 rounded-full bg-surface-2 px-3.5 text-caption text-ink disabled:opacity-50"
               >
                 Очистить {PHOTO_MAX_AGE_LABEL}
               </button>
             </div>
           ) : (
-            <div className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2.5">
-              <p className="text-[13px] leading-[1.45] text-ink">
+            <div className="mt-2 rounded-sm bg-surface-2 px-3 py-2.5">
+              <p className="text-caption leading-[1.45] text-ink">
                 Удалить фото чеков {PHOTO_MAX_AGE_LABEL}? Сами покупки и чеки останутся — освободится
                 место.
               </p>
@@ -374,7 +445,7 @@ export function SettingsPage() {
                   type="button"
                   disabled={cleaning}
                   onClick={() => void cleanPhotos(pendingMonths)}
-                  className="min-h-11 flex-1 rounded-full bg-accent px-3 text-[14px] font-medium text-accent-ink disabled:opacity-50"
+                  className="min-h-11 flex-1 rounded-full bg-accent px-3 text-small font-medium text-accent-ink disabled:opacity-50"
                 >
                   {cleaning ? 'Удаляем…' : 'Удалить'}
                 </button>
@@ -382,7 +453,7 @@ export function SettingsPage() {
                   type="button"
                   disabled={cleaning}
                   onClick={() => setPendingMonths(null)}
-                  className="min-h-11 rounded-full px-4 text-[14px] text-ink-muted disabled:opacity-50"
+                  className="min-h-11 rounded-full px-4 text-small text-ink-muted disabled:opacity-50"
                 >
                   Отмена
                 </button>
@@ -397,19 +468,19 @@ export function SettingsPage() {
 
       {/* Распознавание чеков: провайдер и ключ задаются в форме */}
       <section className="mt-5">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Распознавание чеков</h2>
-        <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
+        <h2 className="pb-2 text-caption text-ink-muted">Распознавание чеков</h2>
+        <div className="rounded-md bg-surface px-3.5 py-3">
           {active ? (
             <>
               <div className="flex items-baseline justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[16px] text-ink">{active.id}</p>
-                  <p className="mt-0.5 truncate text-[13px] text-ink-muted">{active.baseUrl}</p>
-                  <p className="mt-0.5 text-[13px] text-ink-faint">
+                  <p className="truncate text-body text-ink">{active.id}</p>
+                  <p className="mt-0.5 truncate text-caption text-ink-muted">{active.baseUrl}</p>
+                  <p className="mt-0.5 text-caption text-ink-faint">
                     {active.type === 'anthropic' ? 'Anthropic' : 'OpenAI'} ·{' '}
                     {active.model.id || 'модель подберётся при проверке'}
                   </p>
-                  <p className="mt-0.5 text-[13px] text-ink-faint">
+                  <p className="mt-0.5 text-caption text-ink-faint">
                     Ключ: <span className="tnum">{maskKey(active.apiKey) || 'не задан'}</span>
                   </p>
                 </div>
@@ -418,7 +489,7 @@ export function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setProviderSheetOpen(true)}
-                  className="min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+                  className="min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
                 >
                   Изменить
                 </button>
@@ -426,14 +497,14 @@ export function SettingsPage() {
             </>
           ) : (
             <>
-              <p className="text-[13px] leading-[1.45] text-ink-muted">
+              <p className="text-caption leading-[1.45] text-ink-muted">
                 Добавьте провайдера: ID, тип endpoint, базовый URL, ключ и модель. Ключ отправляется с
                 заголовком Authorization: Bearer и хранится только на этом устройстве.
               </p>
               <button
                 type="button"
                 onClick={() => setProviderSheetOpen(true)}
-                className="mt-3 min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+                className="mt-3 min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
               >
                 Другой провайдер
               </button>
@@ -444,18 +515,18 @@ export function SettingsPage() {
 
       {/* Справочники */}
       <section className="mt-5">
-        <h2 className="pb-2 text-[13px] text-ink-muted">Справочники</h2>
-        <ul className="overflow-hidden rounded-[var(--r-md)] bg-surface">
+        <h2 className="pb-2 text-caption text-ink-muted">Справочники</h2>
+        <ul className="overflow-hidden rounded-md bg-surface">
           <li className="border-b border-line/70">
             <button
               type="button"
               onClick={() => navigate('/categories')}
               className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
             >
-              <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                <Icon name="tag" size={17} />
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="tag" size={16} />
               </span>
-              <span className="flex-1 text-[16px]">Категории</span>
+              <span className="flex-1 text-body">Категории</span>
               <Icon name="chevron-right" size={16} className="text-ink-faint" />
             </button>
           </li>
@@ -465,10 +536,10 @@ export function SettingsPage() {
               onClick={() => navigate('/groups')}
               className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
             >
-              <span className="grid size-9 place-items-center rounded-[10px] bg-surface-2 text-[16px]" aria-hidden>
-                <Icon name="receipt" size={17} />
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="receipt" size={16} />
               </span>
-              <span className="flex-1 text-[16px]">Группы покупок</span>
+              <span className="flex-1 text-body">Группы покупок</span>
               <Icon name="chevron-right" size={16} className="text-ink-faint" />
             </button>
           </li>
@@ -478,12 +549,12 @@ export function SettingsPage() {
       {/* Журнал ошибок: если приложение падало, здесь есть что показать */}
       {lastError && (
         <section className="mt-5">
-          <h2 className="pb-2 text-[13px] text-ink-muted">Журнал ошибок</h2>
-          <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
-            <p className="text-[13px] leading-[1.45] text-ink">
+          <h2 className="pb-2 text-caption text-ink-muted">Журнал ошибок</h2>
+          <div className="rounded-md bg-surface px-3.5 py-3">
+            <p className="text-caption leading-[1.45] text-ink">
               {lastError.message}
             </p>
-            <p className="mt-1 text-[12.5px] text-ink-faint">
+            <p className="mt-1 text-micro text-ink-faint">
               {lastError.where} ·{' '}
               {new Date(lastError.at).toLocaleString('ru-RU', {
                 day: 'numeric',
@@ -500,7 +571,7 @@ export function SettingsPage() {
                 setErrors([])
                 toast.show('Журнал ошибок очищен')
               }}
-              className="mt-2 min-h-11 rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+              className="mt-2 min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
             >
               Очистить журнал
             </button>
@@ -521,7 +592,7 @@ export function SettingsPage() {
       />
 
       <section className="mt-6 text-center">
-        <p className="text-[13px] text-ink-muted">
+        <p className="text-caption text-ink-muted">
           Версия {__APP_VERSION__} · сборка {__BUILD_COMMIT__}
           {RELEASE_NOTE ? (
             <>

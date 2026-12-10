@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/db'
 import type { Category, Entry, Group, ReceiptItem } from '@/db/types'
 import { todayISO } from '@/lib/date'
-import { periodRange, type PeriodId } from '@/features/stats/aggregate'
+import { statsRange, type CustomRange, type RangeId } from '@/features/stats/aggregate'
 
 export interface StatsData {
   entries: Entry[] | undefined
@@ -20,9 +20,12 @@ export interface StatsData {
  * Позиции чеков запрашиваем только когда они реально нужны: если среди покупок
  * периода нет ни одной записи с чеком, второй запрос не выполняется.
  */
-export function useStatsData(period: PeriodId): StatsData {
+export function useStatsData(period: RangeId, customRange?: CustomRange): StatsData {
   const today = todayISO()
-  const range = useMemo(() => periodRange(period, today), [period, today])
+  const range = useMemo(
+    () => statsRange(period, today, customRange),
+    [period, today, customRange?.start, customRange?.end],
+  )
 
   const live = useLiveQuery(async () => {
     const entries = await db.entries

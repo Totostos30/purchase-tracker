@@ -16,6 +16,7 @@ import { formatAmount, parseMoneyInput } from '@/lib/money'
 import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
+import { tapHaptic } from '@/lib/haptics'
 
 export interface IncomeDraft {
   amountCents?: number
@@ -100,6 +101,7 @@ export function IncomeSheet({ open, onClose, categories, draft, entry = null }: 
         })
         toast.show('Доход добавлен')
       }
+      tapHaptic('medium')
       onClose()
     } catch {
       setError('Не удалось сохранить. Попробуйте ещё раз.')
@@ -114,6 +116,7 @@ export function IncomeSheet({ open, onClose, categories, draft, entry = null }: 
     setSaving(true)
     try {
       await deleteEntry(entry.id)
+      tapHaptic('medium')
       onClose()
       toast.show('Доход удалён', {
         label: 'Вернуть',
@@ -155,13 +158,13 @@ export function IncomeSheet({ open, onClose, categories, draft, entry = null }: 
                     setCategoryId((prev) => (prev === category.id ? null : category.id))
                   }
                 >
-                  <Icon name={(category.icon ?? 'tag') as IconName} size={15} />
+                  <Icon name={(category.icon ?? 'tag') as IconName} size={16} />
                   {category.name}
                 </Chip>
               ))}
             </div>
           ) : (
-            <p className="mt-1.5 text-[13px] text-ink-faint">
+            <p className="mt-1.5 text-caption text-ink-faint">
               Категории доходов появятся после первого запуска.
             </p>
           )}
@@ -185,11 +188,11 @@ export function IncomeSheet({ open, onClose, categories, draft, entry = null }: 
                 setError(null)
               }}
               aria-label="Другая дата"
-              className="min-h-11 flex-1 rounded-[var(--r-sm)] border border-line bg-surface px-3 text-[16px] outline-none focus:border-accent"
+              className="min-h-11 flex-1 rounded-sm border border-line-input bg-surface px-3 text-body outline-none focus:border-accent"
             />
           </div>
           {date !== today && date !== yesterday ? (
-            <p className="mt-1.5 text-[13px] text-ink-faint">{dayMonth(date)}</p>
+            <p className="mt-1.5 text-caption text-ink-faint">{dayMonth(date)}</p>
           ) : null}
         </div>
 
@@ -229,9 +232,9 @@ export function IncomeSheet({ open, onClose, categories, draft, entry = null }: 
             type="button"
             onClick={remove}
             disabled={saving}
-            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--r-md)] text-[14px] text-danger active:bg-surface-2 disabled:opacity-50"
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-small text-danger active:bg-surface-2 disabled:opacity-50"
           >
-            <Icon name="trash" size={17} />
+            <Icon name="trash" size={16} />
             Удалить доход
           </button>
         )}

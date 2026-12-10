@@ -90,17 +90,17 @@ export function UpdateBlock() {
 
   return (
     <section className="mt-5">
-      <h2 className="pb-2 text-[13px] text-ink-muted">Обновления</h2>
-      <div className="rounded-[var(--r-md)] bg-surface px-3.5 py-3">
+      <h2 className="pb-2 text-caption text-ink-muted">Обновления</h2>
+      <div className="rounded-md bg-surface px-3.5 py-3">
         {available && release ? (
           <>
-            <p className="text-[16px] text-ink">Доступно обновление {release.version}</p>
-            <p className="mt-0.5 text-[13px] leading-[1.45] text-ink-muted">
+            <p className="text-body text-ink">Доступно обновление {release.version}</p>
+            <p className="mt-0.5 text-caption leading-[1.45] text-ink-muted">
               Сейчас {CURRENT}
               {release.apkSize ? ` · APK ${humanSize(release.apkSize)}` : ''}
               {release.publishedAt ? ` · ${new Date(release.publishedAt).toLocaleDateString('ru-RU')}` : ''}
             </p>
-            <p className="mt-0.5 text-[12.5px] text-ink-faint">
+            <p className="mt-0.5 text-micro text-ink-faint">
               {release.sha256Url
                 ? 'SHA-256 файла опубликован: после скачивания проверим его перед установкой.'
                 : 'SHA-256 к релизу не приложен — проверку файла выполнит только Android.'}
@@ -117,7 +117,7 @@ export function UpdateBlock() {
                     }}
                   />
                 </div>
-                <p className="mt-1 text-[12.5px] text-ink-faint">Скачиваем… {progress}%</p>
+                <p className="mt-1 text-micro text-ink-faint">Скачиваем… {progress}%</p>
               </div>
             )}
 
@@ -125,7 +125,7 @@ export function UpdateBlock() {
               type="button"
               disabled={phase === 'downloading' || phase === 'installing'}
               onClick={install}
-              className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-[15px] font-medium text-accent-ink disabled:opacity-50"
+              className="mt-3 min-h-11 w-full rounded-full bg-accent px-4 text-body font-medium text-accent-ink disabled:opacity-50"
             >
               {phase === 'downloading'
                 ? 'Скачиваем…'
@@ -138,7 +138,7 @@ export function UpdateBlock() {
           </>
         ) : (
           <>
-            <p className="text-[13px] leading-[1.45] text-ink-muted">
+            <p className="text-caption leading-[1.45] text-ink-muted">
               Версия {CURRENT}. Обновления берутся из GitHub Releases — приложение проверяет их при
               открытии настроек.
             </p>
@@ -146,12 +146,12 @@ export function UpdateBlock() {
               type="button"
               disabled={busy}
               onClick={() => void runCheck(true)}
-              className="mt-3 min-h-11 w-full rounded-full bg-surface-2 px-4 text-[15px] text-ink disabled:opacity-50"
+              className="mt-3 min-h-11 w-full rounded-full bg-surface-2 px-4 text-body text-ink disabled:opacity-50"
             >
               {phase === 'checking' ? 'Проверяем…' : 'Проверить обновление'}
             </button>
             {status?.kind === 'none' && (
-              <p className="mt-2 text-[13px] text-ink-faint">
+              <p className="mt-2 text-caption text-ink-faint">
                 Установлена последняя версия{status.latest ? ` (${status.latest})` : ''}.
               </p>
             )}
@@ -160,13 +160,13 @@ export function UpdateBlock() {
 
         {error && (
           <>
-            <p className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2 text-[13px] leading-[1.45] text-danger">
+            <p className="mt-2 rounded-sm bg-surface-2 px-3 py-2 text-caption leading-[1.45] text-danger">
               {error}
             </p>
             <button
               type="button"
               onClick={openReleasesPage}
-              className="mt-2 min-h-11 w-full rounded-full bg-surface-2 px-4 text-[14px] text-ink"
+              className="mt-2 min-h-11 w-full rounded-full bg-surface-2 px-4 text-small text-ink"
             >
               Скачать APK вручную
             </button>

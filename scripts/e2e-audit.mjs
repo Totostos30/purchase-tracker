@@ -87,12 +87,9 @@ await page.evaluate(async () => {
 
 await go('/')
 const chips = await page.evaluate(() => {
-  // Берём только ряд категорий: ряд групп начинается с чипа «Все группы»
-  const lists = [...document.querySelectorAll('[role="tablist"]')]
-  const categoryList = lists.find(
-    (list) => ![...list.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent?.includes('Все группы')),
-  )
-  return [...(categoryList?.querySelectorAll('[role="tab"]') ?? [])].map((el) => el.textContent?.trim() ?? '')
+  // Ряд категорий: фильтр помечен aria-label, группы — отдельный ряд
+  const list = document.querySelector('[aria-label="Фильтр по категориям"]')
+  return [...(list?.querySelectorAll('button') ?? [])].map((el) => el.textContent?.trim() ?? '')
 })
 const usedCategories = await page.evaluate(async () => {
   const db = await new Promise((resolve) => {
@@ -311,7 +308,7 @@ const totals = await page.evaluate(async () => {
   return all.filter((e) => e.kind === 'expense' && e.date.startsWith(month)).reduce((s, e) => s + e.amountCents, 0)
 })
 check('в базе есть расходы за месяц', totals > 0, String(totals))
-await page.getByRole('tab', { name: 'Год' }).click().catch(async () => {
+await page.getByRole('button', { name: 'Год', exact: true }).click().catch(async () => {
   await page.getByText('Год', { exact: true }).click()
 })
 await page.waitForTimeout(600)
@@ -333,7 +330,13 @@ check('бэкап скачивается файлом', Boolean(path), download.
 
 const before = (await dbAll('entries')).length
 await page.locator('input[type=file]').setInputFiles(path)
-await page.waitForTimeout(1200)
+await page.waitForTimeout(900)
+const afterPick = (await dbAll('entries')).length
+check('выбор файла не заменяет данные сразу', afterPick === before, `${before} → ${afterPick}`)
+const confirmImport = page.getByRole('button', { name: 'Заменить данные' })
+check('показано подтверждение импорта', (await confirmImport.count()) === 1)
+await confirmImport.click()
+await page.waitForTimeout(1400)
 const after = (await dbAll('entries')).length
 check('импорт восстанавливает то же число записей', before === after, `${before} → ${after}`)
 
@@ -403,14 +406,20 @@ await page.waitForTimeout(700)
 const allText = (await page.locator('main').innerText()).replace(/\u00a0/g, ' ')
 check('без фильтра день показывает 6 000 ₽', allText.includes('−6 000'), allText.replace(/\s+/g, ' ').slice(0, 90))
 
-await page.getByRole('tab', { name: /Продукты/ }).click()
+await page
+  .getByRole('group', { name: 'Фильтр по категориям' })
+  .getByRole('button', { name: 'Продукты', exact: true })
+  .click()
 await page.waitForTimeout(600)
 const filteredText = (await page.locator('main').innerText()).replace(/\u00a0/g, ' ')
 check('при фильтре день и месяц показывают 1 000 ₽', filteredText.includes('−1 000'), filteredText.replace(/\s+/g, ' ').slice(0, 110))
 check('при фильтре старая сумма дня не остаётся', !filteredText.includes('−6 000'))
 
 // H2. Доход нельзя редактировать формой покупки
-await page.getByRole('tab', { name: 'Все', exact: true }).click()
+await page
+  .getByRole('group', { name: 'Фильтр по категориям' })
+  .getByRole('button', { name: 'Все', exact: true })
+  .click()
 await page.waitForTimeout(400)
 await go('/money')
 await page.getByRole('button', { name: /Добавить доход/ }).first().click()
@@ -491,7 +500,10 @@ await page.locator('input[type=file]').setInputFiles({
   mimeType: 'application/json',
   buffer: Buffer.from(brokenBackup),
 })
-await page.waitForTimeout(1200)
+await page.waitForTimeout(600)
+const emptyConfirm = page.getByRole('button', { name: 'Заменить данные' })
+if (await emptyConfirm.count()) await emptyConfirm.click()
+await page.waitForTimeout(1400)
 const cats = await dbAll('categories')
 check('после пустого бэкапа категории на месте', cats.length >= 18, String(cats.length))
 
@@ -503,7 +515,7 @@ await page.evaluate(() => {
 })
 
 const focusStops = []
-for (let index = 0; index < 20; index += 1) {
+for (let index = 0; index < 30; index += 1) {
   await page.keyboard.press('Tab')
   const info = await page.evaluate(() => {
     const el = document.activeElement

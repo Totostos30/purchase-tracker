@@ -101,7 +101,7 @@ export function SavingsTab() {
 
           <div className="mt-4">
             <PrimaryButton onClick={openCreate}>
-              <Icon name="plus" size={18} />
+              <Icon name="plus" size={20} />
               Новая копилка
             </PrimaryButton>
           </div>
@@ -123,12 +123,12 @@ export function SavingsTab() {
 
       {archived.length > 0 && (
         <div className="mt-5">
-          <h2 className="pb-2 text-[13px] text-ink-muted">Архив</h2>
+          <h2 className="pb-2 text-caption text-ink-muted">Архив</h2>
           <ul className="space-y-1.5">
             {archived.map((pot) => (
-              <li key={pot.id} className="flex items-center gap-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2">
+              <li key={pot.id} className="flex items-center gap-2 rounded-sm bg-surface-2 px-3 py-2">
                 <Icon name={pot.icon as IconName} size={16} className="shrink-0 text-ink-muted" />
-                <span className="min-w-0 flex-1 truncate text-[14px] text-ink-muted">{pot.title}</span>
+                <span className="min-w-0 flex-1 truncate text-small text-ink-muted">{pot.title}</span>
                 <SecondaryButton onClick={() => openEdit(pot)}>Изменить</SecondaryButton>
               </li>
             ))}
@@ -176,19 +176,19 @@ function PotCard({
           ? { duration: 0 }
           : { duration: 0.36, delay: Math.min(index, 5) * 0.04, ease: EASE_ENTER }
       }
-      className="rounded-[var(--r-md)] border border-line bg-surface p-4"
+      className="rounded-md border border-line bg-surface p-4"
     >
       <div className="flex items-start gap-3">
         <span
-          className="grid size-10 shrink-0 place-items-center rounded-[10px] text-[19px]"
+          className="grid size-10 shrink-0 place-items-center rounded-sm text-title"
           style={{ background: `color-mix(in oklab, ${pot.color} 16%, transparent)` }}
           aria-hidden
         >
           <Icon name={pot.icon as IconName} size={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[17px] font-semibold leading-6">{pot.title}</h3>
-          <p className="truncate text-[13px] leading-[18px] text-ink-muted">
+          <h3 className="truncate text-title font-semibold leading-6">{pot.title}</h3>
+          <p className="truncate text-caption leading-[18px] text-ink-muted">
             {target > 0
               ? reached
                 ? 'Цель набрана'
@@ -197,7 +197,7 @@ function PotCard({
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <p className={`tnum whitespace-nowrap text-[20px] leading-[26px] ${negative ? 'text-danger' : 'text-savings'}`}>
+          <p className={`tnum whitespace-nowrap text-num-lg leading-[26px] ${negative ? 'text-danger' : 'text-savings'}`}>
             {formatMoney(balance)}
           </p>
           <button
@@ -206,7 +206,7 @@ function PotCard({
             aria-label={`Изменить копилку: ${pot.title}`}
             className="relative grid size-8 place-items-center rounded-full bg-surface-2 text-ink-muted after:absolute after:-inset-[3px] after:rounded-full after:content-['']"
           >
-            <Icon name="pencil" size={15} />
+            <Icon name="pencil" size={16} />
           </button>
         </div>
       </div>
@@ -220,7 +220,7 @@ function PotCard({
               label={`${pot.title}: ${percent}% цели`}
             />
           </div>
-          <p className="mt-1.5 text-[13px] leading-[18px] text-ink-muted">
+          <p className="mt-1.5 text-caption leading-[18px] text-ink-muted">
             <span className="tnum">{percent}%</span> ·{' '}
             <span className="tnum">{formatAmount(balance)}</span> из{' '}
             <span className="tnum">{formatAmount(target)}</span>{currencySymbol()}</p>

@@ -100,7 +100,7 @@ export function DebtsTab() {
 
           <div className="mt-4">
             <PrimaryButton onClick={() => setCreateOpen(true)}>
-              <Icon name="plus" size={18} />
+              <Icon name="plus" size={20} />
               Добавить долг
             </PrimaryButton>
           </div>
@@ -150,8 +150,8 @@ function LoanHeading({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3 px-1 pb-1">
-      <h2 className="text-[13px] font-medium text-ink-muted">{title}</h2>
-      <p className="text-[13px] text-ink-muted">
+      <h2 className="text-caption font-medium text-ink-muted">{title}</h2>
+      <p className="text-caption text-ink-muted">
         {count} {plural(count, 'долг', 'долга', 'долгов')} ·{' '}
         <span className="tnum">{formatMoney(totalCents)}</span>
       </p>
@@ -183,20 +183,20 @@ function LoanCard({
           ? { duration: 0 }
           : { duration: 0.36, delay: Math.min(index, 5) * 0.04, ease: EASE_ENTER }
       }
-      className="rounded-[var(--r-md)] border border-line bg-surface p-4"
+      className="rounded-md border border-line bg-surface p-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-[17px] font-semibold leading-6">{loan.person}</h3>
-          <p className={`mt-0.5 text-[13px] leading-[18px] ${toneClass(due.tone)}`}>{due.text}</p>
+          <h3 className="truncate text-title font-semibold leading-6">{loan.person}</h3>
+          <p className={`mt-0.5 text-caption leading-[18px] ${toneClass(due.tone)}`}>{due.text}</p>
         </div>
-        <p className="tnum shrink-0 whitespace-nowrap text-[20px] leading-[26px] text-debt">
+        <p className="tnum shrink-0 whitespace-nowrap text-num-lg leading-[26px] text-debt">
           {formatMoney(state.outstandingCents)}
         </p>
       </div>
 
       {loan.note ? (
-        <p className="mt-1 truncate text-[13px] leading-[18px] text-ink-faint">{loan.note}</p>
+        <p className="mt-1 truncate text-caption leading-[18px] text-ink-faint">{loan.note}</p>
       ) : null}
 
       <div className="mt-3">
@@ -206,7 +206,7 @@ function LoanCard({
           label={`${loan.person}: возвращено ${Math.round(ratio * 100)}%`}
         />
       </div>
-      <p className="mt-1.5 text-[13px] leading-[18px] text-ink-muted">
+      <p className="mt-1.5 text-caption leading-[18px] text-ink-muted">
         Возвращено <span className="tnum">{formatAmount(repaid)}</span> из{' '}
         <span className="tnum">{formatAmount(loan.principalCents)}</span>{currencySymbol()}</p>
 

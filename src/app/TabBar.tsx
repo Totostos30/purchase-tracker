@@ -3,6 +3,7 @@ import { navItems } from '@/features/registry'
 import { useFeatureStore } from '@/features/settings/featureStore'
 import { Icon } from '@/ui/Icon'
 import { navigate } from '@/lib/router'
+import { tapHaptic } from '@/lib/haptics'
 
 interface TabBarProps {
   currentPath: string
@@ -44,7 +45,7 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
           />
         </span>
         <span
-          className={`text-[11.5px] leading-none tracking-[0.01em] transition-colors duration-150 ${
+          className={`text-tab leading-none tracking-[0.01em] transition-colors duration-150 ${
             active ? 'text-ink' : 'text-ink-muted'
           }`}
         >
@@ -70,7 +71,10 @@ export function TabBar({ currentPath, addOpen, onAdd }: TabBarProps) {
         <div className="relative flex items-center justify-center">
           <motion.button
             type="button"
-            onClick={onAdd}
+            onClick={() => {
+              tapHaptic('light')
+              onAdd()
+            }}
             aria-label={addOpen ? 'Закрыть форму' : 'Добавить покупку'}
             aria-expanded={addOpen}
             className="grid size-[52px] place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-fab)] active:scale-95"

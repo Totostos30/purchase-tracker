@@ -12,6 +12,7 @@ import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 import { currencySymbol } from '@/lib/currency'
+import { tapHaptic } from '@/lib/haptics'
 
 /** Ввод суммы обычной клавиатурой телефона: «1 234,56» */
 function formatAmountTyping(value: string): string {
@@ -119,6 +120,7 @@ export function EntryEditor() {
           },
         })
       }
+      tapHaptic('medium')
       close()
     } finally {
       savingRef.current = false
@@ -130,6 +132,7 @@ export function EntryEditor() {
     if (!entry) return
     const snapshot = { ...entry }
     await deleteEntry(entry.id)
+    tapHaptic('medium')
     close()
     toast.show('Покупка удалена', {
       label: 'Вернуть',
@@ -151,7 +154,7 @@ export function EntryEditor() {
             type="button"
             onClick={save}
             disabled={!valid || saving}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--r-md)] bg-accent text-[16px] font-medium text-accent-ink disabled:opacity-40"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-accent text-body font-medium text-accent-ink disabled:opacity-40"
           >
             {isEdit ? 'Сохранить' : 'Добавить'}
             {valid && <span className="tnum opacity-90">{formatMoney(cents)}</span>}
@@ -162,8 +165,8 @@ export function EntryEditor() {
       {/* Сумма — обычная клавиатура телефона */}
       <div>
         <label className="block">
-          <span className="text-[13px] text-ink-muted">Сумма</span>
-          <div className="mt-1 flex items-center gap-2 rounded-[var(--r-sm)] border border-line bg-base px-3 focus-within:border-accent">
+          <span className="text-caption text-ink-muted">Сумма</span>
+          <div className="mt-1 flex items-center gap-2 rounded-sm border border-line-input bg-base px-3 focus-within:border-accent">
             <input
               ref={amountRef}
               value={formatAmountTyping(amount)}
@@ -171,10 +174,22 @@ export function EntryEditor() {
               inputMode="decimal"
               placeholder="0"
               aria-label="Сумма покупки"
-              className="tnum min-h-[56px] w-full bg-transparent text-[30px] outline-none placeholder:text-ink-faint"
+              aria-describedby="entry-amount-hint"
+              className="tnum min-h-[56px] w-full bg-transparent text-display outline-none placeholder:text-ink-faint"
             />
-            <span className="text-[22px] text-ink-faint" aria-hidden>{currencySymbol()}</span>
+            <span className="text-num-lg text-ink-faint" aria-hidden>{currencySymbol()}</span>
           </div>
+          {/* Почему кнопка неактивна — видно сразу, а не после попытки сохранить */}
+          <p
+            id="entry-amount-hint"
+            className={`mt-1.5 text-caption ${amount.trim() !== '' && !valid ? 'text-danger' : 'text-ink-muted'}`}
+          >
+            {amount.trim() === ''
+              ? 'Введите сумму, чтобы сохранить покупку'
+              : !valid
+                ? 'Сумма должна быть больше нуля'
+                : ''}
+          </p>
         </label>
       </div>
 
@@ -182,13 +197,13 @@ export function EntryEditor() {
       <div className="mt-3">
         <div className="flex items-end gap-2">
           <label className="min-w-0 flex-1">
-            <span className="text-[13px] text-ink-muted">Название покупки</span>
+            <span className="text-caption text-ink-muted">Название покупки</span>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value.slice(0, 60))}
               placeholder="Молоко, обед, метро…"
               enterKeyHint="next"
-              className="mt-1 min-h-[48px] w-full rounded-[var(--r-sm)] border border-line bg-base px-3 py-2.5 text-[16px] outline-none placeholder:text-ink-faint focus:border-accent"
+              className="mt-1 min-h-[48px] w-full rounded-sm border border-line-input bg-base px-3 py-2.5 text-body outline-none placeholder:text-ink-faint focus:border-accent"
             />
           </label>
           {!isEdit && (
@@ -199,9 +214,9 @@ export function EntryEditor() {
                 receiptFlow.open()
               }}
               aria-label="Сканировать чек"
-              className="grid size-[48px] shrink-0 place-items-center rounded-[var(--r-sm)] bg-surface-2 text-ink-muted active:opacity-80"
+              className="grid size-[48px] shrink-0 place-items-center rounded-sm bg-surface-2 text-ink-muted active:opacity-80"
             >
-              <Icon name="camera" size={21} />
+              <Icon name="camera" size={20} />
             </button>
           )}
         </div>
@@ -209,7 +224,7 @@ export function EntryEditor() {
 
       {/* Категория */}
       <div className="mt-3">
-        <p className="text-[13px] text-ink-muted">Категория</p>
+        <p className="text-caption text-ink-muted">Категория</p>
         <div className="no-scrollbar -mx-1 mt-1.5 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {sortedCategories.map((c) => {
             const active = categoryId === c.id
@@ -219,7 +234,7 @@ export function EntryEditor() {
                 type="button"
                 onClick={() => setCategoryId(c.id)}
                 aria-pressed={active}
-                className={`relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors ${
+                className={`relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-caption transition-colors ${
                   active ? 'border-transparent text-accent-ink' : 'border-line text-ink-muted'
                 }`}
               >
@@ -231,7 +246,7 @@ export function EntryEditor() {
                   />
                 )}
                 <span className="relative" aria-hidden>
-                  <Icon name={c.icon as IconName} size={15} />
+                  <Icon name={c.icon as IconName} size={16} />
                 </span>
                 <span className="relative">{c.name}</span>
               </button>
@@ -242,9 +257,9 @@ export function EntryEditor() {
 
       {/* Группа: показываем, если покупка входит в группу */}
       {isEdit && entry?.groupId && groupTitle && (
-        <div className="mt-3 flex items-center gap-2 rounded-[var(--r-sm)] bg-surface px-3.5 py-2.5">
+        <div className="mt-3 flex items-center gap-2 rounded-sm bg-surface px-3.5 py-2.5">
           <Icon name="receipt" size={16} className="shrink-0 text-ink-muted" />
-          <span className="min-w-0 flex-1 truncate text-[13px] text-ink-muted">
+          <span className="min-w-0 flex-1 truncate text-caption text-ink-muted">
             В группе «{groupTitle}»
           </span>
           <button
@@ -254,7 +269,7 @@ export function EntryEditor() {
               toast.show('Покупка убрана из группы')
               close()
             }}
-            className="min-h-9 shrink-0 rounded-full px-3 text-[13px] text-ink-muted active:bg-surface-2"
+            className="min-h-9 shrink-0 rounded-full px-3 text-caption text-ink-muted active:bg-surface-2"
           >
             Убрать из группы
           </button>
@@ -263,7 +278,7 @@ export function EntryEditor() {
 
       {/* Дата */}
       <div className="mb-3 mt-3">
-        <p className="text-[13px] text-ink-muted">Дата</p>
+        <p className="text-caption text-ink-muted">Дата</p>
         <div className="mt-1.5 flex gap-1.5">
           {[
             { label: 'Сегодня', value: todayISO() },
@@ -273,7 +288,7 @@ export function EntryEditor() {
               key={d.label}
               type="button"
               onClick={() => setDate(d.value)}
-              className={`min-h-11 rounded-full px-3.5 text-[13px] ${
+              className={`min-h-11 rounded-full px-3.5 text-caption ${
                 date === d.value ? 'bg-surface-2 font-medium text-ink' : 'text-ink-muted'
               }`}
             >
@@ -281,10 +296,10 @@ export function EntryEditor() {
             </button>
           ))}
           <label
-            className={`flex min-h-11 items-center rounded-full px-3 text-[13px] ${
+            className={`flex min-h-11 items-center rounded-full border px-3 text-caption ${
               date !== todayISO() && date !== addDays(todayISO(), -1)
-                ? 'bg-surface-2 font-medium text-ink'
-                : 'text-ink-muted'
+                ? 'border-line-input bg-surface-2 font-medium text-ink'
+                : 'border-line-input bg-surface text-ink-muted'
             }`}
           >
             <input
@@ -292,7 +307,7 @@ export function EntryEditor() {
               value={date}
               max={todayISO()}
               onChange={(e) => setDate(e.target.value || todayISO())}
-              className="w-[124px] bg-transparent text-[13px] outline-none"
+              className="h-11 w-[132px] bg-transparent text-caption outline-none"
               aria-label="Другая дата"
             />
           </label>
@@ -303,9 +318,9 @@ export function EntryEditor() {
         <button
           type="button"
           onClick={remove}
-          className="mb-3 mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--r-md)] text-[14px] text-danger active:bg-surface-2"
+          className="mb-3 mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-small text-danger active:bg-surface-2"
         >
-          <Icon name="trash" size={17} />
+          <Icon name="trash" size={16} />
           Удалить покупку
         </button>
       )}

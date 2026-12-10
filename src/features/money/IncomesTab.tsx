@@ -141,7 +141,7 @@ export function IncomesTab() {
 
           <div className="mt-4">
             <PrimaryButton onClick={() => openSheet(null)}>
-              <Icon name="plus" size={18} />
+              <Icon name="plus" size={20} />
               Добавить доход
             </PrimaryButton>
           </div>
@@ -150,8 +150,8 @@ export function IncomesTab() {
           {months.map((month) => (
             <section key={month.key} className="mt-5" aria-label={month.label}>
               <div className="flex items-baseline justify-between gap-3 px-1 pb-1">
-                <h2 className="text-[13px] font-medium capitalize text-ink-muted">{month.label}</h2>
-                <p className="tnum text-[13px] text-ink-muted">
+                <h2 className="text-caption font-medium capitalize text-ink-muted">{month.label}</h2>
+                <p className="tnum text-caption text-ink-muted">
                   {formatMoney(month.totalCents, { sign: true })}
                 </p>
               </div>
@@ -223,19 +223,19 @@ function IncomeRow({
         className="flex w-full items-center gap-3 py-2.5 text-left active:opacity-80"
       >
         <span
-          className="grid size-9 shrink-0 place-items-center rounded-[10px] text-[17px]"
+          className="grid size-9 shrink-0 place-items-center rounded-sm text-title"
           style={{ background: `color-mix(in oklab, ${color} 16%, transparent)` }}
           aria-hidden
         >
           <Icon name={(category?.icon ?? 'money') as IconName} size={16} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] leading-6">{title}</span>
-          <span className="block truncate text-[13px] leading-[18px] text-ink-muted">
+          <span className="block truncate text-body leading-6">{title}</span>
+          <span className="block truncate text-caption leading-[18px] text-ink-muted">
             {meta.join(' · ')}
           </span>
         </span>
-        <span className="tnum shrink-0 whitespace-nowrap text-[16px] leading-[22px] text-income">
+        <span className="tnum shrink-0 whitespace-nowrap text-body leading-[22px] text-income">
           {formatMoney(entry.amountCents, { sign: true })}
         </span>
       </button>

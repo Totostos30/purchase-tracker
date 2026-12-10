@@ -86,7 +86,7 @@ export function LoanCreateSheet({ open, onClose }: { open: boolean; onClose: () 
   return (
     <Sheet open={open} onClose={onClose} title="Новый долг">
       <div className="pb-2">
-        <div role="group" aria-label="Направление долга" className="flex gap-1 rounded-[var(--r-sm)] bg-surface-2 p-1">
+        <div role="group" aria-label="Направление долга" className="flex gap-1 rounded-sm bg-surface-2 p-1">
           {DIRECTIONS.map((option) => {
             const active = direction === option.id
             return (
@@ -95,7 +95,7 @@ export function LoanCreateSheet({ open, onClose }: { open: boolean; onClose: () 
                 type="button"
                 onClick={() => setDirection(option.id)}
                 aria-pressed={active}
-                className="relative flex min-h-11 flex-1 items-center justify-center rounded-[calc(var(--r-sm)-2px)] px-2 text-[14px]"
+                className="relative flex min-h-11 flex-1 items-center justify-center rounded-[calc(var(--r-sm)-2px)] px-2 text-small"
               >
                 {active && (
                   <motion.span
@@ -154,7 +154,7 @@ export function LoanCreateSheet({ open, onClose }: { open: boolean; onClose: () 
                 setError(null)
               }}
               aria-label="Срок возврата"
-              className="min-h-11 flex-1 rounded-[var(--r-sm)] border border-line bg-surface px-3 text-[16px] outline-none focus:border-accent"
+              className="min-h-11 flex-1 rounded-sm border border-line-input bg-surface px-3 text-body outline-none focus:border-accent"
             />
           </div>
         </div>
@@ -254,7 +254,7 @@ export function LoanRepaySheet({
     <Sheet open={open} onClose={onClose} title="Вернуть часть">
       <div className="pb-2">
         {loan ? (
-          <p className="text-[13px] leading-[18px] text-ink-muted">
+          <p className="text-caption leading-[18px] text-ink-muted">
             {loan.person} · остаток {formatMoney(outstanding)}
           </p>
         ) : null}

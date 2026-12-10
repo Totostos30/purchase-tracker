@@ -112,7 +112,7 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
 
   return (
     <section className="mt-7" aria-labelledby="stats-donut">
-      <h2 id="stats-donut" className="text-[13px] font-medium text-ink-muted">
+      <h2 id="stats-donut" className="text-caption font-medium text-ink-muted">
         Куда уходят деньги
       </h2>
 
@@ -187,9 +187,9 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
                 type="button"
                 onClick={() => setOpenId(null)}
                 aria-label={`${selected.slice.name}: ${money(selected.slice.totalCents)}, ${selected.percent}%. Показать «Всего»`}
-                className="pointer-events-auto grid max-w-[136px] justify-items-center gap-0.5 rounded-[var(--r-sm)] px-2 py-1.5 text-center transition-opacity active:opacity-70"
+                className="pointer-events-auto grid max-w-[136px] justify-items-center gap-0.5 rounded-sm px-2 py-1.5 text-center transition-opacity active:opacity-70"
               >
-                <span className="line-clamp-2 text-[12.5px] leading-[1.25] text-ink-muted">
+                <span className="line-clamp-2 text-micro leading-[1.25] text-ink-muted">
                   {selected.slice.name}
                 </span>
                 <FitText
@@ -199,13 +199,13 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
                   limit={132}
                   className="tnum block whitespace-nowrap leading-tight text-ink"
                 />
-                <span className="tnum text-[12px] leading-none text-ink-faint">
+                <span className="tnum text-micro leading-none text-ink-faint">
                   {selected.percent}%
                 </span>
               </button>
             ) : (
               <div className="px-2 text-center">
-                <p className="text-[15px] leading-none text-ink-muted">Всего</p>
+                <p className="text-body leading-none text-ink-muted">Всего</p>
                 <FitText
                   text={money(totalCents)}
                   max={27}
@@ -240,14 +240,14 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
                   style={{ background: slice.color }}
                   aria-hidden
                 />
-                <span className="w-5 shrink-0 text-center text-[14px]" aria-hidden>
-                  <Icon name={slice.icon as IconName} size={15} />
+                <span className="w-5 shrink-0 text-center text-small" aria-hidden>
+                  <Icon name={slice.icon as IconName} size={16} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{slice.name}</span>
-                <span className="tnum shrink-0 whitespace-nowrap text-[14px] text-ink">
+                <span className="line-clamp-2 min-w-0 flex-1 text-small text-ink">{slice.name}</span>
+                <span className="tnum shrink-0 whitespace-nowrap text-small text-ink">
                   {money(slice.totalCents)}
                 </span>
-                <span className="tnum w-9 shrink-0 text-right text-[13px] text-ink-muted">
+                <span className="tnum w-9 shrink-0 text-right text-caption text-ink-muted">
                   {percents[index] ?? 0}%
                 </span>
                 <Icon
@@ -272,7 +272,7 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
                     {visible.map((entry) => (
                       <li
                         key={entry.id}
-                        className="flex items-baseline gap-2 py-1.5 text-[13px] leading-snug"
+                        className="flex items-baseline gap-2 py-1.5 text-caption leading-snug"
                       >
                         <span className="min-w-0 flex-1 truncate text-ink-muted">
                           {entry.title || entry.note || 'Покупка'}
@@ -284,7 +284,7 @@ export function DonutChart({ slices, percents, totalCents, expenses, groupEntrie
                       </li>
                     ))}
                     {rest > 0 && (
-                      <li className="py-1.5 text-[13px] text-ink-muted">и ещё {rest}</li>
+                      <li className="py-1.5 text-caption text-ink-muted">и ещё {rest}</li>
                     )}
                   </motion.ul>
                 )}

@@ -52,7 +52,7 @@ export function CategoriesPage() {
     return (
       <div className="space-y-2 px-4 pt-1" aria-hidden>
         {[28, 64, 64, 64, 64].map((h, i) => (
-          <div key={i} className="animate-pulse rounded-[var(--r-sm)] bg-surface-2" style={{ height: h }} />
+          <div key={i} className="animate-pulse rounded-sm bg-surface-2" style={{ height: h }} />
         ))}
       </div>
     )
@@ -63,20 +63,20 @@ export function CategoriesPage() {
       {sections.map((section) => (
         <section key={section.kind} className="mt-2 first:mt-0">
           <header className="flex items-center justify-between px-1 pb-2">
-            <h2 className="text-[13px] font-medium tracking-[0.02em] text-ink-muted">
+            <h2 className="text-caption font-medium tracking-[0.02em] text-ink-muted">
               {section.title}
             </h2>
             <button
               type="button"
               onClick={() => openNew(section.kind)}
-              className="flex min-h-11 items-center gap-1 rounded-full px-2 text-[13px] font-medium text-accent active:bg-surface-2"
+              className="flex min-h-11 items-center gap-1 rounded-full px-2 text-caption font-medium text-accent active:bg-surface-2"
             >
-              <Icon name="plus" size={15} />
+              <Icon name="plus" size={16} />
               Добавить
             </button>
           </header>
 
-          <ul className="overflow-hidden rounded-[var(--r-md)] bg-surface">
+          <ul className="overflow-hidden rounded-md bg-surface">
             {active
               .filter((c) => c.kind === section.kind)
               .map((c, i, arr) => {
@@ -91,15 +91,15 @@ export function CategoriesPage() {
                       }`}
                     >
                       <span
-                        className="grid size-9 shrink-0 place-items-center rounded-[10px] text-[17px]"
+                        className="grid size-9 shrink-0 place-items-center rounded-sm text-title"
                         style={{ background: `color-mix(in oklab, ${c.color} 16%, transparent)` }}
                         aria-hidden
                       >
                         <Icon name={c.icon as IconName} size={20} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px]">{c.name}</span>
-                        <span className="block text-[13px] text-ink-faint">
+                        <span className="block truncate text-body">{c.name}</span>
+                        <span className="block text-caption text-ink-faint">
                           {n > 0 ? `${n} ${plural(n, 'запись', 'записи', 'записей')}` : 'пока пусто'}
                         </span>
                       </span>
@@ -117,7 +117,7 @@ export function CategoriesPage() {
           <button
             type="button"
             onClick={() => setShowArchive((v) => !v)}
-            className="flex w-full items-center justify-between px-1 pb-2 text-[13px] font-medium text-ink-faint"
+            className="flex w-full items-center justify-between px-1 pb-2 text-caption font-medium text-ink-faint"
             aria-expanded={showArchive}
           >
             <span>В архиве · {archived.length}</span>
@@ -129,7 +129,7 @@ export function CategoriesPage() {
           <AnimatePresence initial={false}>
             {showArchive && (
               <motion.ul
-                className="overflow-hidden rounded-[var(--r-md)] bg-surface"
+                className="overflow-hidden rounded-md bg-surface"
                 initial={reduced ? false : { height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={reduced ? undefined : { height: 0, opacity: 0 }}
@@ -138,17 +138,17 @@ export function CategoriesPage() {
                 {archived.map((c) => (
                   <li key={c.id} className="border-b border-line/70 last:border-0">
                     <div className="flex items-center gap-3 px-3.5 py-2.5">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-surface-2 text-[16px] opacity-60" aria-hidden>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-surface-2 text-body opacity-60" aria-hidden>
                         <Icon name={c.icon as IconName} size={20} />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[14px] text-ink-muted">{c.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-small text-ink-muted">{c.name}</span>
                       <button
                         type="button"
                         onClick={async () => {
                           await unarchiveCategory(c.id)
                           toast.show(`«${c.name}» вернулась в список`)
                         }}
-                        className="min-h-11 rounded-full px-2.5 text-[13px] font-medium text-accent active:bg-surface-2"
+                        className="min-h-11 rounded-full px-2.5 text-caption font-medium text-accent active:bg-surface-2"
                       >
                         Вернуть
                       </button>

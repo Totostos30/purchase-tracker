@@ -98,7 +98,7 @@ export function Sheet({ open, onClose, title, size = 'auto', footer, children }:
             role="dialog"
             aria-modal="true"
             aria-label={typeof title === 'string' ? title : undefined}
-            className="absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[22px] bg-surface text-ink shadow-[var(--shadow-sheet)]"
+            className="absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-lg bg-surface text-ink shadow-[var(--shadow-sheet)]"
             style={{
               zIndex: 'var(--z-sheet)',
               maxHeight: size === 'full' ? '94dvh' : '88dvh',
@@ -120,7 +120,7 @@ export function Sheet({ open, onClose, title, size = 'auto', footer, children }:
 
             {title !== undefined && (
               <header className="flex items-center justify-between gap-3 px-5 pt-1 pb-2">
-                <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
+                <h2 className="text-title font-semibold tracking-[-0.01em]">{title}</h2>
                 <button
                   type="button"
                   onClick={onClose}
