@@ -13,7 +13,8 @@ import type {
   ReceiptItem,
   Regular,
 } from '@/db/types'
-import type { Provider } from '@/lib/providers'
+import type { Provider, PublicProvider } from '@/lib/providers'
+import { publicProvider } from '@/lib/providers'
 
 /**
  * Бэкап без сервера: один JSON-файл со всеми таблицами и настройками.
@@ -23,18 +24,22 @@ import type { Provider } from '@/lib/providers'
  * записи, категории, группы, копилки, долги, чеки, позиции чеков, алиасы
  * товаров, тема, провайдер распознавания и скрытые разделы.
  *
+ * Ключ ИИ-провайдера в бэкап НЕ входит: файл пересылают в мессенджеры и облако,
+ * а ключ — личный секрет. Экспортируется только описание провайдера.
+ *
  * Импорт проверяет данные, а не верит файлу на слово: битый бэкап не должен
  * оставить базу без категорий или с записями без даты.
  */
 
-export const EXPORT_VERSION = 2
+export const EXPORT_VERSION = 3
 
 /** Настройки, которые живут в localStorage и тоже должны переезжать */
 export interface BackupPrefs {
   theme?: string
   currency?: string
   disabledSections?: string[]
-  provider?: Provider | null
+  /** Провайдер без ключа: секрет остаётся на устройстве */
+  provider?: PublicProvider | null
 }
 
 export interface BackupStats {
@@ -140,7 +145,10 @@ function readPrefs(): BackupPrefs {
     const raw = localStorage.getItem('pt.provider')
     if (raw) {
       const parsed = JSON.parse(raw) as Provider
-      if (parsed && typeof parsed.id === 'string' && typeof parsed.baseUrl === 'string') prefs.provider = parsed
+      // publicProvider выбрасывает apiKey: секрет не должен утечь через файл
+      if (parsed && typeof parsed.id === 'string' && typeof parsed.baseUrl === 'string') {
+        prefs.provider = publicProvider(parsed)
+      }
     }
   } catch {
     /* битое значение игнорируем */
@@ -152,8 +160,13 @@ function readPrefs(): BackupPrefs {
 const PROVIDER_KEY = 'pt.provider'
 
 /** Применяем настройки из бэкапа (только то, что реально сериализуется) */
-function writePrefs(prefs: unknown): { provider: boolean; theme: boolean; currency: boolean } {
-  const result = { provider: false, theme: false, currency: false }
+function writePrefs(prefs: unknown): {
+  provider: boolean
+  theme: boolean
+  currency: boolean
+  providerKeyDropped: boolean
+} {
+  const result = { provider: false, theme: false, currency: false, providerKeyDropped: false }
   if (!isRecord(prefs)) return result
 
   try {
@@ -186,7 +199,42 @@ function writePrefs(prefs: unknown): { provider: boolean; theme: boolean; curren
   try {
     const provider = prefs.provider
     if (isRecord(provider) && typeof provider.id === 'string' && typeof provider.baseUrl === 'string') {
-      localStorage.setItem(PROVIDER_KEY, JSON.stringify(provider))
+      if (typeof provider.apiKey === 'string' && provider.apiKey.length > 0) {
+        // Старые бэкапы (до 1.8.0) содержали ключ. Импортировать его не будем:
+        // файл мог пройти через чужие руки. Предупреждаем в результате.
+        result.providerKeyDropped = true
+      }
+
+      // Ключ остаётся локальным: если на устройстве уже подключён провайдер
+      // с тем же id — сохраняем его ключ, иначе просим ввести заново.
+      const existing = readStoredProvider()
+      const keepKey = existing && existing.id === provider.id ? existing.apiKey : ''
+      const next: Provider = {
+        id: provider.id,
+        type: provider.type === 'anthropic' ? 'anthropic' : 'openai',
+        baseUrl: provider.baseUrl.replace(/\/+$/, ''),
+        apiKey: keepKey,
+        model: {
+          id: isRecord(provider.model) && typeof provider.model.id === 'string' ? provider.model.id : '',
+          contextTokens:
+            isRecord(provider.model) && typeof provider.model.contextTokens === 'number'
+              ? provider.model.contextTokens
+              : 128_000,
+          maxInputTokens:
+            isRecord(provider.model) && typeof provider.model.maxInputTokens === 'number'
+              ? provider.model.maxInputTokens
+              : 32_000,
+          maxOutputTokens:
+            isRecord(provider.model) && typeof provider.model.maxOutputTokens === 'number'
+              ? provider.model.maxOutputTokens
+              : 4_000,
+        },
+        createdAt:
+          typeof provider.createdAt === 'number' && Number.isFinite(provider.createdAt)
+            ? provider.createdAt
+            : Date.now(),
+      }
+      localStorage.setItem(PROVIDER_KEY, JSON.stringify(next))
       result.provider = true
     }
   } catch {
@@ -194,6 +242,19 @@ function writePrefs(prefs: unknown): { provider: boolean; theme: boolean; curren
   }
 
   return result
+}
+
+/** Провайдер из localStorage как есть (с ключом) — только для внутренних нужд */
+function readStoredProvider(): Provider | null {
+  try {
+    const raw = localStorage.getItem(PROVIDER_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Provider
+    if (!parsed || typeof parsed.id !== 'string') return null
+    return parsed
+  } catch {
+    return null
+  }
 }
 
 export function downloadBackup(backup: BackupFile): void {
@@ -313,6 +374,8 @@ export interface RestoreResult {
   productAliases: number
   regulars: number
   providerRestored: boolean
+  /** В бэкапе был ключ (старый формат) — он не импортируется, его вводят заново */
+  providerKeyDropped: boolean
   themeRestored: boolean
 }
 
@@ -411,6 +474,7 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
     productAliases: productAliases.length,
     regulars: regulars.length,
     providerRestored: prefs.provider,
+    providerKeyDropped: prefs.providerKeyDropped,
     themeRestored: prefs.theme,
   }
 }

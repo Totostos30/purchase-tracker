@@ -17,6 +17,8 @@ import {
   Coffee,
   CookingPot,
   Download,
+  Eye,
+  EyeOff,
   Gamepad2,
   Gift,
   GraduationCap,
@@ -76,6 +78,8 @@ const ICONS = {
   download: Download,
   upload: Upload,
   tag: Tag,
+  eye: Eye,
+  'eye-off': EyeOff,
 
   // категории расходов
   'shopping-cart': ShoppingCart,

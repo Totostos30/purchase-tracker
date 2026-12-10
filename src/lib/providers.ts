@@ -19,6 +19,15 @@ export interface Provider {
   createdAt: number
 }
 
+/**
+ * Провайдер без секрета — то, что можно показать в бэкапе и в списке настроек.
+ * Ключ живёт только на устройстве: в JSON-бэкап он не попадает.
+ */
+export interface PublicProvider extends Omit<Provider, 'apiKey'> {
+  /** был ли ключ на момент экспорта — на импорте его всё равно вводят заново */
+  hasKey?: boolean
+}
+
 const KEY = 'pt.provider'
 
 /** Рекомендуемые значения — можно заменить при добавлении */
@@ -48,6 +57,20 @@ export function activeProvider(): Provider | null {
 
 export function hasProvider(): boolean {
   return Boolean(activeProvider()?.apiKey)
+}
+
+/** Секрет наружу не отдаём: в бэкап, в журнал и в тосты идёт только «sk-…abcd» */
+export function publicProvider(provider: Provider): PublicProvider {
+  const { apiKey: _apiKey, ...rest } = provider
+  return { ...rest, hasKey: Boolean(provider.apiKey) }
+}
+
+/** Маска ключа для подписи в настройках: sk-…abcd */
+export function maskKey(apiKey: string): string {
+  const key = apiKey.trim()
+  if (!key) return ''
+  if (key.length <= 8) return '•'.repeat(Math.min(8, Math.max(4, key.length)))
+  return `${key.slice(0, 3)}…${key.slice(-4)}`
 }
 
 export function clearProvider(): void {

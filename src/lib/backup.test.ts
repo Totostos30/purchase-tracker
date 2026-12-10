@@ -117,7 +117,10 @@ describe('экспорт и импорт данных', () => {
     expect(backup.tables.productAliases).toHaveLength(2)
     expect(backup.prefs.theme).toBe('dark')
     expect(backup.prefs.disabledSections).toEqual(['stats'])
-    expect(backup.prefs.provider?.apiKey).toBe('sk-1')
+    // Ключ ИИ в бэкап не попадает — только описание провайдера
+    expect(backup.prefs.provider?.id).toBe('anymodel')
+    expect(backup.prefs.provider?.hasKey).toBe(true)
+    expect(JSON.stringify(backup)).not.toContain('sk-1')
     // фото не входят, но их количество видно
     expect(backup.stats.photosSkipped).toBe(1)
   })
@@ -148,7 +151,7 @@ describe('экспорт и импорт данных', () => {
     expect(localStorage.getItem('pt.theme')).toBe('dark')
   })
 
-  it('провайдер переезжает вместе с бэкапом', async () => {
+  it('провайдер переезжает вместе с бэкапом, а ключ — нет', async () => {
     localStorage.setItem(
       'pt.provider',
       JSON.stringify({ id: 'p', type: 'anthropic', baseUrl: 'https://a/v1', apiKey: 'sk-a', model: { id: 'cl', contextTokens: 2, maxInputTokens: 3, maxOutputTokens: 4 }, createdAt: 5 }),
@@ -159,9 +162,102 @@ describe('экспорт и импорт данных', () => {
     const result = await restoreBackup(makeFile(JSON.stringify(backup)))
 
     expect(result.providerRestored).toBe(true)
+    expect(result.providerKeyDropped).toBe(false)
     const restored = JSON.parse(localStorage.getItem('pt.provider') ?? '{}')
-    expect(restored.apiKey).toBe('sk-a')
+    expect(restored.id).toBe('p')
     expect(restored.type).toBe('anthropic')
+    expect(restored.model.id).toBe('cl')
+    // Секрет остаётся на устройстве: в файле его нет, импорт его не выдумывает
+    expect(restored.apiKey).toBe('')
+  })
+
+  it('старый бэкап с ключом импортируется, но ключ отбрасывается', async () => {
+    const legacy = {
+      app: 'purchase-tracker',
+      version: 2,
+      exportedAt: '2026-12-01T00:00:00.000Z',
+      tables: { entries: [], categories: [category('c1')] },
+      prefs: {
+        provider: {
+          id: 'anymodel',
+          type: 'openai',
+          baseUrl: 'https://x/v1',
+          apiKey: 'sk-старый',
+          model: { id: 'm', contextTokens: 1, maxInputTokens: 1, maxOutputTokens: 1 },
+          createdAt: 1,
+        },
+      },
+    }
+
+    const result = await restoreBackup(makeFile(JSON.stringify(legacy)))
+
+    expect(result.providerRestored).toBe(true)
+    expect(result.providerKeyDropped).toBe(true)
+    const restored = JSON.parse(localStorage.getItem('pt.provider') ?? '{}')
+    expect(restored.id).toBe('anymodel')
+    expect(restored.apiKey).toBe('')
+  })
+
+  it('ключ на устройстве остаётся, если импортируют того же провайдера', async () => {
+    localStorage.setItem(
+      'pt.provider',
+      JSON.stringify({ id: 'p', type: 'openai', baseUrl: 'https://a/v1', apiKey: 'sk-локальный', model: { id: 'm', contextTokens: 1, maxInputTokens: 1, maxOutputTokens: 1 }, createdAt: 5 }),
+    )
+    const legacy = {
+      app: 'purchase-tracker',
+      version: 2,
+      tables: { entries: [], categories: [category('c1')] },
+      prefs: {
+        provider: { id: 'p', type: 'openai', baseUrl: 'https://a/v1', model: { id: 'm2', contextTokens: 2, maxInputTokens: 2, maxOutputTokens: 2 } },
+      },
+    }
+
+    await restoreBackup(makeFile(JSON.stringify(legacy)))
+    const restored = JSON.parse(localStorage.getItem('pt.provider') ?? '{}')
+    expect(restored.apiKey).toBe('sk-локальный')
+    expect(restored.model.id).toBe('m2')
+  })
+
+  it('бэкап из будущей версии приложения не применяется', async () => {
+    const future = { app: 'purchase-tracker', version: EXPORT_VERSION + 1, tables: { entries: [] } }
+    await expect(restoreBackup(makeFile(JSON.stringify(future)))).rejects.toThrow(/более новой версией/i)
+  })
+
+  it('чужой JSON не считается бэкапом', async () => {
+    await expect(restoreBackup(makeFile('{"app":"other","tables":{}}'))).rejects.toThrow(/другого приложения/i)
+    await expect(restoreBackup(makeFile('не json'))).rejects.toThrow(/не JSON/i)
+  })
+
+  it('пустые таблицы не оставляют базу без данных', async () => {
+    const empty = {
+      app: 'purchase-tracker',
+      version: EXPORT_VERSION,
+      tables: { entries: [], categories: [], groups: [], pots: [], loans: [], receipts: [], receiptItems: [] },
+    }
+    const result = await restoreBackup(makeFile(JSON.stringify(empty)))
+    expect(result.entries).toBe(0)
+    expect(result.categories).toBeGreaterThan(0)
+    expect(await db.categories.count()).toBe(result.categories)
+    expect(await db.entries.count()).toBe(0)
+  })
+
+  it('записи с нулевой или дробной суммой отбрасываются', async () => {
+    const broken = {
+      app: 'purchase-tracker',
+      version: EXPORT_VERSION,
+      tables: {
+        entries: [
+          entry('ok'),
+          entry('zero', { amountCents: 0 }),
+          entry('float', { amountCents: 12.5 }),
+          entry('no-date', { date: '' }),
+        ],
+        categories: [],
+      },
+    }
+    const result = await restoreBackup(makeFile(JSON.stringify(broken)))
+    expect(result.entries).toBe(1)
+    expect(result.skipped).toBe(3)
   })
 
   it('старый бэкап версии 1 тоже импортируется', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '@/ui/Sheet'
+import { Icon } from '@/ui/Icon'
 import { toast } from '@/ui/toastStore'
 import { checkProviderKey, fetchModels, ProviderError } from '@/features/providers/check'
 import {
@@ -35,6 +36,8 @@ export function ProviderSheet({ open, onClose, provider, onSaved, onRemoved }: P
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [checkNote, setCheckNote] = useState<string | null>(null)
+  /** Ключ по умолчанию скрыт: поле ведёт себя как пароль */
+  const [keyVisible, setKeyVisible] = useState(false)
   const loadedFor = useRef<string>('')
 
   // Каждое открытие — свежая форма от текущего провайдера
@@ -44,6 +47,7 @@ export function ProviderSheet({ open, onClose, provider, onSaved, onRemoved }: P
     setModels([])
     setError(null)
     setCheckNote(null)
+    setKeyVisible(false)
     loadedFor.current = ''
   }, [open, provider])
 
@@ -199,15 +203,32 @@ export function ProviderSheet({ open, onClose, provider, onSaved, onRemoved }: P
 
         <label className="mt-3 block">
           <span className="text-[13px] text-ink-muted">Ключ API</span>
-          <input
-            value={draft.apiKey}
-            onChange={(event) => patch({ apiKey: event.target.value })}
-            onBlur={() => void loadModels()}
-            placeholder="sk-..."
-            spellCheck={false}
-            autoComplete="off"
-            className={INPUT}
-          />
+          <div className="relative">
+            <input
+              value={draft.apiKey}
+              onChange={(event) => patch({ apiKey: event.target.value })}
+              onBlur={() => void loadModels()}
+              type={keyVisible ? 'text' : 'password'}
+              placeholder="sk-..."
+              spellCheck={false}
+              autoComplete="new-password"
+              autoCapitalize="none"
+              className={`${INPUT} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setKeyVisible((prev) => !prev)}
+              aria-label={keyVisible ? 'Скрыть ключ' : 'Показать ключ'}
+              aria-pressed={keyVisible}
+              className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-[var(--r-sm)] text-ink-muted active:bg-surface-2"
+            >
+              <Icon name={keyVisible ? 'eye-off' : 'eye'} size={18} />
+            </button>
+          </div>
+          <p className="mt-1 text-[12.5px] leading-[1.4] text-ink-faint">
+            Ключ хранится только на этом устройстве и не попадает в бэкап. В настройках он
+            показывается маской.
+          </p>
         </label>
 
         <p className="mt-5 text-[13px] font-medium text-ink">Модель</p>
