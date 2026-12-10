@@ -183,6 +183,69 @@ const stickyFn = () => {
   }
 }
 
+/**
+ * Состояния, которые не видны на скриншоте: клавиатурный обход (Tab) и
+ * нажатая плашка. Проверяем только настройки — там и новые экраны (валюта,
+ * журнал ошибок), и уже существующие контролы.
+ */
+const readButtonState = (locator) =>
+  locator.evaluate((el) => ({
+    pressed: el.getAttribute('aria-pressed') === 'true',
+    background: getComputedStyle(el).backgroundColor,
+  }))
+
+async function checkStates(page) {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    window.scrollTo(0, 0)
+  })
+
+  const stops = []
+  for (let index = 0; index < 18; index += 1) {
+    await page.keyboard.press('Tab')
+    const info = await page.evaluate(() => {
+      const el = document.activeElement
+      if (!el || el === document.body || !(el instanceof HTMLElement)) return null
+      const style = getComputedStyle(el)
+      return {
+        label: (el.getAttribute('aria-label') || el.textContent || el.tagName)
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 32),
+        tag: el.tagName.toLowerCase(),
+        ring: parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none',
+      }
+    })
+    if (info) stops.push(info)
+  }
+
+  const usd = page.getByRole('button', { name: 'Доллар (USD)', exact: true })
+  const rub = page.getByRole('button', { name: 'Рубль (RUB)', exact: true })
+  let pressedWorks = false
+  let pressedNote = 'кнопки валюты не найдены'
+
+  if ((await usd.count()) > 0 && (await rub.count()) > 0) {
+    await usd.click()
+    await page.waitForTimeout(240)
+    const active = await readButtonState(usd)
+    const idle = await readButtonState(rub)
+    pressedWorks = active.pressed && !idle.pressed && active.background !== idle.background
+    pressedNote = `USD ${active.background} / RUB ${idle.background}`
+    await rub.click()
+    await page.waitForTimeout(160)
+  }
+
+  const withoutRing = stops.filter((stop) => !stop.ring)
+  return {
+    stops: stops.length,
+    unique: new Set(stops.map((stop) => stop.label)).size,
+    withoutRing: withoutRing.slice(0, 3).map((stop) => stop.label),
+    reachesCurrency: stops.some((stop) => stop.label.includes('Доллар (USD)')),
+    pressedWorks,
+    pressedNote,
+  }
+}
+
 await mkdir(path.resolve('docs/audit'), { recursive: true })
 const browser = await chromium.launch()
 const report = { generatedAt: new Date().toISOString(), base, results: [] }
@@ -219,7 +282,10 @@ for (const vp of VIEWPORTS) {
       await page.waitForTimeout(150)
     }
 
-    const entry = { page: p.name, viewport: vp.tag, ...data, sticky, errors: [...errors] }
+    // Состояния: клавиатура и нажатая плашка валюты
+    const states = p.name === 'settings' ? await checkStates(page) : null
+
+    const entry = { page: p.name, viewport: vp.tag, ...data, sticky, states, errors: [...errors] }
     report.results.push(entry)
     errors.length = 0
 
@@ -230,6 +296,12 @@ for (const vp of VIEWPORTS) {
     if (data.lowContrast.length) issues.push(`контраст ${data.lowContrast.length}`)
     if (data.tinyText.length) issues.push(`мелкий текст ${data.tinyText.length}`)
     if (sticky && (sticky.monthTop !== 0 || sticky.dayTop === null)) issues.push(`sticky ${JSON.stringify(sticky)}`)
+    if (states) {
+      if (states.stops < 8) issues.push(`клавиатура: ${states.stops} остановок`)
+      if (states.withoutRing.length) issues.push(`фокус без кольца: ${states.withoutRing.join(', ')}`)
+      if (!states.reachesCurrency) issues.push('Tab не доходит до валюты')
+      if (!states.pressedWorks) issues.push('нажатая валюта не отличается')
+    }
     if (entry.errors.length) issues.push(`ошибки JS ${entry.errors.length}`)
     if (issues.length) problems++
 
@@ -238,6 +310,11 @@ for (const vp of VIEWPORTS) {
     for (const c of data.lowContrast.slice(0, 3)) console.log(`   контраст ${c.ratio}/${c.need} «${c.text}» ${c.path}`)
     for (const o of data.overflowing.slice(0, 3)) console.log(`   вылезает: ${o.path} [${o.left}..${o.right}]`)
     for (const e of entry.errors.slice(0, 2)) console.log(`   ошибка: ${e.slice(0, 160)}`)
+    if (states) {
+      console.log(
+        `   состояния: Tab=${states.stops} (уникальных ${states.unique}), без кольца ${states.withoutRing.length}, валюта нажата: ${states.pressedWorks ? 'да' : 'нет'}`,
+      )
+    }
   }
 
   await context.close()

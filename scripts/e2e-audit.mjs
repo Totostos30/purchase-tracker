@@ -469,6 +469,84 @@ await page.waitForTimeout(1200)
 const cats = await dbAll('categories')
 check('после пустого бэкапа категории на месте', cats.length >= 18, String(cats.length))
 
+// ─── I. Клавиатура и состояния на экране настроек ────────────────────────
+await go('/settings')
+await page.evaluate(() => {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  window.scrollTo(0, 0)
+})
+
+const focusStops = []
+for (let index = 0; index < 20; index += 1) {
+  await page.keyboard.press('Tab')
+  const info = await page.evaluate(() => {
+    const el = document.activeElement
+    if (!el || el === document.body || !(el instanceof HTMLElement)) return null
+    const style = getComputedStyle(el)
+    return {
+      label: (el.getAttribute('aria-label') || el.textContent || el.tagName)
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 32),
+      ring: parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none',
+    }
+  })
+  if (info) focusStops.push(info)
+}
+
+check(
+  'Tab обходит настройки — не меньше 8 остановок',
+  focusStops.length >= 8,
+  `остановок: ${focusStops.length}`,
+)
+check(
+  'Tab доходит до валюты',
+  focusStops.some((stop) => stop.label.includes('Доллар (USD)')),
+  focusStops.slice(0, 5).map((stop) => stop.label).join(' | '),
+)
+check(
+  'Tab доходит до оформления',
+  focusStops.some((stop) => stop.label.includes('Системная')),
+  focusStops.slice(-4).map((stop) => stop.label).join(' | '),
+)
+const withoutRing = focusStops.filter((stop) => !stop.ring)
+check(
+  'у клавиатурного фокуса видно кольцо',
+  withoutRing.length === 0,
+  withoutRing.slice(0, 2).map((stop) => stop.label).join(' | '),
+)
+
+// Нажатая плашка валюты: aria-pressed, другой фон и активация с клавиатуры
+const usdButton = page.getByRole('button', { name: 'Доллар (USD)', exact: true })
+const rubButton = page.getByRole('button', { name: 'Рубль (RUB)', exact: true })
+await usdButton.focus()
+await page.keyboard.press('Enter')
+await page.waitForTimeout(320)
+const usdState = await usdButton.evaluate((el) => ({
+  pressed: el.getAttribute('aria-pressed') === 'true',
+  background: getComputedStyle(el).backgroundColor,
+}))
+const rubState = await rubButton.evaluate((el) => ({
+  pressed: el.getAttribute('aria-pressed') === 'true',
+  background: getComputedStyle(el).backgroundColor,
+}))
+check(
+  'Enter на кнопке валюты переключает валюту',
+  usdState.pressed &&
+    !rubState.pressed &&
+    (await page.evaluate(() => localStorage.getItem('pt.currency'))) === 'USD',
+  `${usdState.background} / ${rubState.background}`,
+)
+check('нажатая плашка отличается фоном', usdState.background !== rubState.background)
+
+await rubButton.focus()
+await page.keyboard.press('Enter')
+await page.waitForTimeout(260)
+check(
+  'валюта вернулась на рубль',
+  (await page.evaluate(() => localStorage.getItem('pt.currency'))) === 'RUB',
+)
+
 // ─── G. Узкий экран 320px ────────────────────────────────────────────────
 const narrow = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true })
 const np = await narrow.newPage()

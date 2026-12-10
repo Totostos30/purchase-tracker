@@ -30,6 +30,45 @@ await page.getByRole('button', { name: 'USD' }).click()
 await page.waitForTimeout(400)
 check('валюта сохранена', (await page.evaluate(() => localStorage.getItem('pt.currency'))) === 'USD')
 
+/* Плашки валют — один ряд с горизонтальной прокруткой */
+const usdHandle = await page.getByRole('button', { name: 'Доллар (USD)', exact: true }).first().elementHandle()
+const row = await page.evaluate(() => {
+  const button = [...document.querySelectorAll('button')].find(
+    (el) => el.getAttribute('aria-label') === 'Доллар (USD)',
+  )
+  const list = button?.closest('ul')
+  const scroller = list?.parentElement
+  if (!list || !scroller) return null
+  const tops = new Set(
+    [...list.querySelectorAll('button')].map((el) => Math.round(el.getBoundingClientRect().top)),
+  )
+  return {
+    rows: tops.size,
+    scrollWidth: scroller.scrollWidth,
+    clientWidth: scroller.clientWidth,
+    scrollLeft: scroller.scrollLeft,
+  }
+})
+check('валюты стоят в одну строку', row?.rows === 1, JSON.stringify(row))
+check('ряд валют прокручивается вбок', Boolean(row && row.scrollWidth > row.clientWidth + 1), String(row?.scrollWidth))
+
+/* Колесо мыши крутит ряд вбок, а не страницу */
+if (usdHandle) {
+  const box = await usdHandle.boundingBox()
+  if (box) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.wheel(0, 220)
+    await page.waitForTimeout(300)
+  }
+}
+const afterWheel = await page.evaluate(() => {
+  const button = [...document.querySelectorAll('button')].find(
+    (el) => el.getAttribute('aria-label') === 'Доллар (USD)',
+  )
+  return button?.closest('ul')?.parentElement?.scrollLeft ?? 0
+})
+check('колесо мыши листает ряд валют вбок', afterWheel > 0, `scrollLeft=${afterWheel}`)
+
 /* История показывает символ доллара */
 await page.goto(`${BASE}/#/`, { waitUntil: 'networkidle' })
 await page.waitForTimeout(700)
