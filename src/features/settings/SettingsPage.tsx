@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { resetAllData } from '@/db/reset'
-import { buildBackup, downloadBackup, inspectBackup, restoreBackup, type BackupPreview } from '@/lib/backup'
+import { buildBackup, inspectBackup, restoreBackup, saveBackup, type BackupPreview } from '@/lib/backup'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { CURRENCIES, setCurrency, useCurrency } from '@/lib/currency'
@@ -93,15 +93,22 @@ export function SettingsPage() {
     setBusy(true)
     try {
       const backup = await buildBackup()
-      downloadBackup(backup)
+      const delivery = await saveBackup(backup)
+      if (delivery === 'cancelled') {
+        toast.show('Сохранение отменено — бэкап не создан')
+        return
+      }
       const stats = backup.stats
       const parts = [`${stats.entries} записей`, `${stats.categories} категорий`]
       if (stats.groups) parts.push(`${stats.groups} групп`)
       if (stats.pots) parts.push(`${stats.pots} копилок`)
       if (stats.loans) parts.push(`${stats.loans} долгов`)
       if (stats.productAliases) parts.push(`${stats.productAliases} алиасов`)
+      const tail = `${stats.photosSkipped ? ` · фото не входят (${stats.photosSkipped})` : ''} · ключ ИИ не входит`
       toast.show(
-        `Бэкап сохранён: ${parts.join(', ')}${stats.photosSkipped ? ` · фото не входят (${stats.photosSkipped})` : ''} · ключ ИИ не входит`,
+        delivery === 'shared'
+          ? `Бэкап готов: выберите «Сохранить в Файлы» · ${parts.join(', ')}${tail}`
+          : `Бэкап сохранён в «Загрузки»: ${parts.join(', ')}${tail}`,
       )
     } finally {
       setBusy(false)
@@ -304,6 +311,10 @@ export function SettingsPage() {
           для приложения отключён). Перенос возможен только вручную — файлом. В JSON попадают
           записи, категории, группы, копилки, долги, чеки, позиции, алиасы товаров и настройки
           (тема, валюта, провайдер). Фото чеков и ключ ИИ в бэкап не входят.
+        </p>
+        <p className="mt-1 text-caption leading-[1.45] text-ink-faint">
+          Куда сохраняется файл: в браузере — в «Загрузки», в приложении — откроется системный лист
+          «Сохранить в Файлы» (имя вида purchase-tracker-2026-12-10.json).
         </p>
 
         {/* Импорт: сначала показываем, что именно заменит текущие данные */}

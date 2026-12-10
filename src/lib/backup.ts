@@ -2,6 +2,9 @@ import { db } from '@/db/db'
 import { seedCategories } from '@/db/seed'
 import { migrateIcon } from '@/db/migrate'
 import { fromISODate, todayISO } from '@/lib/date'
+import { isNativeApp } from '@/lib/platform'
+import { Directory, Filesystem } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import type {
   Category,
   Entry,
@@ -266,6 +269,61 @@ export function downloadBackup(backup: BackupFile): void {
   link.download = `purchase-tracker-${date}.json`
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+export type BackupDelivery = 'download' | 'shared' | 'cancelled'
+
+function backupFileName(): string {
+  return `purchase-tracker-${new Date().toISOString().slice(0, 10)}.json`
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = String(reader.result)
+      resolve(result.slice(result.indexOf(',') + 1))
+    }
+    reader.onerror = () => reject(new Error('Не удалось прочитать файл бэкапа'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+/**
+ * Отдать бэкап пользователю.
+ *
+ * В браузере — обычное скачивание в «Загрузки». В APK (WebView) ссылка
+ * `a[download]` не работает: у WebView нет обработчика скачивания, файл
+ * просто не появлялся. Поэтому на телефоне пишем JSON в кэш приложения
+ * и открываем системный лист «Сохранить в Файлы» — как для фото чека.
+ */
+export async function saveBackup(backup: BackupFile): Promise<BackupDelivery> {
+  if (!isNativeApp()) {
+    downloadBackup(backup)
+    return 'download'
+  }
+
+  const name = backupFileName()
+  try {
+    const payload = JSON.stringify(backup, null, 2)
+    const base64 = await blobToBase64(new Blob([payload], { type: 'application/json' }))
+    await Filesystem.writeFile({
+      path: name,
+      data: base64,
+      directory: Directory.Cache,
+      recursive: true,
+    })
+    const { uri } = await Filesystem.getUri({ path: name, directory: Directory.Cache })
+    await Share.share({
+      title: 'Бэкап «Сдачи»',
+      url: uri,
+      dialogTitle: 'Сохранить бэкап',
+    })
+    return 'shared'
+  } catch {
+    // Пользователь закрыл системный лист — данные никуда не ушли, это не ошибка
+    return 'cancelled'
+  }
 }
 
 /* ----------------------------- валидация ------------------------------ */
