@@ -29,11 +29,9 @@ const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'dark', label: 'Тёмная' },
 ]
 
-/** Сколько месяцев хранить фото: «старше — можно удалить» */
-const PHOTO_AGES: { months: number; label: string }[] = [
-  { months: 6, label: 'старше 6 мес.' },
-  { months: 12, label: 'старше года' },
-]
+/** Фото чеков старше этого срока можно удалить: остальные не трогаем */
+const PHOTO_MAX_AGE_MONTHS = 6
+const PHOTO_MAX_AGE_LABEL = 'старше 6 месяцев'
 
 
 export function SettingsPage() {
@@ -265,24 +263,21 @@ export function SettingsPage() {
           </p>
 
           {pendingMonths === null ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {PHOTO_AGES.map((age) => (
-                <button
-                  key={age.months}
-                  type="button"
-                  disabled={cleaning || !photos?.count}
-                  onClick={() => setPendingMonths(age.months)}
-                  className="min-h-11 rounded-full bg-surface-2 px-3.5 text-[13px] text-ink disabled:opacity-50"
-                >
-                  Очистить {age.label}
-                </button>
-              ))}
+            <div className="mt-2">
+              <button
+                type="button"
+                disabled={cleaning || !photos?.count}
+                onClick={() => setPendingMonths(PHOTO_MAX_AGE_MONTHS)}
+                className="min-h-11 rounded-full bg-surface-2 px-3.5 text-[13px] text-ink disabled:opacity-50"
+              >
+                Очистить {PHOTO_MAX_AGE_LABEL}
+              </button>
             </div>
           ) : (
             <div className="mt-2 rounded-[var(--r-sm)] bg-surface-2 px-3 py-2.5">
               <p className="text-[13px] leading-[1.45] text-ink">
-                Удалить фото чеков {PHOTO_AGES.find((a) => a.months === pendingMonths)?.label ?? ''}? Сами
-                покупки и чеки останутся — освободится место.
+                Удалить фото чеков {PHOTO_MAX_AGE_LABEL}? Сами покупки и чеки останутся — освободится
+                место.
               </p>
               <div className="mt-2 flex gap-2">
                 <button
