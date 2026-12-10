@@ -109,6 +109,17 @@ check(
   `чипов: ${chips.length} (с «Все»), категорий: ${usedCategories}`,
 )
 
+// Крестик очистки в поиске истории
+const searchInput = page.getByLabel('Поиск по истории')
+await searchInput.fill('Покупка')
+await page.waitForTimeout(300)
+const clearSearch = page.getByRole('button', { name: 'Очистить поиск' })
+check('в поиске есть крестик очистки', (await clearSearch.count()) === 1)
+await clearSearch.click()
+await page.waitForTimeout(300)
+check('крестик очищает поиск', (await searchInput.inputValue()) === '', await searchInput.inputValue())
+check('крестик исчез после очистки', (await clearSearch.count()) === 0)
+
 // Возвращаем чистую базу для остальных проверок
 await go('/settings')
 await page.evaluate(async () => {

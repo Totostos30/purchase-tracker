@@ -25,6 +25,7 @@ export function HistoryPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [empty, setEmpty] = useState(false)
   const sentinel = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const [showTop, setShowTop] = useState(false)
 
   const hasAny = useLiveQuery(() => db.entries.count().then((n) => n > 0), [], null)
@@ -200,13 +201,29 @@ export function HistoryPage() {
       />
       {/* Поиск */}
       <div className="px-4 pb-2">
-        <input
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Поиск: название, заметка или сумма"
-          aria-label="Поиск по истории"
-          className="min-h-11 w-full rounded-full border border-line-input bg-surface px-3.5 text-small outline-none placeholder:text-ink-faint focus:border-accent"
-        />
+        <div className="relative">
+          <input
+            ref={searchRef}
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Поиск: название, заметка или сумма"
+            aria-label="Поиск по истории"
+            className="min-h-11 w-full rounded-full border border-line-input bg-surface pl-3.5 pr-12 text-small outline-none placeholder:text-ink-faint focus:border-accent"
+          />
+          {searchQuery !== '' && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('')
+                searchRef.current?.focus({ preventScroll: true })
+              }}
+              aria-label="Очистить поиск"
+              className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full text-ink-muted active:bg-surface-2"
+            >
+              <Icon name="close" size={16} strokeWidth={2} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Фильтры. Это переключатели-кнопки (aria-pressed), а не вкладки:
