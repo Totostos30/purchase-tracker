@@ -28,9 +28,9 @@ export const DEFAULT_AUTO_BACKUP: AutoBackupPrefs = {
 }
 
 export const PERIOD_LABELS: Record<AutoBackupPeriod, string> = {
-  day: '1 день',
-  week: '1 неделя',
-  month: '1 месяц',
+  day: 'день',
+  week: 'неделю',
+  month: 'месяц',
 }
 
 export function periodLabel(period: AutoBackupPeriod): string {

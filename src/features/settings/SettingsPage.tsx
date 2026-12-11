@@ -284,10 +284,8 @@ export function SettingsPage() {
           minute: '2-digit',
         })
       : null
-    const auto = autoBackup.enabled
-      ? `авто раз в ${periodLabel(autoBackup.period)}`
-      : 'автосохранение выключено'
-    return `${when ? `Последняя копия: ${when}` : 'Копий ещё не было'} · ${auto}`
+    const auto = autoBackup.enabled ? '' : ' · автосохранение выключено'
+    return `${when ? `Последняя копия: ${when}` : 'Копий ещё не было'}${auto}`
   }
 
 
