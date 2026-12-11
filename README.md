@@ -8,10 +8,16 @@
 или открывается как PWA.
 
 <p>
-  <img src="docs/screens/history-390.png" width="200" alt="История">
-  <img src="docs/screens/money-390.png" width="200" alt="Деньги">
-  <img src="docs/screens/stats-390.png" width="200" alt="Статистика">
-  <img src="docs/screens/settings-390.png" width="200" alt="Настройки">
+  <img src="docs/screens/history-390.png" width="200" alt="История покупок по дням">
+  <img src="docs/screens/entry-sheet-390.png" width="200" alt="Новая покупка с делением на семью">
+  <img src="docs/screens/receipt-review-390.png" width="200" alt="Проверка чека: доля на конкретной позиции">
+  <img src="docs/screens/money-390.png" width="200" alt="Доходы и накопления">
+</p>
+<p>
+  <img src="docs/screens/debts-390.png" width="200" alt="Долги: кому и сколько">
+  <img src="docs/screens/stats-390.png" width="200" alt="Статистика расходов">
+  <img src="docs/screens/family-sheet-390.png" width="200" alt="Семья в настройках">
+  <img src="docs/screens/settings-390.png" width="200" alt="Настройки, темы и бэкапы">
 </p>
 
 ## Возможности
@@ -141,6 +147,8 @@ android/          проект Capacitor (Java, ресурсы)
 ## Документация
 
 - [FEATURES.md](docs/FEATURES.md) — что умеет приложение и что менялось по версиям;
+- [THEMES.md](docs/THEMES.md) — 5 палитр × светлая/тёмная, контраст и выбор источников;
+- [USER_RESEARCH.md](docs/USER_RESEARCH.md) — боли пользователей похожих приложений: что закрыто, чего нет;
 - [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — токены, сетка, компоненты, спеки экранов;
 - [IMAGE_AUDIT.md](docs/IMAGE_AUDIT.md) — все 49 исходных изображений проекта: где используются и зачем
   (готовые ассеты — [docs/images/app-icons.zip](docs/images/app-icons.zip),

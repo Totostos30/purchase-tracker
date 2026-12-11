@@ -47,6 +47,14 @@ for (const vp of VIEWPORTS) {
   })
   const page = await context.newPage()
   await seedViaUi(page, base)
+  await page.waitForTimeout(500)
+
+  // Семья для сценариев: форма покупки, чек и шит «Семья»
+  await page.evaluate(async () => {
+    await window.__addFamilyMember?.('Аня')
+    await window.__addFamilyMember?.('Петя')
+  })
+  await page.waitForTimeout(400)
 
   for (const p of pages) {
     await page.goto(base + p.hash, { waitUntil: 'networkidle' })
@@ -64,6 +72,57 @@ for (const vp of VIEWPORTS) {
       console.log(`saved ${sheet}`)
     }
   }
+
+  // Новая покупка с семейным делением
+  await page.goto(`${base}/#/`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(600)
+  await page.getByRole('button', { name: 'Добавить покупку' }).click()
+  await page.waitForTimeout(500)
+  const entry = page.getByRole('dialog')
+  await entry.getByLabel('Сумма покупки').fill('900')
+  await entry.getByPlaceholder('Молоко, обед, метро…').fill('Обед на неделю')
+  await entry.getByRole('button', { name: 'Аня', exact: true }).click()
+  await entry.getByRole('button', { name: 'Петя', exact: true }).click()
+  await page.waitForTimeout(350)
+  const entryFile = path.join(outDir, `entry-sheet-${vp.tag}.png`)
+  await page.screenshot({ path: entryFile })
+  console.log(`saved ${entryFile}`)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+
+  // Долги из демо-данных
+  await page.goto(`${base}/#/money`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(600)
+  await page.getByRole('tab', { name: 'Долги' }).click()
+  await page.waitForTimeout(600)
+  const debtsFile = path.join(outDir, `debts-${vp.tag}.png`)
+  await page.screenshot({ path: debtsFile })
+  console.log(`saved ${debtsFile}`)
+
+  // Семья в настройках
+  await page.goto(`${base}/#/settings`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(600)
+  await page.getByRole('button', { name: /^Семья/ }).click()
+  await page.waitForTimeout(600)
+  const familyFile = path.join(outDir, `family-sheet-${vp.tag}.png`)
+  await page.screenshot({ path: familyFile })
+  console.log(`saved ${familyFile}`)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
+
+  // Проверка чека: доля на конкретной позиции
+  await page.goto(`${base}/?dev=1#/`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(500)
+  await page.evaluate(async () => {
+    await window.__seedReceiptDraft?.()
+  })
+  await page.waitForTimeout(700)
+  const review = page.getByRole('dialog', { name: 'Проверьте чек' })
+  await review.getByRole('button', { name: 'Аня', exact: true }).first().click()
+  await page.waitForTimeout(350)
+  const receiptFile = path.join(outDir, `receipt-review-${vp.tag}.png`)
+  await page.screenshot({ path: receiptFile })
+  console.log(`saved ${receiptFile}`)
 
   await context.close()
 }

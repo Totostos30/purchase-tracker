@@ -1,14 +1,14 @@
 # Все изображения в проекте «Сдача» — где и зачем
 
 Отчёт собран по `git ls-files` (PNG/JPEG/SVG/WebP/ICO/GIF/AVIF) и проверен по коду, конфигам и Android-ресурсам.
-После чистки неиспользуемого в проекте осталось **49 исходных изображений** (было 62), суммарно **9,1 МБ**. Ещё два PNG в `docs/images/` — это готовые листы отчёта, они не входят в подсчёт и собираются из исходных картинок.
+После чистки неиспользуемого в проекте осталось **57 исходных изображений**, суммарно **≈11,1 МБ**. Ещё два PNG в `docs/images/` — это готовые листы отчёта, они не входят в подсчёт и собираются из исходных картинок.
 
 ## Коротко
 
 | Группа | Файлов | Где используется | Входит в APK/PWA |
 |---|---:|---|---|
 | Иконки и сплэш | 30 | `public/` → PWA/favicon; `android/.../res` → APK | да |
-| Скриншоты документации | 12 | `docs/screens/` → README и docs | нет |
+| Скриншоты документации | 20 | `docs/screens/` → README и docs | нет |
 | Тестовые фото чеков | 7 | `samples/` — OCR-исследование и e2e-скан | нет |
 
 Иконки интерфейса — не файлы, а SVG-компоненты `lucide-react` в `src/ui/Icon.tsx`; фоновых картинок в CSS нет.
@@ -73,21 +73,29 @@
 | 39 | `docs/screens/settings-360.png` | 1080×1920, 178 КБ | README.md:11-14 (390-версии); scripts/shot.mjs:4,54,62 | Скриншот документации: витрина экранов и регрессия вёрстки. |
 | 40 | `docs/screens/settings-390.png` | 1170×2532, 232 КБ | README.md:11-14 (390-версии); scripts/shot.mjs:4,54,62 | Скриншот документации: витрина экранов и регрессия вёрстки. |
 | 41 | `docs/screens/stats-360.png` | 1080×1920, 161 КБ | README.md:11-14 (390-версии); scripts/shot.mjs:4,54,62 | Скриншот документации: витрина экранов и регрессия вёрстки. |
-| 42 | `docs/screens/stats-390.png` | 1170×2532, 196 КБ | README.md:11-14 (390-версии); scripts/shot.mjs:4,54,62 | Скриншот документации: витрина экранов и регрессия вёрстки. |
+| 42 | `docs/screens/stats-390.png` | 1170×2532, 196 КБ | README.md:10-15 (390-версии); scripts/shot.mjs | Скриншот документации: витрина экранов и регрессия вёрстки. |
+| 43 | `docs/screens/entry-sheet-360.png` | 1080×1920 | README.md:10-15 (390-версия); scripts/shot.mjs | Новая покупка с семейным делением. |
+| 44 | `docs/screens/entry-sheet-390.png` | 1170×2532 | README.md:10-15; scripts/shot.mjs | Новая покупка с семейным делением. |
+| 45 | `docs/screens/debts-360.png` | 1080×1920 | README.md:10-15 (390-версия); scripts/shot.mjs | Долги: кому и сколько. |
+| 46 | `docs/screens/debts-390.png` | 1170×2532 | README.md:10-15; scripts/shot.mjs | Долги: кому и сколько. |
+| 47 | `docs/screens/family-sheet-360.png` | 1080×1920 | README.md:10-15 (390-версия); scripts/shot.mjs | Семья в настройках. |
+| 48 | `docs/screens/family-sheet-390.png` | 1170×2532 | README.md:10-15; scripts/shot.mjs | Семья в настройках. |
+| 49 | `docs/screens/receipt-review-360.png` | 1080×1920 | README.md:10-15 (390-версия); scripts/shot.mjs | Проверка чека: доля на конкретной позиции. |
+| 50 | `docs/screens/receipt-review-390.png` | 1170×2532 | README.md:10-15; scripts/shot.mjs | Проверка чека: доля на конкретной позиции. |
 
-README использует четыре `-390.png` (История, Деньги, Статистика, Настройки), остальные — витрина и визуальная регрессия.
+README использует восемь `-390.png` (История, Новая покупка, Чек, Деньги, Долги, Статистика, Семья, Настройки), остальные — витрина и визуальная регрессия.
 
 ## Тестовые фото чеков
 
 | № | Файл | Размер | Где используется | Зачем |
 |---:|---|---|---|---|
-| 43 | `samples/receipts/magnit-1-kassopttorg.jpg` | 1316×812, 390 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
-| 44 | `samples/receipts/magnit-2-pikabu.jpg` | 2048×3641, 3,3 МБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
-| 45 | `samples/receipts/magnit-3-proseverouralsk.jpg` | 765×1024, 94 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
-| 46 | `samples/receipts/paterochka-2-pikabu.jpg` | 2048×3641, 2,6 МБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
-| 47 | `samples/receipts/paterochka-3-fixogram.jpg` | 768×1024, 104 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
-| 48 | `samples/receipts/paterochka-4-irecommend.jpg` | 1090×2000, 457 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
-| 49 | `samples/synthetic/simple-receipt.png` | 1520×1800, 61 КБ | scripts/e2e-ai.mjs:70; scripts/e2e-scan-states.mjs:36; scripts/make-synthetic-receipt.mjs:50 | Синтетический чек для e2e-скана (без персональных данных). |
+| 51 | `samples/receipts/magnit-1-kassopttorg.jpg` | 1316×812, 390 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
+| 52 | `samples/receipts/magnit-2-pikabu.jpg` | 2048×3641, 3,3 МБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
+| 53 | `samples/receipts/magnit-3-proseverouralsk.jpg` | 765×1024, 94 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
+| 54 | `samples/receipts/paterochka-2-pikabu.jpg` | 2048×3641, 2,6 МБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
+| 55 | `samples/receipts/paterochka-3-fixogram.jpg` | 768×1024, 104 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
+| 56 | `samples/receipts/paterochka-4-irecommend.jpg` | 1090×2000, 457 КБ | docs/OCR_RESEARCH.md:7,540-549; docs/CROP_AND_COMPRESSION.md:30; docs/SOURCES.md; ROADMAP.md:205 | Реальное фото чека для исследования OCR/QR; в приложение не входит, автотесты его не грузят. |
+| 57 | `samples/synthetic/simple-receipt.png` | 1520×1800, 61 КБ | scripts/e2e-ai.mjs:70; scripts/e2e-scan-states.mjs:36; scripts/make-synthetic-receipt.mjs:50 | Синтетический чек для e2e-скана (без персональных данных). |
 
 Реальные фото (`samples/receipts/`) скачаны из открытых источников; ссылки — в `samples/receipts/SOURCES.md`, замеры — в `docs/OCR_RESEARCH.md`. В APK не попадают, юнит-тесты их не грузят.
 
@@ -162,12 +170,12 @@ README использует четыре `-390.png` (История, Деньг�
 | 40 | `public/icon-512.png` | PNG | 512×512 | 11131 |
 | 41 | `public/icon-maskable-512.png` | PNG | 512×512 | 8028 |
 | 42 | `public/icon.svg` | SVG | 512.0×512.0 | 452 |
-| 43 | `samples/receipts/magnit-1-kassopttorg.jpg` | JPEG | 1316×812 | 399434 |
-| 44 | `samples/receipts/magnit-2-pikabu.jpg` | JPEG | 2048×3641 | 3445809 |
-| 45 | `samples/receipts/magnit-3-proseverouralsk.jpg` | JPEG | 765×1024 | 96549 |
-| 46 | `samples/receipts/paterochka-2-pikabu.jpg` | JPEG | 2048×3641 | 2678134 |
-| 47 | `samples/receipts/paterochka-3-fixogram.jpg` | JPEG | 768×1024 | 106298 |
-| 48 | `samples/receipts/paterochka-4-irecommend.jpg` | JPEG | 1090×2000 | 467804 |
-| 49 | `samples/synthetic/simple-receipt.png` | PNG | 1520×1800 | 62273 |
+| 51 | `samples/receipts/magnit-1-kassopttorg.jpg` | JPEG | 1316×812 | 399434 |
+| 52 | `samples/receipts/magnit-2-pikabu.jpg` | JPEG | 2048×3641 | 3445809 |
+| 53 | `samples/receipts/magnit-3-proseverouralsk.jpg` | JPEG | 765×1024 | 96549 |
+| 54 | `samples/receipts/paterochka-2-pikabu.jpg` | JPEG | 2048×3641 | 2678134 |
+| 55 | `samples/receipts/paterochka-3-fixogram.jpg` | JPEG | 768×1024 | 106298 |
+| 56 | `samples/receipts/paterochka-4-irecommend.jpg` | JPEG | 1090×2000 | 467804 |
+| 57 | `samples/synthetic/simple-receipt.png` | PNG | 1520×1800 | 62273 |
 
 _Сгенерировано автоматически из `git ls-files`; листы и zip пересобираются скриптами из этой же папки._

@@ -18,10 +18,10 @@
 
 ```powershell
 # посчитать самому
-Get-FileHash release\sdacha-1.8.0.apk -Algorithm SHA256
+Get-FileHash release\sdacha-1.12.1.apk -Algorithm SHA256
 
 # что лежит в файле рядом с релизом
-Get-Content dist-apk\sdacha-v1.8.0.apk.sha256
+Get-Content dist-apk\sdacha-v1.12.1.apk.sha256
 ```
 
 `npm run apk` пишет `.sha256` автоматически, workflow релиза считает сумму заново
@@ -54,9 +54,9 @@ adb install -r release/sdacha-1.0.2.apk
 
 1. `npm run bump -- minor` (или `patch`) — версия выше предыдущей;
 2. `npm run apk` — APK и `.sha256` в `release/`;
-3. скопировать оба файла в `dist-apk/` с именем по тегу: `sdacha-v1.8.0.apk` и `.apk.sha256`
+3. скопировать оба файла в `dist-apk/` с именем по тегу: `sdacha-v1.12.1.apk` и `.apk.sha256`
    (в репозиторий попадает только `dist-apk/`, папка `release/` в `.gitignore`);
-4. закоммитить и поставить тег `v1.8.0`, запушить тег — workflow соберёт релиз,
+4. закоммитить и поставить тег `v1.12.1`, запушить тег — workflow соберёт релиз,
    заново посчитает SHA-256 и приложит APK + сумму.
 
 ## Первичная настройка машины (один раз)

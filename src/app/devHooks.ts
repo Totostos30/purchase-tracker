@@ -36,7 +36,7 @@ export function installDevHooks(): void {
     extra.__addFamilyMember = async (name) => {
       const { db } = await import('@/db/db')
       const now = Date.now()
-      const id = `dev-${now}`
+      const id = `dev-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
       await db.familyMembers.put({
         id,
         name,
