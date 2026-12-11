@@ -5,6 +5,15 @@ import { db } from '@/db/db'
 import { resetAllData } from '@/db/reset'
 import { buildBackup, inspectBackup, restoreBackup, type BackupPreview } from '@/lib/backup'
 import { backupFolderName, deliverBackup, importCopyName, saveBackupToFolder } from '@/lib/backupFiles'
+import {
+  PERIOD_LABELS,
+  periodLabel,
+  readAutoBackupPrefs,
+  runAutoBackup,
+  writeAutoBackupPrefs,
+  type AutoBackupPeriod,
+  type AutoBackupPrefs,
+} from '@/lib/autoBackup'
 import { BackupSheet } from '@/features/settings/BackupSheet'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
@@ -55,6 +64,7 @@ export function SettingsPage() {
     fromFolder: boolean
   } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [autoBackup, setAutoBackup] = useState<AutoBackupPrefs>(() => readAutoBackupPrefs())
   const [importing, setImporting] = useState(false)
   const [providerSheetOpen, setProviderSheetOpen] = useState(false)
   const [active, setActive] = useState(() => activeProvider())
@@ -169,8 +179,29 @@ export function SettingsPage() {
     }
   }
 
-  async function cleanPhotos(months: number) {
-    setCleaning(true)
+  /** Автосохранение: включили — сразу делаем первую копию */
+  async function toggleAutoBackup() {
+    const updated = { ...autoBackup, enabled: !autoBackup.enabled }
+    writeAutoBackupPrefs(updated)
+    setAutoBackup(updated)
+    if (!updated.enabled) return
+
+    const result = await runAutoBackup(Date.now(), true)
+    setAutoBackup(readAutoBackupPrefs())
+    if (result.status === 'saved') {
+      toast.show(`Автокопия создана: ${result.entries ?? 0} записей`)
+    } else if (result.status === 'failed') {
+      toast.show('Не удалось сохранить автокопию — проверьте папку бэкапов')
+    }
+  }
+
+  function changeAutoPeriod(period: AutoBackupPeriod) {
+    const updated = { ...autoBackup, period }
+    writeAutoBackupPrefs(updated)
+    setAutoBackup(updated)
+  }
+
+  async function cleanPhotos(months: number) {    setCleaning(true)
     try {
       const result = await clearOldPhotos(months)
       toast.show(
@@ -327,9 +358,59 @@ export function SettingsPage() {
               </span>
             </button>
           </li>
+          <li className="border-t border-line/70">
+            <div className="flex items-center gap-3 px-3.5 py-3.5">
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="calendar" size={16} />
+              </span>
+              <span className="flex-1">
+                <span className="block text-body">Автосохранение</span>
+                <span className="block text-caption text-ink-muted">
+                  {autoBackup.enabled
+                    ? `Копия в папку бэкапов раз в ${periodLabel(autoBackup.period)}`
+                    : 'Копия в папку бэкапов по расписанию'}
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoBackup.enabled}
+                aria-label="Автосохранение"
+                onClick={() => void toggleAutoBackup()}
+                className="relative -mr-2 grid h-11 w-14 shrink-0 place-items-center"
+              >
+                <span
+                  className={`relative h-7 w-12 rounded-full transition-colors ${
+                    autoBackup.enabled ? 'bg-accent' : 'bg-line'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 size-6 rounded-full bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.18)] transition-transform ${
+                      autoBackup.enabled ? 'translate-x-[22px]' : 'translate-x-0.5'
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+            {autoBackup.enabled && (
+              <label className="flex items-center justify-between gap-3 border-t border-line/50 px-3.5 py-2.5">
+                <span className="text-caption text-ink-muted">Период</span>
+                <select
+                  value={autoBackup.period}
+                  onChange={(event) => changeAutoPeriod(event.target.value as AutoBackupPeriod)}
+                  aria-label="Период автосохранения"
+                  className="min-h-11 rounded-sm border border-line-input bg-base px-2.5 text-small text-ink outline-none focus:border-accent"
+                >
+                  {(Object.keys(PERIOD_LABELS) as AutoBackupPeriod[]).map((period) => (
+                    <option key={period} value={period}>
+                      {PERIOD_LABELS[period]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </li>
         </ul>
-
-        {/* Системный выбор файла: используется кнопкой «Файл с устройства» в шите бэкапов */}
         <input
           ref={fileInputRef}
           type="file"

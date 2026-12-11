@@ -8,6 +8,8 @@ import { applySystemInsets } from '@/lib/insets'
 import { buildId, BUILD_KEY, planRefresh } from '@/lib/buildRefresh'
 import { logError } from '@/lib/errorLog'
 import { requestPersistentStorage } from '@/lib/storage'
+import { startAutoBackupLoop } from '@/lib/autoBackup'
+import { toast } from '@/ui/toastStore'
 import '@/styles/global.css'
 
 const BUILD_ID = buildId(__APP_VERSION__, __BUILD_COMMIT__)
@@ -119,6 +121,11 @@ async function boot() {
       <App />
     </StrictMode>,
   )
+
+  // Автосохранение: раз в час проверяем, не пора ли сделать копию
+  startAutoBackupLoop((entries) => {
+    toast.show(`Автокопия сохранена: ${entries} записей`)
+  })
 }
 
 void boot()

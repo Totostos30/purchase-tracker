@@ -417,6 +417,33 @@ await page.waitForTimeout(1400)
 const after = (await dbAll('entries')).length
 check('импорт восстанавливает то же число записей', before === after, `${before} → ${after}`)
 
+// Автосохранение (автоэкспорт) в папку бэкапов
+const autoSwitch = page.getByRole('switch', { name: 'Автосохранение' })
+check('есть переключатель автосохранения', (await autoSwitch.count()) === 1)
+check(
+  'по умолчанию автосохранение выключено',
+  (await autoSwitch.getAttribute('aria-checked')) === 'false',
+)
+await autoSwitch.click()
+await page.waitForTimeout(700)
+check('автосохранение включается', (await autoSwitch.getAttribute('aria-checked')) === 'true')
+const periodSelect = page.getByLabel('Период автосохранения')
+check('появился выбор периода', (await periodSelect.count()) === 1)
+const periods = await periodSelect.locator('option').allInnerTexts()
+check(
+  'три периода на выбор',
+  periods.length === 3 && periods.join('|') === '1 день|1 неделя|1 месяц',
+  periods.join(', '),
+)
+await periodSelect.selectOption('day')
+check('период сохраняется', (await periodSelect.inputValue()) === 'day')
+await autoSwitch.click()
+await page.waitForTimeout(300)
+check(
+  'автосохранение выключается',
+  (await autoSwitch.getAttribute('aria-checked')) === 'false',
+)
+
 // Битый файл не должен ничего сломать
 const beforeBroken = (await dbAll('entries')).length
 await page.locator('input[type=file]').setInputFiles({
