@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="192" height="192" role="img" aria-labelledby="t d">
-  <title id="t">Сдача — Монета со стрелкой</title>
-  <desc id="d">Монета: Монета со стрелкой</desc>
-  <rect width="24" height="24" rx="5" fill="#111712"/>
-  <g transform="translate(0 0)" fill="none" stroke="#63D6CB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="8"/><path d="M8 12h7M12 9l3 3-3 3"/>
-  </g>
-</svg>

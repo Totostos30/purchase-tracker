@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="192" height="192" role="img" aria-labelledby="t d">
-  <title id="t">Сдача — Монета и копилка</title>
-  <desc id="d">Монета: Монета и копилка</desc>
-  <rect width="24" height="24" rx="5" fill="#111712"/>
-  <g transform="translate(0 0)" fill="none" stroke="#63D6CB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 12a8 8 0 0 1 16 0v6H4v-6Z"/><path d="M12 4v4M9 12h6"/>
-  </g>
-</svg>

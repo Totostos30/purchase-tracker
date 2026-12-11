@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="192" height="192" role="img" aria-labelledby="t d">
-  <title id="t">Сдача — Чек и галочка</title>
-  <desc id="d">Чек: Чек и галочка</desc>
-  <rect width="24" height="24" rx="5" fill="#111712"/>
-  <g transform="translate(0 0)" fill="none" stroke="#63D6CB" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 9l2 2 4-4"/>
-  </g>
-</svg>
