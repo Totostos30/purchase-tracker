@@ -385,8 +385,8 @@ export function SettingsPage() {
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 size-6 rounded-full bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.18)] transition-transform ${
-                      autoBackup.enabled ? 'translate-x-[22px]' : 'translate-x-0.5'
+                    className={`absolute left-0.5 top-0.5 size-6 rounded-full bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.18)] transition-transform ${
+                      autoBackup.enabled ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
                 </span>

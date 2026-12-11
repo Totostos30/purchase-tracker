@@ -424,9 +424,31 @@ check(
   'по умолчанию автосохранение выключено',
   (await autoSwitch.getAttribute('aria-checked')) === 'false',
 )
+const switchGeometry = () =>
+  page.evaluate(() => {
+    const sw = document.querySelector('[role="switch"][aria-label="Автосохранение"]')
+    const track = sw?.querySelector('span')
+    const thumb = track?.querySelector('span')
+    if (!track || !thumb) return null
+    const t = track.getBoundingClientRect()
+    const h = thumb.getBoundingClientRect()
+    return { offset: Math.round(h.left - t.left), right: Math.round(h.right), trackRight: Math.round(t.right) }
+  })
+const offGeometry = await switchGeometry()
+check(
+  'бегунок выключенного переключателя слева',
+  offGeometry?.offset === 2,
+  JSON.stringify(offGeometry),
+)
 await autoSwitch.click()
 await page.waitForTimeout(700)
 check('автосохранение включается', (await autoSwitch.getAttribute('aria-checked')) === 'true')
+const onGeometry = await switchGeometry()
+check(
+  'бегунок включённого переключателя внутри трека',
+  Boolean(onGeometry && onGeometry.right < onGeometry.trackRight && onGeometry.offset === 22),
+  JSON.stringify(onGeometry),
+)
 const periodSelect = page.getByLabel('Период автосохранения')
 check('появился выбор периода', (await periodSelect.count()) === 1)
 const periods = await periodSelect.locator('option').allInnerTexts()
