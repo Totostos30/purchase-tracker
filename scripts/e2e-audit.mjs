@@ -387,6 +387,21 @@ check('переключение периода не ломает экран', (a
 
 // ─── E. Настройки: тема и бэкап ──────────────────────────────────────────
 await go('/settings')
+await page.waitForTimeout(400)
+const settingsOrder = await page.evaluate(() =>
+  [...document.querySelectorAll('main h2')]
+    .map((heading) => heading.textContent.trim())
+    .filter((title) => title !== 'Диагностика'),
+)
+check(
+  'разделы настроек идут по задачам',
+  settingsOrder.join('|') === 'Основное|Покупки и чеки|Данные и память|Обновления|Опасная зона',
+  settingsOrder.join(' | '),
+)
+check(
+  'в справочниках видны счётчики',
+  /Всего: \d+/.test(await page.locator('main').innerText()),
+)
 await page.getByRole('button', { name: 'Тёмная' }).click()
 await page.waitForTimeout(400)
 check('тёмная тема применяется', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark')
@@ -398,6 +413,11 @@ const [download] = await Promise.all([
 ])
 const path = await download.path()
 check('бэкап скачивается файлом', Boolean(path), download.suggestedFilename())
+await page.waitForTimeout(400)
+check(
+  'после экспорта виден статус последней копии',
+  /Последняя копия:/.test(await page.locator('main').innerText()),
+)
 
 const before = (await dbAll('entries')).length
 // Импорт открывает тот же шит бэкапов, затем выберем файл из хранилища

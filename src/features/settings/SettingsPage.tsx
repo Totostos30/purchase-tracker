@@ -4,7 +4,13 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import { resetAllData } from '@/db/reset'
 import { buildBackup, inspectBackup, restoreBackup, type BackupPreview } from '@/lib/backup'
-import { backupFolderName, deliverBackup, importCopyName, saveBackupToFolder } from '@/lib/backupFiles'
+import {
+  backupFolderName,
+  deliverBackup,
+  importCopyName,
+  readLastBackupAt,
+  saveBackupToFolder,
+} from '@/lib/backupFiles'
 import {
   PERIOD_LABELS,
   periodLabel,
@@ -65,6 +71,10 @@ export function SettingsPage() {
   } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [autoBackup, setAutoBackup] = useState<AutoBackupPrefs>(() => readAutoBackupPrefs())
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => readLastBackupAt())
+  /** Счётчики для «Покупок и чеков»: сразу видно, что лежит в справочниках */
+  const categoryCount = useLiveQuery(() => db.categories.count(), [], 0)
+  const groupCount = useLiveQuery(() => db.groups.count(), [], 0)
   const [importing, setImporting] = useState(false)
   const [providerSheetOpen, setProviderSheetOpen] = useState(false)
   const [active, setActive] = useState(() => activeProvider())
@@ -125,6 +135,7 @@ export function SettingsPage() {
       if (stats.productAliases) parts.push(`${stats.productAliases} алиасов`)
       const tail = `${stats.photosSkipped ? ` · фото не входят (${stats.photosSkipped})` : ''} · ключ ИИ не входит`
       const folder = delivery === 'folder' ? await backupFolderName() : null
+      setLastBackupAt(readLastBackupAt())
       toast.show(
         delivery === 'folder'
           ? `Бэкап в «${folder ?? 'папке бэкапов'}»: ${parts.join(', ')}${tail}`
@@ -188,6 +199,7 @@ export function SettingsPage() {
 
     const result = await runAutoBackup(Date.now(), true)
     setAutoBackup(readAutoBackupPrefs())
+    setLastBackupAt(readLastBackupAt())
     if (result.status === 'saved') {
       toast.show(`Автокопия создана: ${result.entries ?? 0} записей`)
     } else if (result.status === 'failed') {
@@ -241,13 +253,29 @@ export function SettingsPage() {
   }
 
   const lastError = errors[0]
+  function lastCopyText(): string {
+    const when = lastBackupAt
+      ? new Date(lastBackupAt).toLocaleString('ru-RU', {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : null
+    const auto = autoBackup.enabled
+      ? `авто раз в ${periodLabel(autoBackup.period)}`
+      : 'автосохранение выключено'
+    return `${when ? `Последняя копия: ${when}` : 'Копий ещё не было'} · ${auto}`
+  }
+
 
   return (
     <div className="gutter pb-4">
       {/* Валюта: ИИ не всегда понимает, в чём чек, поэтому задаём заранее.
           Шестнадцать валют в одну строку с горизонтальной прокруткой — колесом и пальцем. */}
       <section className="mt-5">
-        <h2 className="pb-2 text-caption text-ink-muted">Валюта</h2>
+        <h2 className="pb-2 text-caption text-ink-muted">Основное</h2>
+        <h3 className="pb-2 text-caption text-ink-faint">Валюта</h3>
         <p className="pb-2 text-caption leading-[1.45] text-ink-muted">
           Символ подставляется в историю, статистику и суммы. Сами числа не пересчитываются.
         </p>
@@ -281,13 +309,8 @@ export function SettingsPage() {
             })}
           </ul>
         </HScrollRow>
-      </section>
 
-      {/* Внешний вид. mt-4, а не mt-5: у ряда валют 4px своего нижнего отступа
-          (там живёт focus-ring), вместе с ним зазор до заголовка = 20px — как
-          между плашкой тем и заголовком «Данные». */}
-      <section className="mt-4">
-        <h2 className="pb-2 text-caption text-ink-muted">Оформление</h2>
+        <h3 className="mt-4 pb-2 text-caption text-ink-faint">Оформление</h3>
         <div
           role="group"
           aria-label="Оформление"
@@ -319,9 +342,94 @@ export function SettingsPage() {
         </div>
       </section>
 
+      {/* Справочники */}
+      <section className="mt-5">
+        <h2 className="pb-2 text-caption text-ink-muted">Покупки и чеки</h2>
+        <h3 className="pb-2 text-caption text-ink-faint">Справочники</h3>
+        <ul className="overflow-hidden rounded-md bg-surface">
+          <li className="border-b border-line/70">
+            <button
+              type="button"
+              onClick={() => navigate('/categories')}
+              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
+            >
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="tag" size={16} />
+              </span>
+              <span className="flex-1">
+                <span className="block text-body">Категории</span>
+                <span className="block text-caption text-ink-muted">Всего: {categoryCount ?? 0}</span>
+              </span>
+              <Icon name="chevron-right" size={16} className="text-ink-faint" />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => navigate('/groups')}
+              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
+            >
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="receipt" size={16} />
+              </span>
+              <span className="flex-1">
+                <span className="block text-body">Группы покупок</span>
+                <span className="block text-caption text-ink-muted">Всего: {groupCount ?? 0}</span>
+              </span>
+              <Icon name="chevron-right" size={16} className="text-ink-faint" />
+            </button>
+          </li>
+        </ul>
+
+        <h3 className="mt-4 pb-2 text-caption text-ink-faint">Распознавание чеков</h3>
+        <div className="rounded-md bg-surface px-3.5 py-3">
+          {active ? (
+            <>
+              <p className="text-caption text-accent">Подключён</p>
+              <div className="mt-1 flex items-baseline justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-body text-ink">{active.id}</p>
+                  <p className="mt-0.5 truncate text-caption text-ink-muted">{active.baseUrl}</p>
+                  <p className="mt-0.5 text-caption text-ink-faint">
+                    {active.type === 'anthropic' ? 'Anthropic' : 'OpenAI'} ·{' '}
+                    {active.model.id || 'модель подберётся при проверке'}
+                  </p>
+                  <p className="mt-0.5 text-caption text-ink-faint">
+                    Ключ: <span className="tnum">{maskKey(active.apiKey) || 'не задан'}</span>
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProviderSheetOpen(true)}
+                  className="min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
+                >
+                  Изменить
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-caption leading-[1.45] text-ink-muted">
+                Добавьте провайдера: ID, тип endpoint, базовый URL, ключ и модель. Ключ отправляется с
+                заголовком Authorization: Bearer и хранится только на этом устройстве.
+              </p>
+              <button
+                type="button"
+                onClick={() => setProviderSheetOpen(true)}
+                className="mt-3 min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
+              >
+                Другой провайдер
+              </button>
+            </>
+          )}
+        </div>
+      </section>
+
       {/* Данные */}
       <section className="mt-5">
-        <h2 className="pb-2 text-caption text-ink-muted">Данные</h2>
+        <h2 className="pb-2 text-caption text-ink-muted">Данные и память</h2>
         <ul className="overflow-hidden rounded-md bg-surface">
           <li className="border-b border-line/70">
             <button
@@ -411,6 +519,7 @@ export function SettingsPage() {
             )}
           </li>
         </ul>
+        <p className="mt-2 text-caption leading-[1.4] text-ink-faint">{lastCopyText()}</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -471,59 +580,7 @@ export function SettingsPage() {
           </div>
         )}
 
-        {/* Сброс: первый тап — предупреждение, второй — только после отсчёта */}
-        {resetStep === 'idle' ? (
-          <button
-            type="button"
-            onClick={() => setResetStep('warn')}
-            disabled={busy}
-            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-danger/40 px-4 text-small text-danger active:bg-danger/10 disabled:opacity-50"
-          >
-            <Icon name="trash" size={16} />
-            Сбросить данные
-          </button>
-        ) : (
-          <div
-            role="alert"
-            className="mt-3 rounded-md border border-danger/40 bg-surface px-3.5 py-3"
-          >
-            <p className="text-small font-medium text-ink">Удалить все данные?</p>
-            <p className="mt-1 text-caption leading-[1.45] text-ink-muted">
-              Записи, группы, копилки, долги, чеки, позиции и фото удалятся безвозвратно.
-              Категории вернутся к стандартным. Тема, валюта и провайдер останутся.
-            </p>
-            <p className="mt-1 text-micro leading-[1.4] text-ink-faint">
-              Действие необратимо — сначала лучше сделать бэкап.
-            </p>
-            <div className="mt-2.5 flex gap-2">
-              <button
-                type="button"
-                disabled={resetLeft > 0 || resetting}
-                onClick={() => void resetData()}
-                className="min-h-11 flex-1 rounded-full bg-danger px-3 text-small font-medium text-ink-inverse disabled:opacity-50"
-              >
-                {resetting
-                  ? 'Сбрасываем…'
-                  : resetLeft > 0
-                    ? `Сбросить через ${resetLeft} с`
-                    : 'Сбросить данные'}
-              </button>
-              <button
-                type="button"
-                disabled={resetting}
-                onClick={() => setResetStep('idle')}
-                className="min-h-11 rounded-full px-4 text-small text-ink-muted disabled:opacity-50"
-              >
-                Отмена
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Память и фото чеков */}
-      <section className="mt-5">
-        <h2 className="pb-2 text-caption text-ink-muted">Память и фото</h2>
+        <h3 className="mt-4 pb-2 text-caption text-ink-faint">Память и фото</h3>
         <div className="rounded-md bg-surface px-3.5 py-3">
           <p className="text-body text-ink">
             {storage?.supported
@@ -580,93 +637,22 @@ export function SettingsPage() {
         </div>
       </section>
 
+      {/* Обновления: UpdateBlock сам рисует заголовок и карточку */}
       <UpdateBlock />
-
-
-      {/* Распознавание чеков: провайдер и ключ задаются в форме */}
-      <section className="mt-5">
-        <h2 className="pb-2 text-caption text-ink-muted">Распознавание чеков</h2>
-        <div className="rounded-md bg-surface px-3.5 py-3">
-          {active ? (
-            <>
-              <div className="flex items-baseline justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-body text-ink">{active.id}</p>
-                  <p className="mt-0.5 truncate text-caption text-ink-muted">{active.baseUrl}</p>
-                  <p className="mt-0.5 text-caption text-ink-faint">
-                    {active.type === 'anthropic' ? 'Anthropic' : 'OpenAI'} ·{' '}
-                    {active.model.id || 'модель подберётся при проверке'}
-                  </p>
-                  <p className="mt-0.5 text-caption text-ink-faint">
-                    Ключ: <span className="tnum">{maskKey(active.apiKey) || 'не задан'}</span>
-                  </p>
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setProviderSheetOpen(true)}
-                  className="min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
-                >
-                  Изменить
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-caption leading-[1.45] text-ink-muted">
-                Добавьте провайдера: ID, тип endpoint, базовый URL, ключ и модель. Ключ отправляется с
-                заголовком Authorization: Bearer и хранится только на этом устройстве.
-              </p>
-              <button
-                type="button"
-                onClick={() => setProviderSheetOpen(true)}
-                className="mt-3 min-h-11 rounded-full bg-surface-2 px-4 text-small text-ink"
-              >
-                Другой провайдер
-              </button>
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* Справочники */}
-      <section className="mt-5">
-        <h2 className="pb-2 text-caption text-ink-muted">Справочники</h2>
-        <ul className="overflow-hidden rounded-md bg-surface">
-          <li className="border-b border-line/70">
-            <button
-              type="button"
-              onClick={() => navigate('/categories')}
-              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
-            >
-              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
-                <Icon name="tag" size={16} />
-              </span>
-              <span className="flex-1 text-body">Категории</span>
-              <Icon name="chevron-right" size={16} className="text-ink-faint" />
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              onClick={() => navigate('/groups')}
-              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
-            >
-              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
-                <Icon name="receipt" size={16} />
-              </span>
-              <span className="flex-1 text-body">Группы покупок</span>
-              <Icon name="chevron-right" size={16} className="text-ink-faint" />
-            </button>
-          </li>
-        </ul>
-      </section>
+      <p className="mt-2 text-center text-caption text-ink-muted">
+        Версия {__APP_VERSION__} · сборка {__BUILD_COMMIT__}
+        {RELEASE_NOTE ? (
+          <>
+            {' '}
+            · <span className="text-accent">{RELEASE_NOTE}</span>
+          </>
+        ) : null}
+      </p>
 
       {/* Журнал ошибок: если приложение падало, здесь есть что показать */}
       {lastError && (
         <section className="mt-5">
-          <h2 className="pb-2 text-caption text-ink-muted">Журнал ошибок</h2>
+          <h2 className="pb-2 text-caption text-ink-muted">Диагностика</h2>
           <div className="rounded-md bg-surface px-3.5 py-3">
             <p className="text-caption leading-[1.45] text-ink">
               {lastError.message}
@@ -697,6 +683,59 @@ export function SettingsPage() {
       )}
 
 
+      {/* Опасная зона: только осознанно и после бэкапа */}
+      <section className="mt-7">
+        <h2 className="pb-2 text-caption text-ink-muted">Опасная зона</h2>
+        {/* Сброс: первый тап — предупреждение, второй — только после отсчёта */}
+        {resetStep === 'idle' ? (
+          <button
+            type="button"
+            onClick={() => setResetStep('warn')}
+            disabled={busy}
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-danger/40 px-4 text-small text-danger active:bg-danger/10 disabled:opacity-50"
+          >
+            <Icon name="trash" size={16} />
+            Сбросить данные
+          </button>
+        ) : (
+          <div
+            role="alert"
+            className="mt-3 rounded-md border border-danger/40 bg-surface px-3.5 py-3"
+          >
+            <p className="text-small font-medium text-ink">Удалить все данные?</p>
+            <p className="mt-1 text-caption leading-[1.45] text-ink-muted">
+              Записи, группы, копилки, долги, чеки, позиции и фото удалятся безвозвратно.
+              Категории вернутся к стандартным. Тема, валюта и провайдер останутся.
+            </p>
+            <p className="mt-1 text-micro leading-[1.4] text-ink-faint">
+              Действие необратимо — сначала лучше сделать бэкап.
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                disabled={resetLeft > 0 || resetting}
+                onClick={() => void resetData()}
+                className="min-h-11 flex-1 rounded-full bg-danger px-3 text-small font-medium text-ink-inverse disabled:opacity-50"
+              >
+                {resetting
+                  ? 'Сбрасываем…'
+                  : resetLeft > 0
+                    ? `Сбросить через ${resetLeft} с`
+                    : 'Сбросить данные'}
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setResetStep('idle')}
+                className="min-h-11 rounded-full px-4 text-small text-ink-muted disabled:opacity-50"
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
       <BackupSheet
         open={backupSheetOpen}
         onClose={() => setBackupSheetOpen(false)}
@@ -723,17 +762,7 @@ export function SettingsPage() {
         }}
       />
 
-      <section className="mt-6 text-center">
-        <p className="text-caption text-ink-muted">
-          Версия {__APP_VERSION__} · сборка {__BUILD_COMMIT__}
-          {RELEASE_NOTE ? (
-            <>
-              {' '}
-              · <span className="text-accent">{RELEASE_NOTE}</span>
-            </>
-          ) : null}
-        </p>
-      </section>
+
     </div>
   )
 }

@@ -15,6 +15,26 @@ import { isNativeApp } from '@/lib/platform'
 export const NATIVE_FOLDER = 'Сдача'
 export const NATIVE_FOLDER_LABEL = 'Документы/Сдача'
 const SETTING_KEY = 'backupFolder'
+const LAST_BACKUP_KEY = 'pt.lastBackupAt'
+
+/** Когда последний раз сохраняли копию (для строки статуса в настройках) */
+export function markBackupSaved(at = Date.now()): void {
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, String(at))
+  } catch {
+    /* приватный режим */
+  }
+}
+
+export function readLastBackupAt(): number | null {
+  try {
+    const raw = localStorage.getItem(LAST_BACKUP_KEY)
+    const value = raw ? Number(raw) : Number.NaN
+    return Number.isFinite(value) ? value : null
+  } catch {
+    return null
+  }
+}
 
 export interface BackupEntry {
   name: string
@@ -271,14 +291,21 @@ export async function saveBackupToFolder(name: string, json: string): Promise<bo
 export async function deliverBackup(json: string): Promise<BackupDelivery> {  const name = backupFileName()
 
   if (isNativeApp()) {
-    if (await saveNativeBackup(name, json)) return 'folder'
+    if (await saveNativeBackup(name, json)) {
+      markBackupSaved()
+      return 'folder'
+    }
     return (await shareFromCache(name, json)) ? 'folder' : 'cancelled'
   }
 
   if (supportsBackupFolderPicker() && (await readHandle())) {
-    if (await saveWebBackup(name, json)) return 'folder'
+    if (await saveWebBackup(name, json)) {
+      markBackupSaved()
+      return 'folder'
+    }
   }
 
   downloadBlob(json, name)
+  markBackupSaved()
   return 'download'
 }

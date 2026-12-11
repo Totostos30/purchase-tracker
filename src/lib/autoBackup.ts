@@ -1,5 +1,5 @@
 import { buildBackup } from '@/lib/backup'
-import { backupFileName, saveBackupToFolder } from '@/lib/backupFiles'
+import { backupFileName, markBackupSaved, saveBackupToFolder } from '@/lib/backupFiles'
 
 /**
  * Автосохранение (автоэкспорт) бэкапа.
@@ -121,6 +121,7 @@ export async function runAutoBackup(now = Date.now(), force = false): Promise<Au
     )
     if (!saved) return { status: 'failed' }
     writeAutoBackupPrefs({ ...prefs, lastRunAt: now })
+    markBackupSaved(now)
     return { status: 'saved', entries: backup.stats.entries }
   } catch {
     return { status: 'failed' }
