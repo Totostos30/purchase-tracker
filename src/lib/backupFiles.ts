@@ -117,7 +117,17 @@ export async function saveNativeBackup(name: string, json: string): Promise<bool
   }
 }
 
+/** Только для e2e: в dev-режиме список можно подменить без реальной папки */
+function devMockBackups(): BackupEntry[] | null {
+  if (!import.meta.env.DEV) return null
+  const mocked = (window as unknown as { __mockBackups?: BackupEntry[] }).__mockBackups
+  if (!Array.isArray(mocked)) return null
+  return [...mocked].sort((a, b) => b.name.localeCompare(a.name))
+}
+
 export async function listNativeBackups(): Promise<BackupEntry[]> {
+  const mocked = devMockBackups()
+  if (mocked) return mocked
   try {
     const listing = await Filesystem.readdir({ path: NATIVE_FOLDER, directory: Directory.Documents })
     return listing.files
@@ -211,6 +221,8 @@ export async function backupFolderName(): Promise<string | null> {
 }
 
 export async function listWebBackups(): Promise<BackupEntry[]> {
+  const mocked = devMockBackups()
+  if (mocked) return mocked
   const handle = await readHandle()
   if (!handle?.values) return []
   if (!(await ensurePermission(handle))) return []

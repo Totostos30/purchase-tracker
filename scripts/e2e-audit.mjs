@@ -486,6 +486,40 @@ check(
   (await autoSwitch.getAttribute('aria-checked')) === 'false',
 )
 
+// Список бэкапов: 3 последних в шите + полноэкранный список всех
+await page.evaluate(() => {
+  window.__mockBackups = Array.from({ length: 7 }, (_, index) => ({
+    name: `backup-2026-12-${String(10 - index).padStart(2, '0')}-1200.json`,
+    label: `${10 - index}.12.2026, 12:00`,
+    size: 1024 * (7 - index),
+  }))
+})
+await page.getByRole('button', { name: /Импорт из файла/ }).click()
+await page.waitForTimeout(600)
+const backupSheet = page.getByRole('dialog', { name: 'Бэкапы', exact: true })
+check(
+  'в шите не больше 3 бэкапов',
+  (await backupSheet.getByRole('button', { name: 'Восстановить', exact: true }).count()) === 3,
+)
+const showAll = backupSheet.getByRole('button', { name: /Показать все \(7\)/ })
+check('есть кнопка «Показать все»', (await showAll.count()) === 1)
+await showAll.click()
+await page.waitForTimeout(500)
+const allBackups = page.getByRole('dialog', { name: 'Все бэкапы', exact: true })
+check('полный список открылся', (await allBackups.count()) === 1)
+check('в полном списке все 7 бэкапов', (await allBackups.locator('li').count()) === 7)
+await allBackups.getByRole('button', { name: 'Выйти из списка бэкапов' }).click()
+await page.waitForTimeout(500)
+check(
+  'выход вернул в шит',
+  (await allBackups.count()) === 0 && (await backupSheet.count()) === 1,
+)
+await backupSheet.getByRole('button', { name: 'Закрыть', exact: true }).click()
+await page.waitForTimeout(400)
+await page.evaluate(() => {
+  delete window.__mockBackups
+})
+
 // Битый файл не должен ничего сломать
 const beforeBroken = (await dbAll('entries')).length
 await page.locator('input[type=file]').setInputFiles({

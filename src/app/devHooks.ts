@@ -26,6 +26,11 @@ export function installDevHooks(): void {
     const extra = target as unknown as {
       __stores?: () => Promise<Record<string, unknown>>
       __seedReceiptDraft?: () => Promise<void>
+      __mockBackups?: (entries: Array<{ name: string; label: string; size?: number }> | null) => void
+    }
+    // Подмена списка бэкапов для e2e: реальную папку в браузере не выбрать
+    extra.__mockBackups = (entries) => {
+      ;(window as unknown as { __mockBackups?: unknown }).__mockBackups = entries ?? undefined
     }
     extra.__stores = async () => {
       const [{ useEditorStore }, { useRecoveryStore }, { useReceiptStore }] = await Promise.all([
