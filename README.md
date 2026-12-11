@@ -19,6 +19,7 @@
   <img src="docs/screens/family-sheet-390.png" width="200" alt="Семья в настройках">
   <img src="docs/screens/settings-390.png" width="200" alt="Настройки, темы и бэкапы">
 </p>
+<p><em>Сверху — светлая тема «Бумага», снизу — тёмная «Песок».</em></p>
 
 ## Возможности
 

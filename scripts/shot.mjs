@@ -33,6 +33,25 @@ const PAGES = [
 
 const pages = only ? PAGES.filter((p) => p.name === only) : PAGES
 
+/** Четыре кадра README — светлая «Бумага», четыре — тёмный «Песок» */
+function themeFor(name) {
+  return ['history', 'entry-sheet', 'receipt-review', 'money'].includes(name)
+    ? { theme: 'light', palette: 'paper' }
+    : { theme: 'dark', palette: 'sand' }
+}
+
+async function applyTheme(page, theme, palette) {
+  await page.evaluate(
+    ({ nextTheme, nextPalette }) => {
+      localStorage.setItem('pt.theme', nextTheme)
+      localStorage.setItem('pt.palette', nextPalette)
+      document.documentElement.dataset.theme = nextTheme
+      document.documentElement.dataset.palette = nextPalette
+    },
+    { nextTheme: theme, nextPalette: palette },
+  )
+}
+
 await mkdir(outDir, { recursive: true })
 const browser = await chromium.launch()
 
@@ -57,7 +76,10 @@ for (const vp of VIEWPORTS) {
   await page.waitForTimeout(400)
 
   for (const p of pages) {
+    const sceneTheme = themeFor(p.name)
+    await applyTheme(page, sceneTheme.theme, sceneTheme.palette)
     await page.goto(base + p.hash, { waitUntil: 'networkidle' })
+    if (p.name === 'settings') await page.reload({ waitUntil: 'networkidle' })
     await page.waitForTimeout(500)
     const file = path.join(outDir, `${p.name}-${vp.tag}.png`)
     await page.screenshot({ path: file })
@@ -73,7 +95,8 @@ for (const vp of VIEWPORTS) {
     }
   }
 
-  // Новая покупка с семейным делением
+  // Новая покупка с семейным делением (светлая «Бумага»)
+  await applyTheme(page, 'light', 'paper')
   await page.goto(`${base}/#/`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(600)
   await page.getByRole('button', { name: 'Добавить покупку' }).click()
@@ -90,7 +113,8 @@ for (const vp of VIEWPORTS) {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
 
-  // Долги из демо-данных
+  // Долги из демо-данных (тёмный «Песок»)
+  await applyTheme(page, 'dark', 'sand')
   await page.goto(`${base}/#/money`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(600)
   await page.getByRole('tab', { name: 'Долги' }).click()
@@ -99,9 +123,10 @@ for (const vp of VIEWPORTS) {
   await page.screenshot({ path: debtsFile })
   console.log(`saved ${debtsFile}`)
 
-  // Семья в настройках
+  // Семья в настройках (тёмный «Песок»)
   await page.goto(`${base}/#/settings`, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(600)
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForTimeout(500)
   await page.getByRole('button', { name: /^Семья/ }).click()
   await page.waitForTimeout(600)
   const familyFile = path.join(outDir, `family-sheet-${vp.tag}.png`)
@@ -110,7 +135,8 @@ for (const vp of VIEWPORTS) {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
 
-  // Проверка чека: доля на конкретной позиции
+  // Проверка чека: доля на конкретной позиции (светлая «Бумага»)
+  await applyTheme(page, 'light', 'paper')
   await page.goto(`${base}/?dev=1#/`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(500)
   await page.evaluate(async () => {

@@ -31,7 +31,12 @@ const SHOPS = [
   { title: 'Метро', category: 'exp-transport', items: [], min: 5000, max: 7500 },
   { title: 'Автобус', category: 'exp-transport', items: [], min: 4000, max: 6500 },
   { title: 'Аптека', category: 'exp-health', items: [], min: 15000, max: 70000 },
-  { title: 'Wildberries', category: 'exp-clothes', items: [], min: 120000, max: 480000 },
+  { title: 'Кино «Октябрь»', category: 'exp-fun', items: [], min: 60000, max: 140000 },
+  { title: 'Spotify', category: 'exp-subs', items: [], min: 29900, max: 29900 },
+  { title: 'Ozon', category: 'exp-household', items: [], min: 45000, max: 180000 },
+  { title: 'Читай-город', category: 'exp-study', items: [], min: 70000, max: 210000 },
+  { title: 'Подарок маме', category: 'exp-gifts', items: [], min: 90000, max: 260000 },
+  { title: 'Wildberries', category: 'exp-clothes', items: [], min: 100000, max: 320000 },
   { title: 'МТС', category: 'exp-phone', items: [], min: 35000, max: 35000 },
 ]
 
