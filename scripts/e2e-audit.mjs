@@ -402,6 +402,21 @@ check(
   'в справочниках видны счётчики',
   /Всего: \d+/.test(await page.locator('main').innerText()),
 )
+const paletteGroup = page.getByRole('radiogroup', { name: /Цветовая палитра/ })
+check('палитры показаны в один ряд', (await paletteGroup.count()) === 1)
+check(
+  'пять кружков-палитр',
+  (await paletteGroup.getByRole('radio').count()) === 5,
+  String(await paletteGroup.getByRole('radio').count()),
+)
+await page.getByRole('radio', { name: 'Палитра «Мята»' }).click()
+await page.waitForTimeout(350)
+check(
+  'палитра применяется',
+  (await page.evaluate(() => document.documentElement.dataset.palette)) === 'mint',
+)
+await page.getByRole('radio', { name: 'Палитра «Бумага»' }).click()
+await page.waitForTimeout(300)
 await page.getByRole('button', { name: 'Тёмная' }).click()
 await page.waitForTimeout(400)
 check('тёмная тема применяется', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark')
@@ -432,6 +447,19 @@ const afterPick = (await dbAll('entries')).length
 check('выбор файла не заменяет данные сразу', afterPick === before, `${before} → ${afterPick}`)
 const confirmImport = page.getByRole('button', { name: 'Заменить данные' })
 check('показано подтверждение импорта', (await confirmImport.count()) === 1)
+const importAlert = page.getByRole('alert').filter({ hasText: 'Заменить текущие данные?' })
+const alertBox = await importAlert.boundingBox()
+const viewport = page.viewportSize()
+check(
+  'подтверждение импорта само прокрутилось в экран',
+  Boolean(
+    alertBox &&
+      viewport &&
+      alertBox.y >= 0 &&
+      alertBox.y + alertBox.height <= viewport.height,
+  ),
+  JSON.stringify(alertBox),
+)
 await confirmImport.click()
 await page.waitForTimeout(1400)
 const after = (await dbAll('entries')).length
@@ -469,16 +497,20 @@ check(
   Boolean(onGeometry && onGeometry.right < onGeometry.trackRight && onGeometry.offset === 22),
   JSON.stringify(onGeometry),
 )
-const periodSelect = page.getByLabel('Период автосохранения')
-check('появился выбор периода', (await periodSelect.count()) === 1)
-const periods = await periodSelect.locator('option').allInnerTexts()
+const periodGroup = page.getByRole('group', { name: 'Период автосохранения' })
+check('появился выбор периода', (await periodGroup.count()) === 1)
+const periodButtons = periodGroup.getByRole('button')
 check(
-  'три периода на выбор',
-  periods.length === 3 && periods.join('|') === '1 день|1 неделя|1 месяц',
-  periods.join(', '),
+  'три плашки периода',
+  (await periodButtons.count()) === 3 &&
+    (await periodGroup.innerText()).replace(/\s+/g, '|') === 'День|Неделя|Месяц',
+  (await periodGroup.innerText()).replace(/\s+/g, ' '),
 )
-await periodSelect.selectOption('day')
-check('период сохраняется', (await periodSelect.inputValue()) === 'day')
+await periodGroup.getByRole('button', { name: 'День' }).click()
+check(
+  'период сохраняется',
+  (await periodGroup.getByRole('button', { name: 'День' }).getAttribute('aria-pressed')) === 'true',
+)
 await autoSwitch.click()
 await page.waitForTimeout(300)
 check(

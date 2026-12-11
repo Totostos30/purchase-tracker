@@ -12,7 +12,6 @@ import {
   saveBackupToFolder,
 } from '@/lib/backupFiles'
 import {
-  PERIOD_LABELS,
   periodLabel,
   readAutoBackupPrefs,
   runAutoBackup,
@@ -23,10 +22,11 @@ import {
 import { BackupSheet } from '@/features/settings/BackupSheet'
 import { FamilySheet } from '@/features/family/FamilySheet'
 import { navigate } from '@/lib/router'
-import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
+import { getThemeMode, getThemePalette, setThemeMode, setThemePalette, THEME_PALETTES, type ThemeMode, type ThemePaletteId } from '@/lib/theme'
 import { CURRENCIES, setCurrency, useCurrency } from '@/lib/currency'
 import { Icon } from '@/ui/Icon'
 import { HScrollRow } from '@/ui/HScrollRow'
+import { useReveal } from '@/ui/useReveal'
 import { ProviderSheet } from '@/features/providers/ProviderSheet'
 import { UpdateBlock } from '@/features/updates/UpdateBlock'
 import { activeProvider, clearProvider, maskKey } from '@/lib/providers'
@@ -49,6 +49,12 @@ const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'dark', label: 'Тёмная' },
 ]
 
+const PERIOD_CHIPS: { value: AutoBackupPeriod; label: string }[] = [
+  { value: 'day', label: 'День' },
+  { value: 'week', label: 'Неделя' },
+  { value: 'month', label: 'Месяц' },
+]
+
 /** Фото чеков старше этого срока можно удалить: остальные не трогаем */
 const PHOTO_MAX_AGE_MONTHS = 6
 const PHOTO_MAX_AGE_LABEL = 'старше 6 месяцев'
@@ -61,6 +67,7 @@ export function SettingsPage() {
   const currency = useCurrency()
   const reduced = useReducedMotion()
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode())
+  const [palette, setPalette] = useState<ThemePaletteId>(getThemePalette())
   const [busy, setBusy] = useState(false)
   const [backupSheetOpen, setBackupSheetOpen] = useState(false)
   /** Выбранный бэкап: сначала показываем, что он заменит */
@@ -71,7 +78,9 @@ export function SettingsPage() {
     fromFolder: boolean
   } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const pendingImportRef = useReveal<HTMLDivElement>(Boolean(pendingImport))
   const [autoBackup, setAutoBackup] = useState<AutoBackupPrefs>(() => readAutoBackupPrefs())
+  const autoPeriodRef = useReveal<HTMLDivElement>(autoBackup.enabled)
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(() => readLastBackupAt())
   /** Счётчики для «Покупок и чеков»: сразу видно, что лежит в справочниках */
   const categoryCount = useLiveQuery(() => db.categories.count(), [], 0)
@@ -169,6 +178,12 @@ export function SettingsPage() {
     try {
       const { file, fromFolder } = pendingImport
       const result = await restoreBackup(file)
+      const restoredTheme = getThemeMode()
+      const restoredPalette = getThemePalette()
+      setTheme(restoredTheme)
+      setThemeMode(restoredTheme)
+      setPalette(restoredPalette)
+      setThemePalette(restoredPalette)
 
       // Импорт «с устройства»: кладём копию в папку приложения, чтобы список
       // бэкапов и хранилище не расходились
@@ -347,6 +362,66 @@ export function SettingsPage() {
             </button>
           ))}
         </div>
+
+        <div className="mt-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-caption text-ink-muted">Палитра</span>
+            <span className="text-caption text-ink-faint">
+              {THEME_PALETTES.find((item) => item.id === palette)?.name}
+            </span>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label="Цветовая палитра: 5 светлых и 5 тёмных вариантов"
+            className="mt-2 flex items-center justify-between gap-1"
+          >
+            {THEME_PALETTES.map((item) => {
+              const active = palette === item.id
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  aria-label={`Палитра «${item.name}»`}
+                  onClick={() => {
+                    setPalette(item.id)
+                    setThemePalette(item.id)
+                  }}
+                  whileTap={reduced ? undefined : { scale: 0.82 }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 520, damping: 24 }
+                  }
+                  className="relative grid size-11 place-items-center rounded-full"
+                >
+                  <span
+                    aria-hidden
+                    className={`block size-9 rounded-full border-2 transition-colors duration-150 ${
+                      active ? 'border-accent' : 'border-line-strong'
+                    }`}
+                    style={{
+                      background: `linear-gradient(135deg, ${item.light[0]} 0 36%, ${item.light[2]} 36% 50%, ${item.dark[0]} 50% 86%, ${item.dark[2]} 86% 100%)`,
+                    }}
+                  />
+                  {active && (
+                    <motion.span
+                      layoutId="palette-ring"
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 rounded-full border-2 border-accent"
+                      transition={
+                        reduced
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 460, damping: 34 }
+                      }
+                    />
+                  )}
+                </motion.button>
+              )
+            })}
+          </div>
+        </div>
       </section>
 
       {/* Справочники */}
@@ -524,21 +599,35 @@ export function SettingsPage() {
               </button>
             </div>
             {autoBackup.enabled && (
-              <label className="flex items-center justify-between gap-3 border-t border-line/50 px-3.5 py-2.5">
-                <span className="text-caption text-ink-muted">Период</span>
-                <select
-                  value={autoBackup.period}
-                  onChange={(event) => changeAutoPeriod(event.target.value as AutoBackupPeriod)}
-                  aria-label="Период автосохранения"
-                  className="min-h-11 rounded-sm border border-line-input bg-base px-2.5 text-small text-ink outline-none focus:border-accent"
-                >
-                  {(Object.keys(PERIOD_LABELS) as AutoBackupPeriod[]).map((period) => (
-                    <option key={period} value={period}>
-                      {PERIOD_LABELS[period]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div ref={autoPeriodRef} className="border-t border-line/50 px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-caption text-ink-muted">Период</span>
+                  <div
+                    role="group"
+                    aria-label="Период автосохранения"
+                    className="flex gap-1.5"
+                  >
+                    {PERIOD_CHIPS.map((chip) => {
+                      const active = autoBackup.period === chip.value
+                      return (
+                        <button
+                          key={chip.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => changeAutoPeriod(chip.value)}
+                          className={`min-h-11 rounded-full px-3.5 text-caption transition-colors duration-150 ${
+                            active
+                              ? 'bg-accent font-medium text-accent-ink'
+                              : 'bg-surface-2 text-ink-muted'
+                          }`}
+                        >
+                          {chip.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
             )}
           </li>
         </ul>
@@ -558,6 +647,7 @@ export function SettingsPage() {
         {/* Импорт: сначала показываем, что именно заменит текущие данные */}
         {pendingImport && (
           <div
+            ref={pendingImportRef}
             role="alert"
             className="mt-3 rounded-md border border-line-strong bg-surface px-3.5 py-3"
           >

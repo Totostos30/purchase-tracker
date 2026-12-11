@@ -38,6 +38,7 @@ export const EXPORT_VERSION = 4
 /** Настройки, которые живут в localStorage и тоже должны переезжать */
 export interface BackupPrefs {
   theme?: string
+  palette?: string
   currency?: string
   disabledSections?: string[]
   /** Провайдер без ключа: секрет остаётся на устройстве */
@@ -159,6 +160,13 @@ function readPrefs(): BackupPrefs {
   }
 
   try {
+    const palette = localStorage.getItem('pt.palette')
+    if (palette && /^(paper|mint|sand|sky|plum)$/.test(palette)) prefs.palette = palette
+  } catch {
+    /* приватный режим — пропускаем */
+  }
+
+  try {
     const currency = localStorage.getItem('pt.currency')
     if (currency && /^[A-Z]{3}$/.test(currency)) prefs.currency = currency
   } catch {
@@ -216,6 +224,17 @@ function writePrefs(prefs: unknown): {
     if (typeof prefs.theme === 'string' && /^(system|light|dark)$/.test(prefs.theme)) {
       localStorage.setItem('pt.theme', prefs.theme)
       result.theme = true
+    }
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    if (
+      typeof prefs.palette === 'string' &&
+      /^(paper|mint|sand|sky|plum)$/.test(prefs.palette)
+    ) {
+      localStorage.setItem('pt.palette', prefs.palette)
     }
   } catch {
     /* ignore */

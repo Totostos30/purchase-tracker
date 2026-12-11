@@ -21,6 +21,23 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // До первой отрисовки: без вспышки светлой темы при запуске
+      (() => {
+        try {
+          const mode = localStorage.getItem('pt.theme')
+          const palette = localStorage.getItem('pt.palette')
+          const valid = ['paper', 'mint', 'sand', 'sky', 'plum']
+          const dark =
+            mode === 'dark' ||
+            (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+          if (valid.includes(palette)) document.documentElement.dataset.palette = palette
+        } catch {
+          /* приватный режим */
+        }
+      })()
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -18,6 +18,7 @@ import { Icon, type IconName } from '@/ui/Icon'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
 import { currencySymbol } from '@/lib/currency'
+import { useReveal } from '@/ui/useReveal'
 
 /**
  * Экран проверки чека.
@@ -401,30 +402,14 @@ export function ReceiptReviewSheet() {
                       </div>
 
                       {openCategory === index && (
-                        <div className="mt-2 rounded-sm bg-surface-2 p-2">
-                          <p className="px-1 pb-1 text-caption text-ink-muted">Категория</p>
-                          <div className="no-scrollbar flex max-h-[132px] flex-wrap gap-1.5 overflow-y-auto">
-                            {categories.map((c) => (
-                              <button
-                                key={c.id}
-                                type="button"
-                                onClick={() => {
-                                  setItemCategory(index, c.id)
-                                  setOpenCategory(null)
-                                }}
-                                aria-pressed={item.categoryId === c.id}
-                                className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-caption ${
-                                  item.categoryId === c.id
-                                    ? 'bg-accent font-medium text-accent-ink'
-                                    : 'bg-base text-ink'
-                                }`}
-                              >
-                                <Icon name={c.icon as IconName} size={16} />
-                                <span className="whitespace-nowrap">{c.name}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                        <ItemCategoryPicker
+                          categories={categories}
+                          selectedId={item.categoryId}
+                          onPick={(categoryId) => {
+                            setItemCategory(index, categoryId)
+                            setOpenCategory(null)
+                          }}
+                        />
                       )}
                     </li>
                   )
@@ -522,6 +507,42 @@ export function ReceiptReviewSheet() {
 }
 
 const qtyFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
+
+function ItemCategoryPicker({
+  categories,
+  selectedId,
+  onPick,
+}: {
+  categories: Category[]
+  selectedId?: string
+  onPick: (categoryId: string) => void
+}) {
+  const ref = useReveal<HTMLDivElement>(true)
+
+  return (
+    <div ref={ref} className="mt-2 rounded-sm bg-surface-2 p-2">
+      <p className="px-1 pb-1 text-caption text-ink-muted">Категория</p>
+      <div className="no-scrollbar flex max-h-[132px] flex-wrap gap-1.5 overflow-y-auto">
+        {categories.map((category) => (
+          <button
+            key={category.id}
+            type="button"
+            onClick={() => onPick(category.id)}
+            aria-pressed={selectedId === category.id}
+            className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-caption ${
+              selectedId === category.id
+                ? 'bg-accent font-medium text-accent-ink'
+                : 'bg-base text-ink'
+            }`}
+          >
+            <Icon name={category.icon as IconName} size={16} />
+            <span className="whitespace-nowrap">{category.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function formatQty(qty: number): string {
   return qtyFormat.format(qty)

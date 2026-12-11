@@ -169,6 +169,20 @@
   animation: pt-flash 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Появившийся блок: короткая подсветка, чтобы глаз нашёл его после скролла */
+.pt-reveal {
+  animation: pt-reveal 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes pt-reveal {
+  0% {
+    box-shadow: 0 0 0 2px var(--c-accent), 0 0 22px 2px var(--c-accent-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent, 0 0 22px 2px transparent;
+  }
+}
+
 /* Длинная история: строки вне экрана не раскладываются и не рисуются.
    Высота-заглушка близка к реальной, чтобы не дёргать прокрутку. */
 .cv-row {
@@ -185,7 +199,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pt-fade-in,
-  .pt-flash {
+  .pt-flash,
+  .pt-reveal {
     animation: none;
   }
 

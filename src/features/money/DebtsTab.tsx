@@ -26,6 +26,7 @@ import { Icon } from '@/ui/Icon'
 import { currencySymbol } from '@/lib/currency'
 import { Sheet } from '@/ui/Sheet'
 import { toast } from '@/ui/toastStore'
+import { useReveal } from '@/ui/useReveal'
 
 interface LoanRow {
   loan: Loan
@@ -321,6 +322,7 @@ function ClosedFamilyCard({
   onCancel: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  const sharesRef = useReveal<HTMLUListElement>(expanded)
 
   return (
     <li className="rounded-md border border-line bg-surface p-4">
@@ -352,7 +354,7 @@ function ClosedFamilyCard({
       </button>
 
       {expanded && (
-        <ul className="mt-2 overflow-hidden rounded-sm bg-surface-2">
+        <ul ref={sharesRef} className="mt-2 overflow-hidden rounded-sm bg-surface-2">
           {row.shares.map((share, index) => (
             <li
               key={share.id}
@@ -448,6 +450,8 @@ function FamilyLoanCard({
   onToggle: () => void
   onRepay: () => void
 }) {
+  const sharesRef = useReveal<HTMLUListElement>(expanded)
+
   return (
     <li className="rounded-md border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
@@ -474,7 +478,7 @@ function FamilyLoanCard({
       </div>
 
       {expanded && (
-        <ul className="mt-3 overflow-hidden rounded-sm bg-surface-2">
+        <ul ref={sharesRef} className="mt-3 overflow-hidden rounded-sm bg-surface-2">
           {row.shares.map((share, index) => (
             <li
               key={share.id}

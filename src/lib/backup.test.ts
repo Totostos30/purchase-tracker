@@ -119,6 +119,7 @@ describe('экспорт и импорт данных', () => {
     await fillAll()
     await db.photos.put({ id: 'ph1', blob: new Blob(['x']), width: 10, height: 10, createdAt: 1 })
     localStorage.setItem('pt.theme', 'dark')
+    localStorage.setItem('pt.palette', 'sky')
     localStorage.setItem('pt.disabledSections', JSON.stringify(['stats']))
     localStorage.setItem(
       'pt.provider',
@@ -140,6 +141,7 @@ describe('экспорт и импорт данных', () => {
     expect(backup.tables.familyShares).toHaveLength(1)
     expect(backup.stats.familyMembers).toBe(1)
     expect(backup.prefs.theme).toBe('dark')
+    expect(backup.prefs.palette).toBe('sky')
     expect(backup.prefs.disabledSections).toEqual(['stats'])
     // Ключ ИИ в бэкап не попадает — только описание провайдера
     expect(backup.prefs.provider?.id).toBe('anymodel')
@@ -152,6 +154,7 @@ describe('экспорт и импорт данных', () => {
   it('экспорт → очистка → импорт возвращает всё', async () => {
     await fillAll()
     localStorage.setItem('pt.theme', 'dark')
+    localStorage.setItem('pt.palette', 'plum')
     const backup = await buildBackup()
 
     await clearAll()
@@ -176,6 +179,7 @@ describe('экспорт и импорт данных', () => {
     expect((await db.familyMembers.get('fm1'))?.name).toBe('Аня')
     expect(await db.familyShares.count()).toBe(1)
     expect(localStorage.getItem('pt.theme')).toBe('dark')
+    expect(localStorage.getItem('pt.palette')).toBe('plum')
   })
 
   it('провайдер переезжает вместе с бэкапом, а ключ — нет', async () => {
