@@ -26,6 +26,8 @@ export interface NewEntry {
   title?: string
   /** на сколько частей поделили покупку (1 — целиком) */
   split?: number
+  /** полная сумма покупки до деления с семьёй */
+  familyTotalCents?: number
   note?: string
   tags?: string[]
   source?: Entry['source']
@@ -52,6 +54,7 @@ function makeEntry(input: NewEntry, now: number): Entry {
   if (input.loanId) entry.loanId = input.loanId
   if (input.title) entry.title = input.title
   if (input.split && input.split > 1) entry.split = input.split
+  if (input.familyTotalCents) entry.familyTotalCents = input.familyTotalCents
   if (input.note) entry.note = input.note
   if (input.tags?.length) entry.tags = input.tags
   if (input.receiptId) entry.receiptId = input.receiptId

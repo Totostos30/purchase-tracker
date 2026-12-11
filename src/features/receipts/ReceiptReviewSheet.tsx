@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/db'
 import { addEntriesBulk, addEntry, updateEntry } from '@/db/repo'
-import type { Category, Receipt, ReceiptItem } from '@/db/types'
+import type { Category, FamilyMember, Receipt, ReceiptItem } from '@/db/types'
 import { guessCategoryId } from '@/features/receipts/dictionary'
 import { downloadPhoto, sharePhoto } from '@/features/receipts/photoFolder'
 import { receiptFlow, useReceiptStore } from '@/features/receipts/receiptStore'
 import { recovery } from '@/features/entries/recoveryStore'
-import { buildEntries, clampSplit, isIncluded, MAX_SPLIT, shareCents, totalsOf, type DraftItem } from '@/features/receipts/split'
+import { MemberChips } from '@/features/family/MemberChips'
+import { addFamilyDebts } from '@/features/family/repo'
+import { splitEqually } from '@/features/family/split'
+import { buildEntries, isIncluded, totalsOf, type DraftItem } from '@/features/receipts/split'
 import { todayISO } from '@/lib/date'
 import { newId } from '@/lib/ids'
 import { formatAmount, formatMoney, parseMoneyInput } from '@/lib/money'
@@ -49,6 +52,11 @@ export function ReceiptReviewSheet() {
     [],
     [] as Category[],
   )
+  const familyMembers = useLiveQuery(
+    () => db.familyMembers.where('archived').equals(0).sortBy('sort'),
+    [],
+    [] as FamilyMember[],
+  )
 
   const [items, setItems] = useState<DraftItem[]>([])
   const [date, setDate] = useState(todayISO())
@@ -71,7 +79,7 @@ export function ReceiptReviewSheet() {
           qty: item.qty,
           unitCents: item.unitCents,
           sumCents: item.sumCents,
-          split: 1,
+          memberIds: [],
           ...(categoryId ? { categoryId } : {}),
         }
       }),
@@ -84,7 +92,6 @@ export function ReceiptReviewSheet() {
   const hasItems = items.length > 0
   const totals = totalsOf(items)
   const receiptTotal = draft?.parsed.totalCents
-  const splitAny = items.some((item) => item.split > 1 && isIncluded(item))
 
   // Итог чека нужен только для сверки: если расходится — предупреждаем
   const mismatchCents =
@@ -94,12 +101,21 @@ export function ReceiptReviewSheet() {
   const singleCents = parseMoneyInput(singleAmount)
   const canSave = hasItems ? totals.includedCount > 0 : singleCents !== null && singleCents > 0
 
-  function setItemSplit(index: number, split: number) {
-    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, split: clampSplit(split) } : item)))
-  }
-
-  function splitAll(split: number) {
-    setItems((prev) => prev.map((item) => ({ ...item, split: clampSplit(split) })))
+  function setItemMembers(index: number, memberId: string) {
+    setItems((prev) =>
+      prev.map((item, i) => {
+        if (i !== index) return item
+        const active = item.memberIds.includes(memberId)
+        const next = active
+          ? item.memberIds.filter((id) => id !== memberId)
+          : [...item.memberIds, memberId]
+        if (!active && item.sumCents < next.length + 1) {
+          toast.show('Позиция слишком маленькая для такого числа людей')
+          return item
+        }
+        return { ...item, memberIds: next }
+      }),
+    )
   }
 
   function setItemCategory(index: number, categoryId: string) {
@@ -150,7 +166,7 @@ export function ReceiptReviewSheet() {
       }
 
       if (hasItems) {
-        const built = buildEntries(items)
+        const built = buildEntries(items, familyMembers)
         const ids = await addEntriesBulk(
           built.map((entry) => ({
             kind: 'expense' as const,
@@ -159,7 +175,7 @@ export function ReceiptReviewSheet() {
             source: entrySource,
             ...(entry.title ? { title: entry.title } : {}),
             ...(entry.note ? { note: entry.note } : {}),
-            ...(entry.split ? { split: entry.split } : {}),
+            ...(entry.familyTotalCents ? { familyTotalCents: entry.familyTotalCents } : {}),
             ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
           })),
         )
@@ -173,10 +189,10 @@ export function ReceiptReviewSheet() {
           })
 
         const rows: ReceiptItem[] = []
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i]!
-          const entryId = ids[i]
-          if (!entryId) continue
+        built.forEach((entry, index) => {
+          const item = items[entry.itemIndex]
+          const entryId = ids[index]
+          if (!item || !entryId) return
           rows.push({
             id: newId(),
             entryId,
@@ -186,8 +202,22 @@ export function ReceiptReviewSheet() {
             sumCents: item.sumCents,
             ...(item.categoryId ? { categoryId: item.categoryId, matchedBy: 'dict' as const } : {}),
           })
-        }
+        })
         if (rows.length > 0) await db.receiptItems.bulkAdd(rows)
+
+        // Доли выбранных людей — в семейные долги (по каждой позиции отдельно)
+        const debtRows = built
+          .map((entry, index) => ({
+            entryId: ids[index],
+            totalCents: entry.familyTotalCents ?? 0,
+            date: safeDate,
+            memberIds: entry.memberShares.map((share) => share.memberId),
+          }))
+          .filter(
+            (row): row is { entryId: string; totalCents: number; date: string; memberIds: string[] } =>
+              Boolean(row.entryId) && row.memberIds.length > 0,
+          )
+        if (debtRows.length > 0) await addFamilyDebts(debtRows)
 
         discard()
         toast.show(`Сохранено позиций: ${ids.length}`)
@@ -274,32 +304,11 @@ export function ReceiptReviewSheet() {
                   </>
                 ) : null}
                 {totals.excludedCents > 0 && ` · исключено: ${formatMoney(totals.excludedCents)}`}
-                {(totals.excludedCents > 0 || splitAny) && (
+                {' '}· ваша доля: <span className="tnum">{formatMoney(totals.shareCents)}</span>
+                {totals.debtCents > 0 && (
                   <>
-                    {' '}
-                    · сохраним: <span className="tnum">{formatMoney(totals.shareCents)}</span>
+                    {' '}· в долг: <span className="tnum">{formatMoney(totals.debtCents)}</span>
                   </>
-                )}
-              </div>
-
-              {/* Поделить всё сразу */}
-              <div className="mt-3 flex items-center gap-2">
-                <span className="text-caption text-ink-muted">Поделить всё</span>
-                <div className="flex gap-1" role="group" aria-label="Поделить все позиции">
-                  {Array.from({ length: MAX_SPLIT }, (_, i) => i + 1).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => splitAll(n)}
-                      className="relative grid size-8 place-items-center rounded-full bg-surface-2 text-small text-ink after:absolute after:-inset-[3px] after:rounded-full after:content-[''] active:opacity-80"
-                      aria-label={`Поделить все позиции на ${n}`}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-                {splitAny && (
-                  <span className="tnum text-caption text-ink-muted">ваша доля {formatMoney(totals.shareCents)}</span>
                 )}
               </div>
 
@@ -308,6 +317,15 @@ export function ReceiptReviewSheet() {
                 {items.map((item, index) => {
                   const category = categoryById.get(item.categoryId ?? '')
                   const included = isIncluded(item)
+                  const split = item.memberIds.length
+                    ? (() => {
+                        try {
+                          return splitEqually(item.sumCents, item.memberIds)
+                        } catch {
+                          return null
+                        }
+                      })()
+                    : null
                   return (
                     <li
                       key={`${item.name}-${index}`}
@@ -338,39 +356,43 @@ export function ReceiptReviewSheet() {
                           </p>
                         </div>
                         <div className="shrink-0 whitespace-nowrap text-right">
-                          <p className={`tnum text-body ${item.split > 1 || !included ? 'text-ink-faint line-through' : 'text-ink'}`}>
+                          <p
+                            className={`tnum text-body ${
+                              !included ? 'text-ink-faint line-through' : split ? 'text-ink-muted' : 'text-ink'
+                            }`}
+                          >
                             {formatAmount(item.sumCents)} {currencySymbol()}
                           </p>
-                          {included && item.split > 1 && (
-                            <p className="tnum text-body text-accent">{formatAmount(shareCents(item.sumCents, item.split))} {currencySymbol()}</p>
+                          {included && split && (
+                            <p className="tnum text-body text-accent">
+                              {formatAmount(split.myCents)} {currencySymbol()}
+                            </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="mt-1.5 flex items-center gap-1">
-                        <span className="mr-0.5 text-caption text-ink-faint">Делим на</span>
-                        {Array.from({ length: MAX_SPLIT }, (_, i) => i + 1).map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            onClick={() => setItemSplit(index, n)}
-                            aria-pressed={item.split === n}
-                            disabled={!included}
-                            aria-label={`${item.name}: поделить на ${n}`}
-                            className={`relative grid size-8 place-items-center rounded-full text-small after:absolute after:-inset-[3px] after:rounded-full after:content-[''] disabled:opacity-40 ${
-                              item.split === n ? 'bg-accent font-medium text-accent-ink' : 'bg-surface-2 text-ink-muted'
-                            }`}
-                          >
-                            {n}
-                          </button>
-                        ))}
+                      <div className="mt-1.5 flex items-start gap-2">
+                        <span className="mt-2 shrink-0 text-caption text-ink-faint">Делим:</span>
+                        <div className="min-w-0 flex-1">
+                          {familyMembers.length > 0 ? (
+                            <MemberChips
+                              compact
+                              members={familyMembers}
+                              selected={item.memberIds}
+                              onToggle={(memberId) => setItemMembers(index, memberId)}
+                              label={`С кем делим: ${item.name}`}
+                            />
+                          ) : (
+                            <span className="text-caption leading-8 text-ink-muted">только я</span>
+                          )}
+                        </div>
 
                         <button
                           type="button"
                           onClick={() => setItemIncluded(index, !included)}
                           aria-pressed={!included}
                           aria-label={`${included ? 'Убрать из чека' : 'Вернуть в чек'}: ${item.name}`}
-                          className={`relative ml-auto grid size-8 place-items-center rounded-full after:absolute after:-inset-[3px] after:rounded-full after:content-[''] ${
+                          className={`relative ml-auto grid size-8 shrink-0 place-items-center rounded-full after:absolute after:-inset-[3px] after:rounded-full after:content-[''] ${
                             included ? 'bg-surface-2 text-ink-muted' : 'bg-accent/15 text-accent'
                           }`}
                         >

@@ -59,6 +59,23 @@ const receipt = (id: string, entryId: string): Receipt =>
 const receiptItem = (id: string, entryId: string): ReceiptItem =>
   ({ id, entryId, name: 'Молоко', qty: 1, sumCents: 8999 }) as ReceiptItem
 
+const familyMember = (id: string, name: string) => ({
+  id,
+  name,
+  archived: 0 as const,
+  sort: 1,
+  createdAt: 1,
+  updatedAt: 1,
+})
+const familyShare = (id: string, entryId: string, memberId: string, loanId: string) => ({
+  id,
+  entryId,
+  memberId,
+  loanId,
+  amountCents: 25_000,
+  createdAt: 1,
+})
+
 async function fillAll() {
   await db.entries.bulkPut([entry('e1'), entry('e2', { kind: 'income', amountCents: 500_000 })])
   await db.categories.bulkPut([category('c1'), category('c2')])
@@ -68,6 +85,8 @@ async function fillAll() {
   await db.receipts.put(receipt('r1', 'e1'))
   await db.receiptItems.put(receiptItem('i1', 'e1'))
   await db.productAliases.bulkPut([alias('МОЛОКО', 'c1'), alias('ХЛЕБ', 'c2')])
+  await db.familyMembers.put(familyMember('fm1', 'Аня'))
+  await db.familyShares.put(familyShare('fs1', 'e1', 'fm1', 'l1'))
 }
 
 async function clearAll() {
@@ -81,6 +100,8 @@ async function clearAll() {
     db.receiptItems.clear(),
     db.productAliases.clear(),
     db.photos.clear(),
+    db.familyMembers.clear(),
+    db.familyShares.clear(),
   ])
 }
 
@@ -115,6 +136,9 @@ describe('экспорт и импорт данных', () => {
     expect(backup.tables.receipts).toHaveLength(1)
     expect(backup.tables.receiptItems).toHaveLength(1)
     expect(backup.tables.productAliases).toHaveLength(2)
+    expect(backup.tables.familyMembers).toHaveLength(1)
+    expect(backup.tables.familyShares).toHaveLength(1)
+    expect(backup.stats.familyMembers).toBe(1)
     expect(backup.prefs.theme).toBe('dark')
     expect(backup.prefs.disabledSections).toEqual(['stats'])
     // Ключ ИИ в бэкап не попадает — только описание провайдера
@@ -148,6 +172,9 @@ describe('экспорт и импорт данных', () => {
     expect(await db.receipts.count()).toBe(1)
     expect(await db.receiptItems.count()).toBe(1)
     expect((await db.productAliases.get('МОЛОКО'))?.categoryId).toBe('c1')
+    expect(await db.familyMembers.count()).toBe(1)
+    expect((await db.familyMembers.get('fm1'))?.name).toBe('Аня')
+    expect(await db.familyShares.count()).toBe(1)
     expect(localStorage.getItem('pt.theme')).toBe('dark')
   })
 

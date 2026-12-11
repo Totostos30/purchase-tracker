@@ -27,10 +27,25 @@ export function installDevHooks(): void {
       __stores?: () => Promise<Record<string, unknown>>
       __seedReceiptDraft?: () => Promise<void>
       __mockBackups?: (entries: Array<{ name: string; label: string; size?: number }> | null) => void
+      __addFamilyMember?: (name: string) => Promise<string>
     }
     // Подмена списка бэкапов для e2e: реальную папку в браузере не выбрать
     extra.__mockBackups = (entries) => {
       ;(window as unknown as { __mockBackups?: unknown }).__mockBackups = entries ?? undefined
+    }
+    extra.__addFamilyMember = async (name) => {
+      const { db } = await import('@/db/db')
+      const now = Date.now()
+      const id = `dev-${now}`
+      await db.familyMembers.put({
+        id,
+        name,
+        archived: 0,
+        sort: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      return id
     }
     extra.__stores = async () => {
       const [{ useEditorStore }, { useRecoveryStore }, { useReceiptStore }] = await Promise.all([

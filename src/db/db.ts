@@ -16,6 +16,8 @@ import type {
   Regular,
   SettingRow,
   Thumbnail,
+  FamilyMember,
+  FamilyShare,
 } from '@/db/types'
 
 export class PurchaseDB extends Dexie {
@@ -24,6 +26,8 @@ export class PurchaseDB extends Dexie {
   groups!: Table<Group, string>
   pots!: Table<Pot, string>
   loans!: Table<Loan, string>
+  familyMembers!: Table<FamilyMember, string>
+  familyShares!: Table<FamilyShare, string>
   receipts!: Table<Receipt, string>
   receiptItems!: Table<ReceiptItem, string>
   productAliases!: Table<ProductAlias, string>
@@ -76,6 +80,18 @@ export class PurchaseDB extends Dexie {
       regulars: 'id, active, createdAt',
       aiCache: 'hash, createdAt',
       thumbnails: 'key, name, createdAt',
+    })
+
+    // v5: семья и доли. Члены семьи — справочник, доли — привязка покупки
+    // к человеку, семейный долг — запись в loans с memberId/source='family'.
+    this.version(5).stores({
+      ...SCHEMA_V1,
+      regulars: 'id, active, createdAt',
+      aiCache: 'hash, createdAt',
+      thumbnails: 'key, name, createdAt',
+      familyMembers: 'id, archived, sort',
+      familyShares: 'id, entryId, memberId, loanId, createdAt',
+      loans: 'id, dueDate, status, direction, memberId',
     })
   }
 }

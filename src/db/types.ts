@@ -31,6 +31,8 @@ export interface Entry {
   title?: string
   /** На сколько частей поделили покупку (1 — целиком, 2–4 — общая покупка) */
   split?: number
+  /** Полная сумма покупки до деления с семьёй: amountCents — только моя доля */
+  familyTotalCents?: number
   note?: string
   tags?: string[]
   source: EntrySource
@@ -93,6 +95,30 @@ export interface Loan {
   status: 'open' | 'closed'
   createdAt: number
   updatedAt: number
+  /** Семейный долг: к кому относится (агрегированный, не ручной) */
+  memberId?: string
+  source?: 'manual' | 'family'
+}
+
+/** Член семьи: с кем делим покупки */
+export interface FamilyMember {
+  id: string
+  name: string
+  archived: 0 | 1
+  sort: number
+  createdAt: number
+  updatedAt: number
+}
+
+/** Доля члена семьи в конкретной покупке (entry) */
+export interface FamilyShare {
+  id: string
+  entryId: string
+  memberId: string
+  /** К какому семейному долгу относится (можно закрыть только целиком) */
+  loanId: string
+  amountCents: number
+  createdAt: number
 }
 
 export interface Receipt {

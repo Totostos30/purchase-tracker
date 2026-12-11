@@ -1,11 +1,11 @@
 /**
- * Покупка из чека: одна запись на каждую позицию, с делением на 1–4 части.
- *
- * Итог чека — только для сверки: сумма позиций должна с ним сходиться.
- * Сама запись в тратах — это доля человека: 33,89 при делении на 2 → 16,95.
+ * Позиции чека: каждая сохраняется отдельной покупкой. Моя доля — в расходы,
+ * доли выбранных членов семьи — в долги.
  */
 
+import type { FamilyMember } from '@/db/types'
 import { formatMoney } from '@/lib/money'
+import { splitEqually } from '@/features/family/split'
 
 export interface DraftItem {
   name: string
@@ -13,8 +13,8 @@ export interface DraftItem {
   unitCents: number
   sumCents: number
   categoryId?: string
-  /** на сколько частей делим: 1..4 */
-  split: number
+  /** с кем делим именно эту позицию (без меня) */
+  memberIds: string[]
   /** false — позицию не сохраняем (куплено не для себя) */
   included?: boolean
 }
@@ -24,47 +24,47 @@ export interface BuiltEntry {
   title: string
   note?: string
   categoryId?: string
-  split?: number
+  /** полная сумма позиции: amountCents — только моя доля */
+  familyTotalCents?: number
+  /** доли остальных участников */
+  memberShares: { memberId: string; amountCents: number }[]
   /** индекс позиции — чтобы связать запись с позицией чека */
   itemIndex: number
-}
-
-export const MAX_SPLIT = 4
-
-export function clampSplit(value: number): number {
-  if (!Number.isFinite(value)) return 1
-  return Math.min(MAX_SPLIT, Math.max(1, Math.round(value)))
 }
 
 export function isIncluded(item: DraftItem): boolean {
   return item.included !== false
 }
 
-/** Доля с округлением до копейки: 33,89 ÷ 2 = 16,95 (а не 16,945) */
-export function shareCents(sumCents: number, split: number): number {
-  const parts = clampSplit(split)
-  if (parts === 1) return sumCents
-  return Math.max(1, Math.round(sumCents / parts))
-}
-
 /** Записи, которые появятся в истории: по одной на включённую позицию */
-export function buildEntries(items: DraftItem[]): BuiltEntry[] {
-  const included = items.filter(isIncluded)
-  return included.map((item, index) => {
-    const split = clampSplit(item.split)
+export function buildEntries(items: DraftItem[], members: readonly FamilyMember[]): BuiltEntry[] {
+  const byId = new Map(members.map((member) => [member.id, member]))
+  const result: BuiltEntry[] = []
+
+  items.forEach((item, sourceIndex) => {
+    if (!isIncluded(item)) return
+    const memberIds = item.memberIds.filter((id) => byId.has(id))
+    const split = splitEqually(item.sumCents, memberIds)
+    const names = memberIds
+      .map((id) => byId.get(id)?.name)
+      .filter((name): name is string => Boolean(name))
+      .join(', ')
+
     const entry: BuiltEntry = {
-      amountCents: shareCents(item.sumCents, split),
-      title: item.name.trim() || `Позиция ${index + 1}`,
-      itemIndex: index,
+      amountCents: split.myCents,
+      title: item.name.trim() || `Позиция ${sourceIndex + 1}`,
+      memberShares: split.shares,
+      itemIndex: sourceIndex,
     }
-    if (split > 1) {
-      entry.split = split
-      // Один форматтер суммы на всё приложение: смена валюты подхватится здесь тоже
-      entry.note = `1/${split} от ${formatMoney(item.sumCents)}`
+    if (memberIds.length > 0) {
+      entry.familyTotalCents = item.sumCents
+      entry.note = `1/${memberIds.length + 1} от ${formatMoney(item.sumCents)}${names ? ` · ${names}` : ''}`
     }
     if (item.categoryId) entry.categoryId = item.categoryId
-    return entry
+    result.push(entry)
   })
+
+  return result
 }
 
 /** Суммы для подписи под списком */
@@ -73,14 +73,17 @@ export function totalsOf(items: DraftItem[]): {
   itemsCents: number
   /** сумма исключённых позиций */
   excludedCents: number
-  /** сколько реально сохраним (с учётом деления) */
+  /** сколько реально сохраню я (моя доля) */
   shareCents: number
+  /** сколько уйдёт в долги семье */
+  debtCents: number
   /** сколько позиций сохраним */
   includedCount: number
 } {
   let itemsTotal = 0
   let excludedTotal = 0
   let shareTotal = 0
+  let debtTotal = 0
   let includedCount = 0
 
   for (const item of items) {
@@ -90,8 +93,16 @@ export function totalsOf(items: DraftItem[]): {
       continue
     }
     includedCount += 1
-    shareTotal += shareCents(item.sumCents, item.split)
+    const split = splitEqually(item.sumCents, item.memberIds)
+    shareTotal += split.myCents
+    debtTotal += split.shares.reduce((sum, share) => sum + share.amountCents, 0)
   }
 
-  return { itemsCents: itemsTotal, excludedCents: excludedTotal, shareCents: shareTotal, includedCount }
+  return {
+    itemsCents: itemsTotal,
+    excludedCents: excludedTotal,
+    shareCents: shareTotal,
+    debtCents: debtTotal,
+    includedCount,
+  }
 }

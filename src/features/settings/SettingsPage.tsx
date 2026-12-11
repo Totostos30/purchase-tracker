@@ -21,6 +21,7 @@ import {
   type AutoBackupPrefs,
 } from '@/lib/autoBackup'
 import { BackupSheet } from '@/features/settings/BackupSheet'
+import { FamilySheet } from '@/features/family/FamilySheet'
 import { navigate } from '@/lib/router'
 import { getThemeMode, setThemeMode, type ThemeMode } from '@/lib/theme'
 import { CURRENCIES, setCurrency, useCurrency } from '@/lib/currency'
@@ -75,8 +76,14 @@ export function SettingsPage() {
   /** Счётчики для «Покупок и чеков»: сразу видно, что лежит в справочниках */
   const categoryCount = useLiveQuery(() => db.categories.count(), [], 0)
   const groupCount = useLiveQuery(() => db.groups.count(), [], 0)
+  const familyCount = useLiveQuery(
+    () => db.familyMembers.where('archived').equals(0).count(),
+    [],
+    0,
+  )
   const [importing, setImporting] = useState(false)
   const [providerSheetOpen, setProviderSheetOpen] = useState(false)
+  const [familySheetOpen, setFamilySheetOpen] = useState(false)
   const [active, setActive] = useState(() => activeProvider())
 
   /* Место на устройстве и фото чеков */
@@ -375,6 +382,22 @@ export function SettingsPage() {
               <span className="flex-1">
                 <span className="block text-body">Группы покупок</span>
                 <span className="block text-caption text-ink-muted">Всего: {groupCount ?? 0}</span>
+              </span>
+              <Icon name="chevron-right" size={16} className="text-ink-faint" />
+            </button>
+          </li>
+          <li className="border-t border-line/70">
+            <button
+              type="button"
+              onClick={() => setFamilySheetOpen(true)}
+              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left active:bg-surface-2"
+            >
+              <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-body" aria-hidden>
+                <Icon name="users" size={16} />
+              </span>
+              <span className="flex-1">
+                <span className="block text-body">Семья</span>
+                <span className="block text-caption text-ink-muted">Всего: {familyCount ?? 0}</span>
               </span>
               <Icon name="chevron-right" size={16} className="text-ink-faint" />
             </button>
@@ -704,7 +727,7 @@ export function SettingsPage() {
           >
             <p className="text-small font-medium text-ink">Удалить все данные?</p>
             <p className="mt-1 text-caption leading-[1.45] text-ink-muted">
-              Записи, группы, копилки, долги, чеки, позиции и фото удалятся безвозвратно.
+              Записи, группы, копилки, долги, чеки, позиции, фото и семья удалятся безвозвратно.
               Категории вернутся к стандартным. Тема, валюта и провайдер останутся.
             </p>
             <p className="mt-1 text-micro leading-[1.4] text-ink-faint">
@@ -750,6 +773,8 @@ export function SettingsPage() {
           setBackupSheetOpen(false)
         }}
       />
+
+      <FamilySheet open={familySheetOpen} onClose={() => setFamilySheetOpen(false)} />
 
       <ProviderSheet
         open={providerSheetOpen}

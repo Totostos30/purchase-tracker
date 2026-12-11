@@ -46,7 +46,7 @@ function between(rand: () => number, min: number, max: number): number {
 export async function clearAllData(): Promise<void> {
   await db.transaction(
     'rw',
-    [db.entries, db.groups, db.pots, db.loans, db.receipts, db.receiptItems, db.productAliases, db.photos, db.thumbnails],
+    [db.entries, db.groups, db.pots, db.loans, db.receipts, db.receiptItems, db.productAliases, db.photos, db.thumbnails, db.familyMembers, db.familyShares],
     async () => {
       await Promise.all([
         db.entries.clear(),
@@ -58,6 +58,8 @@ export async function clearAllData(): Promise<void> {
         db.productAliases.clear(),
         db.photos.clear(),
         db.thumbnails.clear(),
+        db.familyMembers.clear(),
+        db.familyShares.clear(),
       ])
     },
   )

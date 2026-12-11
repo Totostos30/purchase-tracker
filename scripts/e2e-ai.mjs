@@ -85,17 +85,28 @@ if (opened) {
   check('цена и количество позиции видны', /499/.test(text) && /0,35/.test(text), text.replace(/\s+/g, ' ').slice(-90))
   check('сверка с итогом чека показана', /в чеке/i.test(text) && /310,05/.test(text), text.replace(/\s+/g, ' ').slice(0, 120))
 
-  // три позиции → три группы кнопок «поделить на 1..4»
-  const splitButtons = await review.getByRole('button', { name: /поделить на/i }).count()
-  check('у каждой позиции есть выбор деления 1–4', splitButtons === 3 * 4, String(splitButtons))
+  // У каждой позиции — свой выбор «с кем делим», без «поделить всё»
+  check(
+    'старого деления 1–4 больше нет',
+    (await review.getByRole('button', { name: /поделить на/i }).count()) === 0,
+  )
+  check(
+    'у каждой позиции есть строка «Делим»',
+    (await review.getByText('Делим:').count()) >= 3,
+  )
 
-  // делим весь чек на двоих — доля должна уменьшиться вдвое
-  await review.getByRole('button', { name: 'Поделить все позиции на 2' }).click()
+  // Добавляем человека в семью и проверяем, что доля выбирается на позицию
+  await page.evaluate(async () => {
+    await window.__addFamilyMember?.('Аня')
+  })
+  await page.waitForTimeout(600)
+  const anyaButtons = review.getByRole('button', { name: 'Аня', exact: true })
+  check('человек появился у каждой позиции', (await anyaButtons.count()) === 3, String(await anyaButtons.count()))
+  await anyaButtons.first().click()
   await page.waitForTimeout(300)
-  const splitText = await review.innerText()
-  check('деление на 2 уменьшает сумму долей', /155,03/.test(splitText), splitText.replace(/\s+/g, ' ').slice(-60))
-  await review.getByRole('button', { name: 'Поделить все позиции на 1' }).click()
-  await page.waitForTimeout(250)
+  check('позиция ушла в долг человеку', /в долг/i.test(await review.innerText()))
+  await anyaButtons.first().click()
+  await page.waitForTimeout(300)
 
   // категория вручную: список открывается по нажатию на значок
   await review.getByRole('button', { name: /Категория позиции/ }).first().click()

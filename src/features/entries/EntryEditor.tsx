@@ -2,7 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
+import type { FamilyShare } from '@/db/types'
 import { addEntry, assignToGroup, deleteEntry, updateEntry } from '@/db/repo'
+import { MemberChips } from '@/features/family/MemberChips'
+import {
+  FamilyError,
+  addFamilyDebts,
+  removeFamilyDebts,
+  replaceFamilyDebts,
+} from '@/features/family/repo'
+import { splitEqually } from '@/features/family/split'
 import { editor, useEditorStore } from '@/features/entries/editorStore'
 import { recovery } from '@/features/entries/recoveryStore'
 import { warmReceiptThumbs } from '@/features/receipts/thumbCache'
@@ -39,12 +48,27 @@ export function EntryEditor() {
     [],
     [],
   )
+  const familyMembers = useLiveQuery(
+    () => db.familyMembers.where('archived').equals(0).sortBy('sort'),
+    [],
+    [],
+  )
+  /** Уже сохранённые доли этой покупки (если правят существующую) */
+  const entryShares = useLiveQuery(
+    (): Promise<FamilyShare[]> =>
+      entry
+        ? db.familyShares.where('entryId').equals(entry.id).toArray()
+        : Promise.resolve([]),
+    [entry?.id],
+    [] as FamilyShare[],
+  )
 
   const [amount, setAmount] = useState('')
   const [categoryId, setCategoryId] = useState<string>('exp-other')
   const [date, setDate] = useState(todayISO())
   const [groupTitle, setGroupTitle] = useState<string | null>(null)
   const [title, setTitle] = useState('')
+  const [memberIds, setMemberIds] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const accidentalRef = useRef<() => void>(() => {})
@@ -69,7 +93,11 @@ export function EntryEditor() {
     if (!open) return
     // При восстановлении формы подставляем сохранённый черновик
     const draft = entry ? null : editor.takeDraft()
-    setAmount(draft?.amount ?? (entry ? String(entry.amountCents / 100).replace('.', ',') : ''))
+    const initialCents = entry ? (entry.familyTotalCents ?? entry.amountCents) : null
+    setAmount(
+      draft?.amount ??
+        (initialCents !== null ? String(initialCents / 100).replace('.', ',') : ''),
+    )
     setCategoryId(draft?.categoryId ?? entry?.categoryId ?? 'exp-other')
     setDate(draft?.date ?? entry?.date ?? todayISO())
     setTitle(draft?.title ?? entry?.title ?? '')
@@ -97,14 +125,39 @@ export function EntryEditor() {
     return () => clearTimeout(timer)
   }, [open, entry])
 
+  // Для редактирования: подтягиваем уже сохранённых участников
+  useEffect(() => {
+    if (!open) return
+    setMemberIds(entryShares.map((share) => share.memberId))
+  }, [open, entry?.id, entryShares])
+
   const cents = parseMoneyInput(amount)
-  const valid = cents !== null && cents > 0
+  const familyMin = memberIds.length > 0 ? memberIds.length + 1 : 1
+  const valid = cents !== null && cents >= familyMin
+  const familySplit = useMemo(() => {
+    if (memberIds.length === 0 || cents === null) return null
+    try {
+      return splitEqually(cents, memberIds)
+    } catch {
+      return null
+    }
+  }, [cents, memberIds])
+  const selectedMembers = useMemo(
+    () => familyMembers.filter((member) => memberIds.includes(member.id)),
+    [familyMembers, memberIds],
+  )
   const isEdit = entry !== null
 
   const sortedCategories = useMemo(
     () => categories.filter((c) => c.archived === 0).sort((a, b) => a.sort - b.sort),
     [categories],
   )
+
+  function toggleMember(memberId: string) {
+    setMemberIds((prev) =>
+      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId],
+    )
+  }
 
   async function save() {
     if (!valid || saving || savingRef.current) return
@@ -121,34 +174,75 @@ export function EntryEditor() {
       if (safeDate !== date) toast.show('Дата в будущем — поставили сегодняшнюю')
       const name = title.trim()
       const id = entry?.id
+      const totalCents = cents ?? 0
+      const split = familySplit
+      const myCents = split ? split.myCents : totalCents
+      const names = selectedMembers.map((member) => member.name).join(', ')
+      const familyNote = split
+        ? `1/${memberIds.length + 1} от ${formatMoney(totalCents)}${names ? ` · ${names}` : ''}`
+        : undefined
+
       if (id) {
+        // Сначала пересобираем доли: если по человеку уже возвращали деньги,
+        // FamilyError остановит изменение до порчи записи
+        const existingShares = await db.familyShares.where('entryId').equals(id).count()
+        if (existingShares > 0 || split) {
+          if (split) {
+            await replaceFamilyDebts({
+              entryId: id,
+              totalCents,
+              date: safeDate,
+              memberIds,
+            })
+          } else {
+            await removeFamilyDebts(id)
+          }
+        }
+
         await updateEntry(id, {
-          amountCents: cents,
+          amountCents: myCents,
           categoryId,
           date: safeDate,
           title: name,
+          familyTotalCents: split ? totalCents : undefined,
+          note: familyNote,
         })
         markSaved(id)
         toast.show('Покупка обновлена')
       } else {
         const newId = await addEntry({
           kind: 'expense',
-          amountCents: cents,
+          amountCents: myCents,
           categoryId,
           date: safeDate,
           ...(name ? { title: name } : {}),
+          ...(split ? { familyTotalCents: totalCents } : {}),
+          ...(familyNote ? { note: familyNote } : {}),
           source: 'manual',
         })
+        if (split) {
+          await addFamilyDebts([{ entryId: newId, totalCents, date: safeDate, memberIds }])
+        }
         toast.show('Покупка добавлена', {
           label: 'Отменить',
           onClick: () => {
-            void deleteEntry(newId)
+            void (async () => {
+              try {
+                await removeFamilyDebts(newId)
+              } catch {
+                /* долг уже вернули — запись останется, но без долей */
+              }
+              await deleteEntry(newId)
+            })()
           },
         })
       }
       tapHaptic('medium')
       recovery.clear()
       close()
+    } catch (error) {
+      if (error instanceof FamilyError) toast.show(error.message)
+      else toast.show('Не удалось сохранить покупку')
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -173,11 +267,25 @@ export function EntryEditor() {
 
   async function remove() {
     if (!entry) return
+    const existingShares = await db.familyShares.where('entryId').equals(entry.id).count()
+    try {
+      if (existingShares > 0) await removeFamilyDebts(entry.id)
+    } catch (error) {
+      if (error instanceof FamilyError) toast.show(error.message)
+      else toast.show('Не удалось удалить покупку')
+      return
+    }
+
     const snapshot = { ...entry }
     await deleteEntry(entry.id)
     tapHaptic('medium')
     recovery.clear()
     close()
+    if (existingShares > 0) {
+      // Доли уже сняты с долга — восстанавливать одну запись без них нельзя
+      toast.show('Покупка и её доли удалены')
+      return
+    }
     toast.show('Покупка удалена', {
       label: 'Вернуть',
       onClick: () => {
@@ -231,11 +339,42 @@ export function EntryEditor() {
             {amount.trim() === ''
               ? 'Введите сумму, чтобы сохранить покупку'
               : !valid
-                ? 'Сумма должна быть больше нуля'
+                ? familyMin > 1
+                  ? `Минимум ${formatMoney(familyMin)} — по 1 ${currencySymbol()} каждому`
+                  : 'Сумма должна быть больше нуля'
                 : ''}
           </p>
         </label>
       </div>
+
+      {/* Семья: доля каждого выбирается нажатием на имя */}
+      {familyMembers.length > 0 && (
+        <div className="mt-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-caption text-ink-muted">С кем делим</span>
+            <span className="text-caption text-ink-faint">поровну</span>
+          </div>
+          <div className="mt-1.5">
+            <MemberChips members={familyMembers} selected={memberIds} onToggle={toggleMember} />
+          </div>
+          {familySplit && (
+            <p className="mt-1.5 text-caption leading-[1.45] text-ink-muted">
+              Ваша доля: <span className="tnum">{formatMoney(familySplit.myCents)}</span>
+              {familySplit.shares.length > 0 && (
+                <>
+                  {' · '}
+                  {familySplit.shares
+                    .map((share) => {
+                      const member = familyMembers.find((item) => item.id === share.memberId)
+                      return `${member?.name ?? '—'} ${formatMoney(share.amountCents)}`
+                    })
+                    .join(' · ')}
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Название покупки и вход в скан — одной строкой */}
       <div className="mt-3">

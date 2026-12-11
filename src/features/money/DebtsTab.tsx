@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import type { Entry, Loan } from '@/db/types'
+import { settleFamilyMember } from '@/features/family/repo'
 import {
   LoanCreateSheet,
   LoanRepaySheet,
@@ -22,10 +23,25 @@ import { loanState, type LoanState } from '@/lib/ledger'
 import { formatAmount, formatMoney } from '@/lib/money'
 import { Icon } from '@/ui/Icon'
 import { currencySymbol } from '@/lib/currency'
+import { Sheet } from '@/ui/Sheet'
+import { toast } from '@/ui/toastStore'
 
 interface LoanRow {
   loan: Loan
   state: LoanState
+}
+
+interface FamilyShareRow {
+  id: string
+  amountCents: number
+  entry?: Entry
+}
+
+interface FamilyDebtRow {
+  memberId: string
+  person: string
+  outstandingCents: number
+  shares: FamilyShareRow[]
 }
 
 export function DebtsTab() {
@@ -33,11 +49,25 @@ export function DebtsTab() {
   const [createOpen, setCreateOpen] = useState(false)
   const [repay, setRepay] = useState<LoanRepayTarget | null>(null)
   const [repayOpen, setRepayOpen] = useState(false)
+  const [expandedFamily, setExpandedFamily] = useState<string | null>(null)
+  const [familyRepay, setFamilyRepay] = useState<FamilyDebtRow | null>(null)
 
   const loans = useLiveQuery(() => db.loans.toArray(), [])
   const payments = useLiveQuery(
     () => db.entries.toCollection().filter((entry) => Boolean(entry.loanId)).toArray(),
     [],
+  )
+  const familyMembers = useLiveQuery(() => db.familyMembers.toArray(), [])
+  const familyShares = useLiveQuery(() => db.familyShares.toArray(), [])
+  const shareEntries = useLiveQuery(
+    async () => {
+      const shares = await db.familyShares.toArray()
+      const ids = [...new Set(shares.map((share) => share.entryId))]
+      if (ids.length === 0) return [] as Entry[]
+      return db.entries.where('id').anyOf(ids).toArray()
+    },
+    [],
+    [] as Entry[],
   )
 
   /** Долг считается открытым, пока есть остаток — статус в базе лишь кэш */
@@ -45,12 +75,57 @@ export function DebtsTab() {
     const list: LoanRow[] = []
     const entries: Entry[] = payments ?? []
     for (const loan of loans ?? []) {
+      if (loan.source === 'family') continue
       const state = loanState(loan, entries, today)
       if (state.outstandingCents <= 0) continue
       list.push({ loan, state })
     }
     return list
   }, [loans, payments, today])
+
+  /** Семейные долги: группируем открытые займы по человеку */
+  const familyRows = useMemo<FamilyDebtRow[]>(() => {
+    const entriesById = new Map((shareEntries ?? []).map((entry) => [entry.id, entry]))
+    const membersById = new Map((familyMembers ?? []).map((member) => [member.id, member]))
+    const groups = new Map<string, { loans: Loan[]; shares: FamilyShareRow[] }>()
+
+    for (const loan of loans ?? []) {
+      if (loan.source !== 'family' || loan.status !== 'open') continue
+      const key = loan.memberId ?? loan.id
+      const group = groups.get(key) ?? { loans: [], shares: [] }
+      group.loans.push(loan)
+      groups.set(key, group)
+    }
+    for (const share of familyShares ?? []) {
+      const group = groups.get(share.memberId)
+      if (group) {
+        group.shares.push({
+          id: share.id,
+          amountCents: share.amountCents,
+          entry: entriesById.get(share.entryId),
+        })
+      }
+    }
+
+    return [...groups.entries()]
+      .map(([memberId, group]) => {
+        const person = membersById.get(memberId)?.name ?? group.loans[0]?.person ?? 'Семья'
+        const outstandingCents = group.loans.reduce(
+          (sum, loan) => sum + Math.max(0, loan.principalCents),
+          0,
+        )
+        return {
+          memberId,
+          person,
+          outstandingCents,
+          shares: group.shares.sort(
+            (a, b) => (a.entry?.date ?? '').localeCompare(b.entry?.date ?? ''),
+          ),
+        }
+      })
+      .filter((row) => row.outstandingCents > 0)
+      .sort((a, b) => a.person.localeCompare(b.person))
+  }, [loans, familyMembers, familyShares, shareEntries])
 
   const given = useMemo(
     () => sortRows(rows.filter((row) => row.loan.direction === 'given')),
@@ -61,7 +136,9 @@ export function DebtsTab() {
     [rows],
   )
 
-  const givenTotal = given.reduce((sum, row) => sum + row.state.outstandingCents, 0)
+  const givenTotal =
+    given.reduce((sum, row) => sum + row.state.outstandingCents, 0) +
+    familyRows.reduce((sum, row) => sum + row.outstandingCents, 0)
   const takenTotal = taken.reduce((sum, row) => sum + row.state.outstandingCents, 0)
 
   function openRepay(row: LoanRow) {
@@ -70,7 +147,7 @@ export function DebtsTab() {
   }
 
   const loaded = loans !== undefined && payments !== undefined
-  const empty = loaded && given.length === 0 && taken.length === 0
+  const empty = loaded && given.length === 0 && taken.length === 0 && familyRows.length === 0
 
   return (
     <div className="pt-4">
@@ -105,16 +182,31 @@ export function DebtsTab() {
             </PrimaryButton>
           </div>
 
-          {given.length > 0 && (
+          {given.length > 0 || familyRows.length > 0 ? (
             <section className="mt-5" aria-label="Мне должны">
-              <LoanHeading title="Мне должны" count={given.length} totalCents={givenTotal} />
+              <LoanHeading
+                title="Мне должны"
+                count={given.length + familyRows.length}
+                totalCents={givenTotal}
+              />
               <ul className="mt-2 space-y-3">
+                {familyRows.map((row) => (
+                  <FamilyLoanCard
+                    key={row.memberId}
+                    row={row}
+                    expanded={expandedFamily === row.memberId}
+                    onToggle={() =>
+                      setExpandedFamily((prev) => (prev === row.memberId ? null : row.memberId))
+                    }
+                    onRepay={() => setFamilyRepay(row)}
+                  />
+                ))}
                 {given.map((row, index) => (
                   <LoanCard key={row.loan.id} row={row} index={index} onRepay={openRepay} />
                 ))}
               </ul>
             </section>
-          )}
+          ) : null}
 
           {taken.length > 0 && (
             <section className="mt-5" aria-label="Я должен">
@@ -135,7 +227,120 @@ export function DebtsTab() {
         onClose={() => setRepayOpen(false)}
         target={repay}
       />
+      <FamilyRepaySheet target={familyRepay} onClose={() => setFamilyRepay(null)} />
     </div>
+  )
+}
+
+function FamilyLoanCard({
+  row,
+  expanded,
+  onToggle,
+  onRepay,
+}: {
+  row: FamilyDebtRow
+  expanded: boolean
+  onToggle: () => void
+  onRepay: () => void
+}) {
+  return (
+    <li className="rounded-md border border-line bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="truncate text-title font-semibold leading-6">{row.person}</h3>
+            <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-micro font-medium text-accent">
+              Семья
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            className="mt-0.5 min-h-8 text-left text-caption text-ink-muted underline-offset-2 active:underline"
+          >
+            За что: {row.shares.length}{' '}
+            {plural(row.shares.length, 'покупка', 'покупки', 'покупок')}
+          </button>
+        </div>
+        <p className="tnum shrink-0 whitespace-nowrap text-num-lg leading-[26px] text-debt">
+          {formatMoney(row.outstandingCents)}
+        </p>
+      </div>
+
+      {expanded && (
+        <ul className="mt-3 overflow-hidden rounded-sm bg-surface-2">
+          {row.shares.map((share, index) => (
+            <li
+              key={share.id}
+              className={`flex items-baseline gap-2 px-3 py-2 ${
+                index < row.shares.length - 1 ? 'border-b border-line/50' : ''
+              }`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-caption text-ink">
+                  {share.entry?.title ?? 'Покупка'}
+                </span>
+                <span className="block text-micro text-ink-faint">
+                  {share.entry ? dayMonth(share.entry.date) : '—'}
+                </span>
+              </span>
+              <span className="tnum shrink-0 text-caption text-ink">
+                {formatMoney(share.amountCents)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <SecondaryButton className="mt-3 w-full" onClick={onRepay}>
+        Вернуть весь долг
+      </SecondaryButton>
+    </li>
+  )
+}
+
+function FamilyRepaySheet({
+  target,
+  onClose,
+}: {
+  target: FamilyDebtRow | null
+  onClose: () => void
+}) {
+  const [saving, setSaving] = useState(false)
+
+  async function pay() {
+    if (!target || saving) return
+    setSaving(true)
+    try {
+      const amount = await settleFamilyMember(target.memberId)
+      toast.show(amount > 0 ? `Долг закрыт: ${formatMoney(amount)}` : 'Долг уже закрыт')
+      onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Sheet open={target !== null} onClose={onClose} title="Вернуть долг">
+      <div className="pb-4">
+        <p className="text-body text-ink">
+          {target?.person} · <span className="tnum">{formatMoney(target?.outstandingCents ?? 0)}</span>
+        </p>
+        <p className="mt-1 text-caption leading-[1.45] text-ink-muted">
+          Семейный долг закрывается только целиком: после возврата все покупки из списка «За что»
+          считаются погашенными.
+        </p>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void pay()}
+          className="mt-4 min-h-[52px] w-full rounded-md bg-accent px-4 text-body font-medium text-accent-ink disabled:opacity-40"
+        >
+          {saving ? 'Закрываем…' : 'Вернуть весь долг'}
+        </button>
+      </div>
+    </Sheet>
   )
 }
 

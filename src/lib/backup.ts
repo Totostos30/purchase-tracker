@@ -12,6 +12,8 @@ import type {
   Receipt,
   ReceiptItem,
   Regular,
+  FamilyMember,
+  FamilyShare,
 } from '@/db/types'
 import type { Provider, PublicProvider } from '@/lib/providers'
 import { publicProvider } from '@/lib/providers'
@@ -31,7 +33,7 @@ import { publicProvider } from '@/lib/providers'
  * оставить базу без категорий или с записями без даты.
  */
 
-export const EXPORT_VERSION = 3
+export const EXPORT_VERSION = 4
 
 /** Настройки, которые живут в localStorage и тоже должны переезжать */
 export interface BackupPrefs {
@@ -52,6 +54,8 @@ export interface BackupStats {
   receiptItems: number
   productAliases: number
   regulars: number
+  familyMembers: number
+  familyShares: number
   /** Фото чеков не входят в бэкап — показываем, сколько их было */
   photosSkipped: number
 }
@@ -70,27 +74,55 @@ export interface BackupFile {
     receiptItems: ReceiptItem[]
     productAliases: ProductAlias[]
     regulars: Regular[]
+    familyMembers: FamilyMember[]
+    familyShares: FamilyShare[]
   }
   prefs: BackupPrefs
   stats: BackupStats
 }
 
 export async function buildBackup(): Promise<BackupFile> {
-  const [entries, categories, groups, pots, loans, receipts, receiptItems, productAliases, regulars, photosCount] =
-    await Promise.all([
-      db.entries.toArray(),
-      db.categories.toArray(),
-      db.groups.toArray(),
-      db.pots.toArray(),
-      db.loans.toArray(),
-      db.receipts.toArray(),
-      db.receiptItems.toArray(),
-      db.productAliases.toArray(),
-      db.regulars.toArray(),
-      db.photos.count(),
-    ])
+  const [
+    entries,
+    categories,
+    groups,
+    pots,
+    loans,
+    receipts,
+    receiptItems,
+    productAliases,
+    regulars,
+    familyMembers,
+    familyShares,
+    photosCount,
+  ] = await Promise.all([
+    db.entries.toArray(),
+    db.categories.toArray(),
+    db.groups.toArray(),
+    db.pots.toArray(),
+    db.loans.toArray(),
+    db.receipts.toArray(),
+    db.receiptItems.toArray(),
+    db.productAliases.toArray(),
+    db.regulars.toArray(),
+    db.familyMembers.toArray(),
+    db.familyShares.toArray(),
+    db.photos.count(),
+  ])
 
-  const tables = { entries, categories, groups, pots, loans, receipts, receiptItems, productAliases, regulars }
+  const tables = {
+    entries,
+    categories,
+    groups,
+    pots,
+    loans,
+    receipts,
+    receiptItems,
+    productAliases,
+    regulars,
+    familyMembers,
+    familyShares,
+  }
 
   return {
     app: 'purchase-tracker',
@@ -108,6 +140,8 @@ export async function buildBackup(): Promise<BackupFile> {
       receiptItems: receiptItems.length,
       productAliases: productAliases.length,
       regulars: regulars.length,
+      familyMembers: familyMembers.length,
+      familyShares: familyShares.length,
       photosSkipped: photosCount,
     },
   }
@@ -367,6 +401,20 @@ function isReceiptItem(value: unknown): value is ReceiptItem {
   return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.entryId))
 }
 
+function isFamilyMember(value: unknown): value is FamilyMember {
+  return isRecord(value) && Boolean(asString(value.id)) && Boolean(asString(value.name))
+}
+
+function isFamilyShare(value: unknown): value is FamilyShare {
+  return (
+    isRecord(value) &&
+    Boolean(asString(value.id)) &&
+    Boolean(asString(value.entryId)) &&
+    Boolean(asString(value.memberId)) &&
+    typeof value.amountCents === 'number'
+  )
+}
+
 export interface BackupPreview {
   version: number
   exportedAt: string
@@ -377,6 +425,8 @@ export interface BackupPreview {
   loans: number
   receipts: number
   regulars: number
+  familyMembers: number
+  familyShares: number
   /** в файле есть описание провайдера распознавания */
   provider: boolean
 }
@@ -420,6 +470,8 @@ export async function inspectBackup(file: File): Promise<BackupPreview> {
     loans: count('loans'),
     receipts: count('receipts'),
     regulars: count('regulars'),
+    familyMembers: count('familyMembers'),
+    familyShares: count('familyShares'),
     provider: isRecord(prefs.provider),
   }
 }
@@ -482,6 +534,8 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
   // Алиасы товаров: name — ключ таблицы, categoryId обязателен
   const productAliases = arrayOf(tables.productAliases, isProductAlias)
   const regulars = arrayOf(tables.regulars, isRegular)
+  const familyMembers = arrayOf(tables.familyMembers, isFamilyMember)
+  const familyShares = arrayOf(tables.familyShares, isFamilyShare)
 
   const prefs = writePrefs(isRecord(parsed) ? (parsed as { prefs?: unknown }).prefs : undefined)
 
@@ -497,6 +551,8 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
       db.receiptItems,
       db.productAliases,
       db.regulars,
+      db.familyMembers,
+      db.familyShares,
       // Фото и кэш ответов модели не входят в бэкап: старые копии стали бы
       // осиротевшими бинарниками и кэшем для уже не существующих чеков
       db.photos,
@@ -515,6 +571,8 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.receiptItems.clear(),
         db.productAliases.clear(),
         db.regulars.clear(),
+        db.familyMembers.clear(),
+        db.familyShares.clear(),
         db.photos.clear(),
         db.aiCache.clear(),
         db.thumbnails.clear(),
@@ -529,6 +587,8 @@ export async function restoreBackup(file: File): Promise<RestoreResult> {
         db.receiptItems.bulkPut(receiptItems),
         db.productAliases.bulkPut(productAliases),
         db.regulars.bulkPut(regulars),
+        db.familyMembers.bulkPut(familyMembers),
+        db.familyShares.bulkPut(familyShares),
       ])
     },
   )
