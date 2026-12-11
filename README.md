@@ -131,6 +131,15 @@ scripts/          аудит, e2e, сборка APK, проверки иконо
 android/          проект Capacitor (Java, ресурсы)
 ```
 
+## Документация
+
+- [FEATURES.md](docs/FEATURES.md) — что умеет приложение и что менялось по версиям;
+- [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — токены, сетка, компоненты, спеки экранов;
+- [IMAGE_AUDIT.md](docs/IMAGE_AUDIT.md) — все 62 изображения проекта: где используются и зачем
+  (готовые ассеты — [docs/images/app-icons.zip](docs/images/app-icons.zip),
+  сводные листы — [иконки](docs/images/app-icons-sheet.png) и [все изображения](docs/images/all-images-sheet.png));
+- [ANIMATIONS.md](docs/ANIMATIONS.md), [OCR_RESEARCH.md](docs/OCR_RESEARCH.md), [AUDIT.md](docs/AUDIT.md).
+
 ## Лицензия
 
 MIT — см. [LICENSE](LICENSE).
