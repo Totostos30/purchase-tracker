@@ -119,6 +119,55 @@ check(
   (await dbAll('entries')).some((entry) => entry.kind === 'loan_out_back' && entry.amountCents === 30000),
 )
 
+// 3b. История погашенных долгов и отмена возврата
+const closedToggle = page.getByRole('button', { name: /Погашенные семейные долги/ })
+check('есть история погашенных долгов', (await closedToggle.count()) === 1)
+await closedToggle.click()
+await page.waitForTimeout(300)
+const closedSection = page.getByRole('region', { name: 'Погашенные семейные долги' })
+const closedWhy = closedSection.getByRole('button', { name: /За что:/ })
+check('у погашенного долга видно «За что»', (await closedWhy.count()) === 1)
+await closedWhy.click()
+await page.waitForTimeout(200)
+check('в погашенном долге видны покупки', (await closedSection.innerText()).includes('Общий ужин'))
+await closedSection.getByRole('button', { name: 'Отменить возврат' }).click()
+await page.waitForTimeout(400)
+const cancelDialog = page.getByRole('dialog', { name: 'Отменить возврат?' })
+check('отмена возврата просит подтверждение', (await cancelDialog.count()) === 1)
+await cancelDialog.getByRole('button', { name: 'Отменить возврат' }).click()
+await page.waitForTimeout(800)
+debtText = await page.locator('main').innerText()
+check('после отмены долг снова открыт', /Мне должны\s*2 долга/.test(debtText), debtText.replace(/\s+/g, ' ').slice(0, 80))
+check(
+  'операция возврата удалена',
+  (await dbAll('entries')).every((entry) => entry.kind !== 'loan_out_back'),
+)
+
+// 3c. Удаление покупки вместе со связанными долями (через режим выбора)
+await page.goto(`${BASE}/#/`, { waitUntil: 'networkidle' })
+await page.waitForTimeout(700)
+const dinnerRow = page.getByText('Общий ужин', { exact: true }).first()
+check('покупка видна в истории', (await dinnerRow.count()) === 1)
+await dinnerRow.click({ delay: 520 })
+await page.waitForTimeout(500)
+const deleteSelected = page.getByRole('button', { name: 'Удалить выбранное' })
+check('в режиме выбора есть «Удалить»', (await deleteSelected.count()) === 1)
+await deleteSelected.click()
+await page.waitForTimeout(400)
+const deleteDialog = page.getByRole('dialog', { name: 'Удалить выбранное?' })
+check(
+  'удаление предупреждает про связанные долги',
+  (await deleteDialog.innerText()).includes('связанные долги'),
+)
+await deleteDialog.getByRole('button', { name: 'Удалить' }).click()
+await page.waitForTimeout(900)
+check(
+  'покупка удалена вместе с долями',
+  (await dbAll('entries')).length === 0 &&
+    (await dbAll('familyShares')).length === 0 &&
+    (await dbAll('loans')).length === 0,
+)
+
 // 4. Чек: доля на конкретную позицию
 await page.goto(`${BASE}/?dev=1#/`, { waitUntil: 'networkidle' })
 await page.evaluate(async () => {

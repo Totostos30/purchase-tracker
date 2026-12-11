@@ -15,6 +15,7 @@ import {
   toggleRegular,
   type RegularDraft,
 } from '@/features/regulars/regulars'
+import { syncRegularNotifications } from '@/features/regulars/notifications'
 import { currencySymbol } from '@/lib/currency'
 
 interface RegularSheetProps {
@@ -63,6 +64,7 @@ export function RegularSheet({ open, onClose, regular, categories }: RegularShee
     setSaving(true)
     try {
       await saveRegular(regular?.id ?? null, draft)
+      void syncRegularNotifications(true)
       toast.show(regular ? 'Регулярный расход обновлён' : 'Регулярный расход добавлен')
       onClose()
     } finally {
@@ -274,7 +276,9 @@ export function RegularsTab({ categories }: RegularsTabProps) {
                   role="switch"
                   aria-checked={Boolean(regular.active)}
                   aria-label={`Включить ${regular.title}`}
-                  onClick={() => void toggleRegular(regular.id)}
+                  onClick={() => {
+                    void toggleRegular(regular.id).then(() => syncRegularNotifications(true))
+                  }}
                   className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
                     regular.active ? 'bg-accent' : 'bg-surface-2'
                   }`}
@@ -294,7 +298,7 @@ export function RegularsTab({ categories }: RegularsTabProps) {
         <button
           type="button"
           onClick={() => {
-            void removeRegular(editing.id)
+            void removeRegular(editing.id).then(() => syncRegularNotifications(true))
             setSheetOpen(false)
             toast.show('Регулярный расход удалён')
           }}

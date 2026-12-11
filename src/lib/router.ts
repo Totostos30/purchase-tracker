@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 /**
  * Крошечный hash-роутер.
@@ -44,9 +45,32 @@ export function routeParams(route: string): Record<string, string> {
 export function navigate(to: string, opts?: { replace?: boolean }): void {
   const target = `#${to.startsWith('/') ? to : `/${to}`}`
   if (window.location.hash === target) return
+
+  const notify = () => listeners.forEach((listener) => listener())
+  const apply = (replace: boolean) => {
+    window.history[replace ? 'replaceState' : 'pushState'](null, '', target)
+    notify()
+  }
+
+  const documentWithTransitions = document as Document & {
+    startViewTransition?: (callback: () => void | Promise<void>) => unknown
+  }
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  if (!reducedMotion && typeof documentWithTransitions.startViewTransition === 'function') {
+    try {
+      documentWithTransitions.startViewTransition(() => {
+        // DOM должен обновиться синхронно, иначе View Transitions снимет старый кадр
+        flushSync(() => apply(Boolean(opts?.replace)))
+      })
+      return
+    } catch {
+      // нет поддержки/идёт другая трансформация — обычный переход
+    }
+  }
+
   if (opts?.replace) {
-    window.history.replaceState(null, '', target)
-    listeners.forEach((listener) => listener())
+    apply(true)
   } else {
     window.location.hash = target
   }

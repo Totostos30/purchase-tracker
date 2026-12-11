@@ -267,23 +267,16 @@ export function EntryEditor() {
 
   async function remove() {
     if (!entry) return
-    const existingShares = await db.familyShares.where('entryId').equals(entry.id).count()
-    try {
-      if (existingShares > 0) await removeFamilyDebts(entry.id)
-    } catch (error) {
-      if (error instanceof FamilyError) toast.show(error.message)
-      else toast.show('Не удалось удалить покупку')
-      return
-    }
-
+    const shareCount = await db.familyShares.where('entryId').equals(entry.id).count()
+    const hadDebts = shareCount > 0 || Boolean(entry.loanId)
     const snapshot = { ...entry }
     await deleteEntry(entry.id)
     tapHaptic('medium')
     recovery.clear()
     close()
-    if (existingShares > 0) {
-      // Доли уже сняты с долга — восстанавливать одну запись без них нельзя
-      toast.show('Покупка и её доли удалены')
+    if (hadDebts) {
+      // Вместе с покупкой удалились связанные доли/долги (или сам заём)
+      toast.show('Покупка и связанные долги удалены')
       return
     }
     toast.show('Покупка удалена', {

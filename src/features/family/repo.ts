@@ -214,6 +214,28 @@ export async function memberHasFamilyHistory(memberId: string): Promise<boolean>
   return shares > 0 || loans > 0
 }
 
+/**
+ * Отменить полный возврат семейного долга: удаляем операции возврата,
+ * заём снова открывается, покупки снова можно править/удалять.
+ */
+export async function cancelFamilyRepayment(loanId: string): Promise<boolean> {
+  return db.transaction('rw', [db.loans, db.entries], async () => {
+    const loan = await db.loans.get(loanId)
+    if (!loan || loan.source !== 'family' || loan.status !== 'closed') return false
+
+    const repayments = await db.entries
+      .where('loanId')
+      .equals(loanId)
+      .filter((entry) => entry.kind === REPAY_KIND)
+      .toArray()
+    if (repayments.length === 0) return false
+
+    await db.entries.bulkDelete(repayments.map((entry) => entry.id))
+    await db.loans.update(loanId, { status: 'open', updatedAt: Date.now() })
+    return true
+  })
+}
+
 /** Переименование: обновляем имя и в открытых семейных долгах */
 export async function renameFamilyMember(memberId: string, name: string): Promise<void> {
   const now = Date.now()

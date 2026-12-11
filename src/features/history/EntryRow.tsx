@@ -78,7 +78,7 @@ export function EntryRow({ entry, category, onPress, flash = false, action }: En
   }
 
   return (
-    <li className={`relative ${selected ? 'bg-accent/10' : ''} ${flash ? 'pt-flash' : ''}`}>
+    <li className={`cv-row relative ${selected ? 'bg-accent/10' : ''} ${flash ? 'pt-flash' : ''}`}>
       <button
         type="button"
         onClick={handleClick}

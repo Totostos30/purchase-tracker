@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { db } from '@/db/db'
 import type { Entry, Loan } from '@/db/types'
 import { settleFamilyMember } from '@/features/family/repo'
+import { cancelFamilyRepayment } from '@/features/family/repo'
 import {
   LoanCreateSheet,
   LoanRepaySheet,
@@ -44,6 +45,14 @@ interface FamilyDebtRow {
   shares: FamilyShareRow[]
 }
 
+interface ClosedFamilyRow {
+  loan: Loan
+  person: string
+  shares: FamilyShareRow[]
+  paidCents: number
+  paidAt?: string
+}
+
 export function DebtsTab() {
   const today = todayISO()
   const [createOpen, setCreateOpen] = useState(false)
@@ -51,6 +60,8 @@ export function DebtsTab() {
   const [repayOpen, setRepayOpen] = useState(false)
   const [expandedFamily, setExpandedFamily] = useState<string | null>(null)
   const [familyRepay, setFamilyRepay] = useState<FamilyDebtRow | null>(null)
+  const [showClosed, setShowClosed] = useState(false)
+  const [cancelTarget, setCancelTarget] = useState<ClosedFamilyRow | null>(null)
 
   const loans = useLiveQuery(() => db.loans.toArray(), [])
   const payments = useLiveQuery(
@@ -83,7 +94,43 @@ export function DebtsTab() {
     return list
   }, [loans, payments, today])
 
-  /** Семейные долги: группируем открытые займы по человеку */
+  /** Погашенные семейные долги: можно раскрыть «За что» и отменить возврат */
+  const closedFamilyRows = useMemo<ClosedFamilyRow[]>(() => {
+    const entriesById = new Map((shareEntries ?? []).map((entry) => [entry.id, entry]))
+    const membersById = new Map((familyMembers ?? []).map((member) => [member.id, member]))
+    const repaymentsByLoan = new Map<string, Entry[]>()
+    for (const entry of payments ?? []) {
+      if (entry.kind !== 'loan_out_back' || !entry.loanId) continue
+      const list = repaymentsByLoan.get(entry.loanId) ?? []
+      list.push(entry)
+      repaymentsByLoan.set(entry.loanId, list)
+    }
+
+    return (loans ?? [])
+      .filter((loan) => loan.source === 'family' && loan.status === 'closed')
+      .map((loan) => {
+        const shares = (familyShares ?? [])
+          .filter((share) => share.loanId === loan.id)
+          .map<FamilyShareRow>((share) => ({
+            id: share.id,
+            amountCents: share.amountCents,
+            entry: entriesById.get(share.entryId),
+          }))
+        const repayments = repaymentsByLoan.get(loan.id) ?? []
+        const paidCents = repayments.reduce((sum, entry) => sum + entry.amountCents, 0)
+        const paidAt = repayments
+          .map((entry) => entry.date)
+          .sort()
+          .at(-1)
+        const person =
+          membersById.get(loan.memberId ?? '')?.name ??
+          loan.person ??
+          'Семья'
+        return { loan, person, shares, paidCents, ...(paidAt ? { paidAt } : {}) }
+      })
+      .filter((row) => row.shares.length > 0 && row.paidCents > 0)
+      .sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? ''))
+  }, [loans, familyMembers, familyShares, shareEntries, payments])
   const familyRows = useMemo<FamilyDebtRow[]>(() => {
     const entriesById = new Map((shareEntries ?? []).map((entry) => [entry.id, entry]))
     const membersById = new Map((familyMembers ?? []).map((member) => [member.id, member]))
@@ -218,6 +265,39 @@ export function DebtsTab() {
               </ul>
             </section>
           )}
+
+          {closedFamilyRows.length > 0 && (
+            <section className="mt-5" aria-label="Погашенные семейные долги">
+              <button
+                type="button"
+                aria-expanded={showClosed}
+                onClick={() => setShowClosed((value) => !value)}
+                className="flex min-h-11 w-full items-baseline justify-between gap-3 px-1 pb-1 text-left"
+              >
+                <span className="text-caption font-medium text-ink-muted">
+                  Погашенные семейные долги
+                </span>
+                <span className="text-caption text-ink-muted">
+                  {closedFamilyRows.length}{' '}
+                  {plural(closedFamilyRows.length, 'долг', 'долга', 'долгов')} ·{' '}
+                  <span className="text-accent">
+                    {showClosed ? 'Скрыть' : 'Показать'}
+                  </span>
+                </span>
+              </button>
+              {showClosed && (
+                <ul className="mt-2 space-y-3">
+                  {closedFamilyRows.map((row) => (
+                    <ClosedFamilyCard
+                      key={row.loan.id}
+                      row={row}
+                      onCancel={() => setCancelTarget(row)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </>
       )}
 
@@ -228,7 +308,132 @@ export function DebtsTab() {
         target={repay}
       />
       <FamilyRepaySheet target={familyRepay} onClose={() => setFamilyRepay(null)} />
+      <CancelFamilyRepaySheet target={cancelTarget} onClose={() => setCancelTarget(null)} />
     </div>
+  )
+}
+
+function ClosedFamilyCard({
+  row,
+  onCancel,
+}: {
+  row: ClosedFamilyRow
+  onCancel: () => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+
+  return (
+    <li className="rounded-md border border-line bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="truncate text-title font-semibold leading-6">{row.person}</h3>
+            <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-micro font-medium text-accent">
+              Семья
+            </span>
+          </div>
+          <p className="mt-0.5 text-caption text-ink-muted">
+            Возвращён{row.paidAt ? ` ${dayMonth(row.paidAt)}` : ''}
+          </p>
+        </div>
+        <p className="tnum shrink-0 whitespace-nowrap text-num-lg leading-[26px] text-ink-faint line-through">
+          {formatMoney(row.paidCents)}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        className="mt-2 min-h-8 text-left text-caption text-ink-muted underline-offset-2 active:underline"
+      >
+        За что: {row.shares.length}{' '}
+        {plural(row.shares.length, 'покупка', 'покупки', 'покупок')}
+      </button>
+
+      {expanded && (
+        <ul className="mt-2 overflow-hidden rounded-sm bg-surface-2">
+          {row.shares.map((share, index) => (
+            <li
+              key={share.id}
+              className={`flex items-baseline gap-2 px-3 py-2 ${
+                index < row.shares.length - 1 ? 'border-b border-line/50' : ''
+              }`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-caption text-ink">
+                  {share.entry?.title ?? 'Покупка'}
+                </span>
+                <span className="block text-micro text-ink-faint">
+                  {share.entry ? dayMonth(share.entry.date) : '—'}
+                </span>
+              </span>
+              <span className="tnum shrink-0 text-caption text-ink">
+                {formatMoney(share.amountCents)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <SecondaryButton className="mt-3 w-full" onClick={onCancel}>
+        Отменить возврат
+      </SecondaryButton>
+    </li>
+  )
+}
+
+function CancelFamilyRepaySheet({
+  target,
+  onClose,
+}: {
+  target: ClosedFamilyRow | null
+  onClose: () => void
+}) {
+  const [saving, setSaving] = useState(false)
+
+  async function cancel() {
+    if (!target || saving) return
+    setSaving(true)
+    try {
+      const ok = await cancelFamilyRepayment(target.loan.id)
+      toast.show(ok ? 'Возврат отменён — долг снова открыт' : 'Не удалось отменить возврат')
+      onClose()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Sheet open={target !== null} onClose={onClose} title="Отменить возврат?">
+      <div className="pb-4">
+        <p className="text-body text-ink">
+          {target?.person} · <span className="tnum">{formatMoney(target?.paidCents ?? 0)}</span>
+        </p>
+        <p className="mt-1 text-caption leading-[1.45] text-ink-muted">
+          Долг снова станет открытым, а покупки из списка «За что» — доступными для правки.
+          Операция возврата будет удалена из истории.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void cancel()}
+            className="min-h-[52px] flex-1 rounded-md bg-danger px-4 text-body font-medium text-ink-inverse disabled:opacity-40"
+          >
+            {saving ? 'Отменяем…' : 'Отменить возврат'}
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onClose}
+            className="min-h-[52px] rounded-md px-4 text-body text-ink-muted disabled:opacity-40"
+          >
+            Оставить
+          </button>
+        </div>
+      </div>
+    </Sheet>
   )
 }
 

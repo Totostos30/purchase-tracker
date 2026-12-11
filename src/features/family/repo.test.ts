@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/db/db'
 import type { Entry, FamilyMember } from '@/db/types'
+import { deleteEntries } from '@/db/repo'
 import {
   FamilyError,
   addFamilyDebts,
@@ -113,5 +114,51 @@ describe('семейные доли и долги', () => {
     await settleFamilyMember('m1')
     expect(await deleteFamilyMember('m1')).toBe('archived')
     expect((await db.familyMembers.get('m1'))?.archived).toBe(1)
+  })
+
+  it('удаление операции возврата возвращает долг', async () => {
+    await db.entries.add(entry('e1', 1000))
+    await addFamilyDebts([{ entryId: 'e1', totalCents: 1000, date: '2026-12-10', memberIds: ['m1'] }])
+    await settleFamilyMember('m1')
+
+    const repayment = (await db.entries.where('kind').equals('loan_out_back').toArray())[0]!
+    await deleteEntries([repayment.id])
+
+    const loan = await db.loans.where('memberId').equals('m1').first()
+    expect(loan?.status).toBe('open')
+    expect(await db.entries.where('kind').equals('loan_out_back').count()).toBe(0)
+  })
+
+  it('удаление покупки после возврата отменяет возврат и снимает доли', async () => {
+    await db.entries.add(entry('e1', 1000))
+    await addFamilyDebts([{ entryId: 'e1', totalCents: 1000, date: '2026-12-10', memberIds: ['m1'] }])
+    await settleFamilyMember('m1')
+
+    await deleteEntries(['e1'])
+    expect(await db.entries.get('e1')).toBeUndefined()
+    expect(await db.familyShares.where('entryId').equals('e1').count()).toBe(0)
+    expect(await db.entries.where('kind').equals('loan_out_back').count()).toBe(0)
+    expect(await db.loans.where('memberId').equals('m1').count()).toBe(0)
+  })
+
+  it('удаление операции займа убирает сам заём и его платежи', async () => {
+    await db.loans.add({
+      id: 'l1',
+      person: 'Вася',
+      direction: 'given',
+      principalCents: 1000,
+      date: '2026-12-10',
+      status: 'closed',
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    await db.entries.add(entry('loan-create', 1000))
+    await db.entries.update('loan-create', { kind: 'loan_out', loanId: 'l1' })
+    await db.entries.add(entry('loan-repay', 1000))
+    await db.entries.update('loan-repay', { kind: 'loan_out_back', loanId: 'l1' })
+
+    await deleteEntries(['loan-create'])
+    expect(await db.loans.get('l1')).toBeUndefined()
+    expect(await db.entries.count()).toBe(0)
   })
 })

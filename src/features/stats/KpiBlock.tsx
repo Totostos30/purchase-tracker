@@ -1,5 +1,6 @@
 import { deltaPhrase, plural, type Delta, type Stats } from '@/features/stats/aggregate'
 import { money, signedMoney } from '@/features/stats/format'
+import { AnimatedAmount } from '@/ui/AnimatedAmount'
 
 interface KpiBlockProps {
   stats: Stats
@@ -124,7 +125,9 @@ function Cell({
   return (
     <div className={`min-w-0 overflow-hidden px-3 py-3 ${className}`}>
       <p className="text-caption leading-none text-ink-muted">{label}</p>
-      <p className={`tnum mt-1.5 whitespace-nowrap text-title leading-tight ${color}`}>{value}</p>
+      <p className={`tnum mt-1.5 whitespace-nowrap text-title leading-tight ${color}`}>
+        <AnimatedAmount value={value}>{value}</AnimatedAmount>
+      </p>
     </div>
   )
 }

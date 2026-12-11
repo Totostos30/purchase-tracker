@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { currencySymbol } from '@/lib/currency'
+import { AnimatedAmount } from '@/ui/AnimatedAmount'
 
 /**
  * Общие детали экрана «Деньги»: сегмент-контрол, крупная сумма, прогресс,
@@ -118,7 +119,7 @@ export function MoneySummary({
       <p
         className={`tnum ${valueGap} text-[clamp(30px,8.5vw,34px)] leading-[1.12] tracking-[-0.02em] ${valueClass}`}
       >
-        {value}
+        <AnimatedAmount value={value}>{value}</AnimatedAmount>
       </p>
       {caption ? (
         <p className="mt-1 text-caption leading-[18px] text-ink-muted">{caption}</p>

@@ -9,6 +9,7 @@ import { EntryRow } from '@/features/history/EntryRow'
 import { useHistoryData } from '@/features/history/useHistoryData'
 import { dayHeading, dayMonth } from '@/lib/date'
 import { formatAmount } from '@/lib/money'
+import { AnimatedAmount } from '@/ui/AnimatedAmount'
 import { navigate } from '@/lib/router'
 import { Icon, type IconName } from '@/ui/Icon'
 import { currencySymbol } from '@/lib/currency'
@@ -337,9 +338,19 @@ export function HistoryPage() {
                 <h3 className="text-caption font-medium text-ink-muted">{dayHeading(day.date)}</h3>
                 <p className="tnum text-caption text-ink-faint">
                   {day.incomeCents > 0 && (
-                    <span className="mr-2 text-income">+{formatAmount(day.incomeCents)}</span>
+                    <span className="mr-2 text-income">
+                      <AnimatedAmount value={day.incomeCents}>
+                        +{formatAmount(day.incomeCents)}
+                      </AnimatedAmount>
+                    </span>
                   )}
-                  {day.spentCents > 0 && <span>−{formatAmount(day.spentCents)} {currencySymbol()}</span>}
+                  {day.spentCents > 0 && (
+                    <span>
+                      <AnimatedAmount value={day.spentCents}>
+                        −{formatAmount(day.spentCents)} {currencySymbol()}
+                      </AnimatedAmount>
+                    </span>
+                  )}
                 </p>
               </div>
 

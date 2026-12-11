@@ -81,11 +81,85 @@ export async function updateEntry(id: string, patch: Partial<Entry>): Promise<vo
 }
 
 export async function deleteEntry(id: string): Promise<void> {
-  await db.entries.delete(id)
+  await deleteEntriesWithEffects([id])
 }
 
 export async function deleteEntries(ids: string[]): Promise<void> {
-  await db.entries.bulkDelete(ids)
+  await deleteEntriesWithEffects(ids)
+}
+
+/**
+ * Удаление с побочными эффектами:
+ * - возврат долга (loan_out_back/loan_in_repaid) удаляется — долг снова открыт;
+ * - удаление самой операции долга (loan_out/loan_in) убирает заём и его платежи;
+ * - удаление покупки с семейными долями снимает доли; если по ним уже
+ *   возвращали деньги, возврат отменяется и долг снова становится открытым.
+ */
+async function deleteEntriesWithEffects(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+
+  await db.transaction('rw', [db.entries, db.loans, db.familyShares, db.receiptItems], async () => {
+    const now = Date.now()
+    const rows = await db.entries.bulkGet(ids)
+    const toDelete = new Set(ids)
+
+    for (const entry of rows) {
+      if (!entry) continue
+
+      // Удалили операцию возврата — долг возвращается
+      if (
+        entry.loanId &&
+        (entry.kind === 'loan_out_back' || entry.kind === 'loan_in_repaid')
+      ) {
+        const loan = await db.loans.get(entry.loanId)
+        if (loan && loan.status === 'closed') {
+          await db.loans.update(loan.id, { status: 'open', updatedAt: now })
+        }
+      }
+
+      // Удалили саму операцию займа — удаляем заём и все его платежи
+      if (entry.loanId && (entry.kind === 'loan_out' || entry.kind === 'loan_in')) {
+        const loan = await db.loans.get(entry.loanId)
+        if (loan) {
+          const linked = await db.entries.where('loanId').equals(loan.id).toArray()
+          linked.forEach((row) => toDelete.add(row.id))
+          await db.loans.delete(loan.id)
+        }
+      }
+
+      // Семейные доли покупки: снимаем и корректируем/закрываем заём
+      const shares = await db.familyShares.where('entryId').equals(entry.id).toArray()
+      for (const share of shares) {
+        const loan = await db.loans.get(share.loanId)
+        if (loan) {
+          const repayments = await db.entries
+            .where('loanId')
+            .equals(loan.id)
+            .filter((row) => row.kind === 'loan_out_back')
+            .toArray()
+          if (repayments.length > 0) {
+            repayments.forEach((row) => toDelete.add(row.id))
+            await db.loans.update(loan.id, { status: 'open', updatedAt: now })
+          }
+
+          const nextPrincipal = loan.principalCents - share.amountCents
+          if (nextPrincipal > 0) {
+            await db.loans.update(loan.id, {
+              principalCents: nextPrincipal,
+              updatedAt: now,
+            })
+          } else {
+            await db.loans.delete(loan.id)
+          }
+        }
+        await db.familyShares.delete(share.id)
+      }
+    }
+
+    const finalIds = [...toDelete]
+    await db.receiptItems.where('entryId').anyOf(finalIds).delete()
+    await db.entries.bulkDelete(finalIds)
+  })
 }
 
 /** Все записи в диапазоне дат включительно, новые сверху */

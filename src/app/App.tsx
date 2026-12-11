@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { ensureData } from '@/db/ensureData'
 import { postDueRegulars } from '@/features/regulars/regulars'
+import { syncRegularNotifications } from '@/features/regulars/notifications'
 import { toast } from '@/ui/toastStore'
 import { currencySymbol } from '@/lib/currency'
 import { trackScrollForSheets } from '@/lib/scrollMemory'
@@ -48,6 +49,8 @@ export default function App() {
   const editorOpen = useEditorStore((s) => s.open)
   const selectionActive = useSelectionStore((s) => s.active)
   const reduced = useReducedMotion()
+  const supportsViewTransitions =
+    typeof document !== 'undefined' && 'startViewTransition' in document
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -62,6 +65,7 @@ export default function App() {
     void (async () => {
       await ensureData()
       const posted = await postDueRegulars()
+      void syncRegularNotifications(false)
       if (cancelled || posted.length === 0) return
       const total = posted.reduce((sum, item) => sum + item.amountCents, 0)
       toast.show(
@@ -125,7 +129,7 @@ export default function App() {
           <Suspense fallback={<PageSkeleton />}>
             <motion.div
               key={path}
-              initial={reduced ? false : { opacity: 0, y: 6 }}
+              initial={reduced || supportsViewTransitions ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             >
