@@ -388,6 +388,10 @@ check('переключение периода не ломает экран', (a
 // ─── E. Настройки: тема и бэкап ──────────────────────────────────────────
 await go('/settings')
 await page.waitForTimeout(400)
+check(
+  'настройки открываются сверху, без автоскролла',
+  (await page.evaluate(() => window.scrollY)) < 20,
+)
 const settingsOrder = await page.evaluate(() =>
   [...document.querySelectorAll('main h2')]
     .map((heading) => heading.textContent.trim())
@@ -450,13 +454,14 @@ check('показано подтверждение импорта', (await confi
 const importAlert = page.getByRole('alert').filter({ hasText: 'Заменить текущие данные?' })
 const alertBox = await importAlert.boundingBox()
 const viewport = page.viewportSize()
+const alertCenter = alertBox ? alertBox.y + alertBox.height / 2 : null
 check(
-  'подтверждение импорта само прокрутилось в экран',
+  'подтверждение импорта в центре экрана',
   Boolean(
     alertBox &&
       viewport &&
-      alertBox.y >= 0 &&
-      alertBox.y + alertBox.height <= viewport.height,
+      alertCenter !== null &&
+      Math.abs(alertCenter - viewport.height / 2) < 90,
   ),
   JSON.stringify(alertBox),
 )
@@ -466,6 +471,28 @@ const after = (await dbAll('entries')).length
 check('импорт восстанавливает то же число записей', before === after, `${before} → ${after}`)
 
 // Автосохранение (автоэкспорт) в папку бэкапов
+// Сначала проверяем, что настройки с уже включённым автосохранением не прыгают
+await page.evaluate(() => {
+  localStorage.setItem(
+    'pt.autoBackup',
+    JSON.stringify({ enabled: true, period: 'week', lastRunAt: null }),
+  )
+})
+await page.reload({ waitUntil: 'networkidle' })
+await page.waitForTimeout(700)
+check(
+  'с включённым автосохранением настройки тоже открываются сверху',
+  (await page.evaluate(() => window.scrollY)) < 20,
+)
+await page.evaluate(() => {
+  localStorage.setItem(
+    'pt.autoBackup',
+    JSON.stringify({ enabled: false, period: 'week', lastRunAt: null }),
+  )
+})
+await page.reload({ waitUntil: 'networkidle' })
+await page.waitForTimeout(500)
+
 const autoSwitch = page.getByRole('switch', { name: 'Автосохранение' })
 check('есть переключатель автосохранения', (await autoSwitch.count()) === 1)
 check(
@@ -499,6 +526,17 @@ check(
 )
 const periodGroup = page.getByRole('group', { name: 'Период автосохранения' })
 check('появился выбор периода', (await periodGroup.count()) === 1)
+const periodBox = await periodGroup.boundingBox()
+const periodViewport = page.viewportSize()
+check(
+  'ряд периода в центре экрана',
+  Boolean(
+    periodBox &&
+      periodViewport &&
+      Math.abs(periodBox.y + periodBox.height / 2 - periodViewport.height / 2) < 90,
+  ),
+  JSON.stringify(periodBox),
+)
 const periodButtons = periodGroup.getByRole('button')
 check(
   'три плашки периода',

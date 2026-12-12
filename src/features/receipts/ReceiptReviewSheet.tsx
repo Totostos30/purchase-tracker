@@ -517,7 +517,7 @@ function ItemCategoryPicker({
   selectedId?: string
   onPick: (categoryId: string) => void
 }) {
-  const ref = useReveal<HTMLDivElement>(true)
+  const ref = useReveal<HTMLDivElement>(true, { skipInitial: false })
 
   return (
     <div ref={ref} className="mt-2 rounded-sm bg-surface-2 p-2">
